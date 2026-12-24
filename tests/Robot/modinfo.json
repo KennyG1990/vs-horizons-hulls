@@ -1,0 +1,1 @@
+{ "type": "code", "modid": "hullsrobot", "name": "Hulls test robot", "version": "0.0.1", "description": "Automated checks. Never shipped and never in Ken's test world.", "authors": ["Claude"], "side": "Universal", "dependencies": { "game": "1.22.7", "hullsharbour": "" } }
