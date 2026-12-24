@@ -1,0 +1,21 @@
+# Horizons & Hulls: Technical & Design Intricacies (What It Touches)
+
+*Moved from [Notion](https://app.notion.com/p/4404618ed15b817f8183dd64f40c1afc) on 2026-12-24 with the wording unchanged. Claims about the base game had not been checked against 1.22.7 when this was written.*
+
+- **Sub-Grid Architecture (`Block` & `BlockEntity` Layer):** Each vessel stores an isolated sparse 3D voxel snapshot (`SubGridChunkData`: block IDs, block entity NBT blobs, light levels, structural connectivity graph) anchored to a custom `EntitySubGridVessel`. When docked and moored (`Entity -> Static World Re-anchor` optional or docked `SubGrid` bridge), blocks interact seamlessly. Crucially, `SubGridBlockAccessor : IWorldAccessor` wraps ship-space coordinate transforms so existing `BlockEntityContainer`, `BlockEntityFirepit`, and `ModSystems` read/write shipboard blocks transparently **without crashing when querying neighbors**.
+- **Moving-Deck Physics & Collision (`Entity` & `Harmony` Surface):**
+  - On each physics tick (`OnGameTick` / `AfterPhysicsTick`), the vessel computes buoyant displacement across sampled water columns (`hull voxel flood-fill` against sea level / wave height), wind lift from trimmed `Sail` normals, drag, and ground wheel contact springs (for wagons).
+  - Players and onboard entities receive transformed **relative frame velocity** (`vesselDelta + angularOffset`) via Harmony prefixes/postfixes around `EntityBehaviorControlledPhysics.MotionAndCollisions`, plus oriented bounding-box (`OBB`) sweeps transforming entity capsules into ship-local coordinates (`Matrix4d` inverse transform) so angled decks and tilted stairs remain smoothly walkable without falling through at speed.
+- **Rendering, Meshing & Shaders (`Client` Layer):** Client tesselates the vessel's sub-grid once into cached static `MeshData` + dynamic sub-meshes (rotating sails, helm wheel, spinning wagon wheels, bobbing lanterns), rendering inside custom `IRenderer` pass (`EnumRenderStage.Opaque` & `Transparent`) using the vessel's interpolated quaternion/matrix. Water clipping inside open hull holds uses a **stencil/depth water-mask quad** so waves do not visually clip upward through dry lower cabins!
+- **Server-Client Networking & Chunk Crossing:** Vessels never resend all block data every frame; only dirty block deltas (repairing planks, opening a chest) synchronize over a dedicated `INetworkChannel`, while physics ticks stream compact 32-byte state updates (`pos, quat, vel, spin, rudderAngle, sailTrim`). Server keeps a `3x3` chunk-loading ticket around active autonomous/piloted vessels and cleanly transfers `vessel.EntitiesInside` across chunk boundaries without double-despawning.
+- **Persistence & Uninstall Safety:** Vessel blueprints and inventories serialize safely inside `Entity.WatchedAttributes` / external region store in `.vcdbs` save backups. De-registering the mod leaves base world terrain intact (only floating dock cradles remap safely if uninstalled).
+- **Edge Cases & Failure Modes:**
+  - *Disconnecting mid-ocean:* Server checks helm occupancy—auto-drops sea anchor / sets sails luffing if all crew disconnect so nobody logs back in 50 chunks away on the horizon.
+  - *Chunk-edge seam crossing & teleportation:* Player relogging onboard must restore local ship-relative offset rather than spawning underwater behind a departing ship.
+  - *Wagons hitting 1-block ledges vs 2-block cliffs:* Articulated suspension + slope auto-step over slab/path grades up to `0.6` blocks while blocking 90-degree vertical rock walls cleanly.
+
+> ⚠️ **Unverified Engine Assumptions (Phase 0 Spikes Required Before Building):**
+>
+> 1. Whether VS 1.22 `EntityBehaviorControlledPhysics` cleanly accepts OBB ship-local collision injection via Harmony without fighting client-side rubber-band prediction over multiplayer (`>80ms` ping).
+> 2. Whether `BlockEntity` UI dialogs (`GuiDialogBlockEntityInventory` for chests/crates/firepits) open and survive server distance checks (`IsInRange` checks `player.Pos` vs `BlockPos`!) when `BlockPos` is inside a virtual `SubGrid` coordinate space rather than world space.
+> 3. Exact shader stencil/cutout interaction with VS's chunk liquid (`water` render pass) to prevent ocean water from drawing inside an open dry hold below `Y = seaLevel`.

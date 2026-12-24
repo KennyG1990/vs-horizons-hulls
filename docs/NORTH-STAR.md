@@ -1,0 +1,15 @@
+# Horizons & Hulls: north star
+
+Player-built ships, wagons and airships you can walk on while they move.
+
+> ⚓ **Status:** Proposed Concept (unimplemented; requires Phase 0 Physics & Collision Spikes) · **Transformation:** Turns Vintage Story's vast, tedious continents into navigable trade oceans, overland wagon roads, and late-game Jonas sky routes by letting players construct real multi-block vessels, walk freely on deck while underway, and operate mobile expedition bases without teleportation or magic pocket dimensions. · **Progression Era:** Copper (wagons & rafts) → Bronze/Iron (coastal sloops & galleons) → Steel & Jonas Tech (tethered clockwork airships). · **Core Design Rule:** Every hull displacement, sail area, cargo mass, wind angle, and wheel axle radius obeys real in-world geometry—zero one-block "craft spawns a premade speedboat" shortcuts.
+
+## Design
+
+- [Five ws](design/five-ws.md): who it is for, what it adds, when, where and why
+- [Gameplay](design/gameplay.md): what playing it feels like
+- [Outcomes](design/outcomes.md): targets, benchmarks and when to stop
+- [Technical](design/technical.md): engine work and unproven assumptions
+- [Impact](design/impact.md): effects on the rest of the game, balance limits and links to other mods
+
+The work is on the project board, one issue per build card. This file came from [Notion](https://app.notion.com/p/4404618ed15b817f8183dd64f40c1afc) on 2026-12-24.
