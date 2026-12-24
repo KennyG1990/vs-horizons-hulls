@@ -17,7 +17,7 @@ Player-built ships, wagons and airships you can walk on while they move.
 
 ## Design
 
-- [Five ws](docs/design/five-ws.md): who it is for, what it adds, when, where and why
+- [Five Ws](docs/design/five-ws.md): who it is for, what it adds, when, where and why
 - [Gameplay](docs/design/gameplay.md): what playing it feels like
 - [Outcomes](docs/design/outcomes.md): targets, benchmarks and when to stop
 - [Technical](docs/design/technical.md): engine work and unproven assumptions

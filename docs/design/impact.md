@@ -15,13 +15,13 @@
 
 ### Anti-Trivialization & Balance Guardrails
 
-- **No Free Flight:** Airships require Steel + Jonas components, high continuous coal/temporal capacitor burn, and degrade rapidly in storms/high wind shear—keeping ships and wagons relevant forever rather than obsoleting roads.
+- **No Free Flight** (replaced on 2026-12-24 by [airships first](ship-parts.md); the point about fuel cost still stands)**:** Airships require Steel + Jonas components, high continuous coal/temporal capacitor burn, and degrade rapidly in storms/high wind shear—keeping ships and wagons relevant forever rather than obsoleting roads.
 - **No Unsinkable Flying Bases:** Building a 50-furnace fortress inside a tiny hull capsizes displacement (`Insufficient freeboard / excessive heel`), forcing specialized expedition hulls (light scout sloop vs heavy slow ore barge).
 - **Maintenance Pressure:** Uncaulked wood hulls take slow teredo/rot degradation if never docked/tarred, giving shipwrights and port settlements lasting economic utility.
 
 ### Cross-Mod Synergies
 
-- **Layer-0 Dependency — [Atlas Core — Movable & Articulated Grid Physics Engine](https://app.notion.com/p/4404618ed15b818dab66ca6008d1acac):** All walkable hulls, pivoting carriage front bogies, live elk/horse draft hitches, hinged gangplanks, airship gimbal frames, and carriage-on-ferry nested transfers consume Atlas Core's physics & joint API cleanly rather than duplicating custom Harmony collision code.
+- **Layer-0 Dependency — [Atlas Core — Movable & Articulated Grid Physics Engine](https://github.com/KennyG1990/vs-atlas-core):** All walkable hulls, pivoting carriage front bogies, live elk/horse draft hitches, hinged gangplanks, airship gimbal frames, and carriage-on-ferry nested transfers consume Atlas Core's physics & joint API cleanly rather than duplicating custom Harmony collision code.
 - **With `Watershed`:** Lock gates, dredged river channels, and seasonal floods directly govern which rivers barges can navigate year-round vs only during spring melt.
 - **With `Iron & Axle`:** Dockside mechanical gantry cranes, minecart-to-barge tipplers, and steam paddle-wheel retrofits link factories cleanly to coastlines.
 - **With `Edge & Sinew`:** Narrow companionways, swaying decks, and shipboard crossbows/harpoons create unforgettable close-quarters naval boarding defense.
