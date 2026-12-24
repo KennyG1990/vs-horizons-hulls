@@ -1,0 +1,137 @@
+{
+ "code": "sail",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 8,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/planks",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Sail",
+ "behaviors": [
+  {
+   "name": "HorizontalOrientable",
+   "properties": {
+    "dropBlockFace": "north"
+   }
+  }
+ ],
+ "variantgroups": [
+  {
+   "code": "state",
+   "states": [
+    "furled",
+    "half",
+    "full"
+   ]
+  },
+  {
+   "code": "side",
+   "loadFromProperties": "abstract/horizontalorientation"
+  }
+ ],
+ "shapeByType": {
+  "*-furled-north": {
+   "base": "block/sail-furled",
+   "rotateY": 0
+  },
+  "*-furled-east": {
+   "base": "block/sail-furled",
+   "rotateY": 270
+  },
+  "*-furled-south": {
+   "base": "block/sail-furled",
+   "rotateY": 180
+  },
+  "*-furled-west": {
+   "base": "block/sail-furled",
+   "rotateY": 90
+  },
+  "*-half-north": {
+   "base": "block/sail-half",
+   "rotateY": 0
+  },
+  "*-half-east": {
+   "base": "block/sail-half",
+   "rotateY": 270
+  },
+  "*-half-south": {
+   "base": "block/sail-half",
+   "rotateY": 180
+  },
+  "*-half-west": {
+   "base": "block/sail-half",
+   "rotateY": 90
+  },
+  "*-full-north": {
+   "base": "block/sail-full",
+   "rotateY": 0
+  },
+  "*-full-east": {
+   "base": "block/sail-full",
+   "rotateY": 270
+  },
+  "*-full-south": {
+   "base": "block/sail-full",
+   "rotateY": 180
+  },
+  "*-full-west": {
+   "base": "block/sail-full",
+   "rotateY": 90
+  }
+ },
+ "attributes": {
+  "atlasMass": 120
+ },
+ "creativeinventory": {
+  "general": [
+   "sail-furled-north"
+  ],
+  "mechanics": [
+   "sail-furled-north"
+  ]
+ },
+ "collisionSelectionBox": {
+  "x1": 0.3,
+  "y1": 0,
+  "z1": 0.3,
+  "x2": 0.7,
+  "y2": 1,
+  "z2": 0.7
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "sail-furled-north"
+  }
+ ],
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": -45.3,
+   "z": 0
+  },
+  "scale": 0.42,
+  "origin": {
+   "x": 0.5,
+   "y": 0.6,
+   "z": 0.3
+  }
+ }
+}

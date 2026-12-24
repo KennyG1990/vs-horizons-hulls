@@ -2,7 +2,7 @@
 
 Airships you build from blocks, walk around on and fly yourself.
 
-**Status: design proposal. Nothing is built yet.** Start with the [north star](docs/NORTH-STAR.md).
+**Status: the first airship flies in a test world. Not released.** [How an airship works](docs/design/ship-parts.md), [how to build and test it](tests/README.md), and the [north star](docs/NORTH-STAR.md).
 
 | | |
 |---|---|

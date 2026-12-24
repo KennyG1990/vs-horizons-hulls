@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "horizonshulls",
+  "name": "Horizons & Hulls",
+  "version": "0.1.0-dev.2",
+  "description": "Build an airship out of blocks and fly it: hot air, steam, shafts, gears and propellers, all driven by real forces.",
+  "authors": ["Ken"],
+  "side": "Universal",
+  "dependencies": { "game": "1.22.7", "atlasphysics": "0.1.1-dev.2" }
+}

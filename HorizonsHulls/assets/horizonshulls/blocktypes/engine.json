@@ -1,0 +1,156 @@
+{
+ "code": "engine",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 5,
+ "maxstacksize": 8,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "variantgroups": [
+  {
+   "code": "side",
+   "loadFromProperties": "abstract/horizontalorientation"
+  }
+ ],
+ "behaviors": [
+  {
+   "name": "HorizontalOrientable"
+  }
+ ],
+ "shapeByType": {
+  "*-north": {
+   "base": "block/engine",
+   "rotateY": 0
+  },
+  "*-east": {
+   "base": "block/engine",
+   "rotateY": 270
+  },
+  "*-south": {
+   "base": "block/engine",
+   "rotateY": 180
+  },
+  "*-west": {
+   "base": "block/engine",
+   "rotateY": 90
+  }
+ },
+ "attributes": {
+  "atlasMass": 800
+ },
+ "creativeinventory": {
+  "general": [
+   "*-north"
+  ],
+  "mechanics": [
+   "*-north"
+  ]
+ },
+ "collisionboxByType": {
+  "*-north": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 0
+  },
+  "*-east": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 270
+  },
+  "*-south": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 180
+  },
+  "*-west": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 90
+  }
+ },
+ "selectionboxByType": {
+  "*-north": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 0
+  },
+  "*-east": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 270
+  },
+  "*-south": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 180
+  },
+  "*-west": {
+   "x1": 0.08,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.92,
+   "y2": 1.55,
+   "z2": 1,
+   "rotateY": 90
+  }
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": -135.3,
+   "z": 0
+  },
+  "scale": 0.62,
+  "origin": {
+   "x": 0.5,
+   "y": 1.1,
+   "z": 0.5
+  }
+ },
+ "class": "HorizonsHulls.Engine"
+}

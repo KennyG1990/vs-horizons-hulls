@@ -1,0 +1,18 @@
+[
+ {
+  "op": "addmerge",
+  "path": "/attributes",
+  "value": {
+   "atlasMass": 60
+  },
+  "file": "game:blocktypes/mechanics/axle.json"
+ },
+ {
+  "op": "addmerge",
+  "path": "/attributes",
+  "value": {
+   "atlasMass": 120
+  },
+  "file": "game:blocktypes/mechanics/angledgears.json"
+ }
+]
