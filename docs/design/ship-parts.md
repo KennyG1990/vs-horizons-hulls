@@ -24,6 +24,8 @@ At the helm: Space up, Shift down, A and D steer, W and S raise and lower the sa
 - Air thins with height, so the weight and the number of gasbags decide how high it can go.
 - Let go of the keys and it holds its height. It also does with nobody at the helm.
 - A ship on the ground does not slide under sail.
+- Turning a ship back into blocks squares it to the grid. If there is no room, it shifts by up to two blocks, and otherwise it refuses and says why. Everyone aboard keeps their place on deck.
+- You cannot look, dig or build through a ship.
 
 ## Left for later
 
@@ -31,3 +33,5 @@ At the helm: Space up, Shift down, A and D steer, W and S raise and lower the sa
 - Propellers, so a ship can fly without wind.
 - Tilting under uneven load. Ships always sit level now.
 - Building on a ship while it moves, damage, and repairs.
+- Hiding the water surface inside a hull. Afloat, the water can show through a low deck.
+- A flight with several players on a real server. So far one player has flown it in single-player, and stock servers have run it without players.
