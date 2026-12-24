@@ -6,10 +6,12 @@ Player-built ships, wagons and airships you can walk on while they move.
 
 ## Design
 
-- [Five ws](design/five-ws.md): who it is for, what it adds, when, where and why
+- [Five Ws](design/five-ws.md): who it is for, what it adds, when, where and why
 - [Gameplay](design/gameplay.md): what playing it feels like
 - [Outcomes](design/outcomes.md): targets, benchmarks and when to stop
 - [Technical](design/technical.md): engine work and unproven assumptions
 - [Impact](design/impact.md): effects on the rest of the game, balance limits and links to other mods
+- **[Scope check](scope-check.md): what the game and other mods already do**
+- **[How a ship works](design/ship-parts.md): airships first, no typed commands**
 
 The work is on the project board, one issue per build card. This file came from [Notion](https://app.notion.com/p/4404618ed15b817f8183dd64f40c1afc) on 2026-12-24.
