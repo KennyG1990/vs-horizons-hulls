@@ -1,0 +1,150 @@
+{
+ "code": "balloon",
+ "sidesolid": {
+  "all": true
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": true
+ },
+ "rainPermeable": false,
+ "lightAbsorption": 2,
+ "replaceable": 900,
+ "resistance": 0.5,
+ "maxstacksize": 64,
+ "blockmaterial": "Cloth",
+ "sounds": {
+  "place": "game:block/cloth",
+  "hit": "game:block/cloth",
+  "walk": "game:walk/grass",
+  "break": "game:block/cloth"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.BalloonCloth",
+ "variantgroups": [
+  {
+   "code": "colour",
+   "states": [
+    "plain",
+    "red",
+    "blue",
+    "green",
+    "yellow",
+    "white",
+    "black",
+    "brown",
+    "orange",
+    "purple",
+    "gray"
+   ]
+  }
+ ],
+ "shape": {
+  "base": "game:block/basic/cube"
+ },
+ "texturesByType": {
+  "*-plain": {
+   "all": {
+    "base": "game:block/cloth/linen/normal1"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-red": {
+   "all": {
+    "base": "game:block/cloth/linen/red"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-blue": {
+   "all": {
+    "base": "game:block/cloth/linen/blue"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-green": {
+   "all": {
+    "base": "game:block/cloth/linen/green"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-yellow": {
+   "all": {
+    "base": "game:block/cloth/linen/yellow"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-white": {
+   "all": {
+    "base": "game:block/cloth/linen/white"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-black": {
+   "all": {
+    "base": "game:block/cloth/linen/black"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-brown": {
+   "all": {
+    "base": "game:block/cloth/linen/brown"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-orange": {
+   "all": {
+    "base": "game:block/cloth/linen/orange"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-purple": {
+   "all": {
+    "base": "game:block/cloth/linen/purple"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  },
+  "*-gray": {
+   "all": {
+    "base": "game:block/cloth/linen/gray"
+   },
+   "rope": {
+    "base": "game:block/cloth/reedrope"
+   }
+  }
+ },
+ "attributes": {
+  "atlasMass": 4,
+  "atlasCloth": true
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ }
+}

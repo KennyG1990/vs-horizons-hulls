@@ -1,0 +1,65 @@
+{
+ "code": "burner",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 8,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Burner",
+ "shape": {
+  "base": "block/burner"
+ },
+ "textures": {
+  "glow": {
+   "base": "game:block/cloth/linen/orange"
+  },
+  "hot": {
+   "base": "game:block/cloth/linen/yellow"
+  }
+ },
+ "attributes": {
+  "atlasMass": 120
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "collisionSelectionBox": {
+  "x1": 0.1,
+  "y1": 0,
+  "z1": 0.1,
+  "x2": 0.9,
+  "y2": 0.85,
+  "z2": 0.9
+ },
+ "guiTransform": {
+  "scale": 1.15,
+  "origin": {
+   "x": 0.5,
+   "y": 0.45,
+   "z": 0.5
+  }
+ }
+}

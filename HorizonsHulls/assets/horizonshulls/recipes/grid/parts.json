@@ -1,0 +1,409 @@
+[
+ {
+  "ingredientPattern": "SPS,PSP,SPS",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "helm-north"
+  }
+ },
+ {
+  "ingredientPattern": "SRS,PRP,PPP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "capstan"
+  }
+ },
+ {
+  "ingredientPattern": "RPR,LLL,LLL",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "sail-furled-north"
+  }
+ },
+ {
+  "ingredientPattern": "P_P,PPP,_P_",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "item",
+    "code": "game:metalplate-copper"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "burner"
+  }
+ },
+ {
+  "ingredientPattern": "CCC,IGA,III",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:metalplate-copper"
+   },
+   "I": {
+    "type": "item",
+    "code": "game:metalplate-iron"
+   },
+   "G": {
+    "type": "block",
+    "code": "game:angledgears-s"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "engine-north"
+  }
+ },
+ {
+  "ingredientPattern": "_P_,PAP,_P_",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "propeller-north"
+  }
+ },
+ {
+  "ingredientPattern": "PLL,PLL,PLL",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud"
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "rudder-north"
+  }
+ },
+ {
+  "ingredientPattern": "R,R",
+  "width": 1,
+  "height": 2,
+  "ingredients": {
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "rigging",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "PPP,PBP,PPP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud",
+    "name": "wood",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   },
+   "B": {
+    "type": "item",
+    "code": "game:resin"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "planking-{wood}",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "P,B,P",
+  "width": 1,
+  "height": 3,
+  "ingredients": {
+   "P": {
+    "type": "block",
+    "code": "game:planks-*-ud",
+    "name": "wood",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   },
+   "B": {
+    "type": "item",
+    "code": "game:resin"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "timber-{wood}",
+   "quantity": 6
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-plain"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-plain",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-red"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-red",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-blue"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-blue",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-green"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-green",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-yellow"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-yellow",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-white"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-white",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-black"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-black",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-brown"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-brown",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-orange"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-orange",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-purple"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-purple",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "CC,CC",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "C": {
+    "type": "item",
+    "code": "game:cloth-gray"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "balloon-gray",
+   "quantity": 4
+  }
+ }
+]

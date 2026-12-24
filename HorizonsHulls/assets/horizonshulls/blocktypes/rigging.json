@@ -1,0 +1,59 @@
+{
+ "code": "rigging",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 0.4,
+ "maxstacksize": 64,
+ "blockmaterial": "Cloth",
+ "sounds": {
+  "place": "game:block/cloth",
+  "hit": "game:block/cloth",
+  "walk": "game:walk/grass",
+  "break": "game:block/cloth"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Rigging",
+ "shape": {
+  "base": "block/rigging"
+ },
+ "attributes": {
+  "atlasMass": 2
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "collisionbox": null,
+ "selectionbox": {
+  "x1": 0.38,
+  "y1": 0,
+  "z1": 0.38,
+  "x2": 0.62,
+  "y2": 1,
+  "z2": 0.62
+ },
+ "climbable": true,
+ "guiTransform": {
+  "rotation": {
+   "x": 0,
+   "y": 0,
+   "z": 35
+  },
+  "scale": 1.4
+ }
+}

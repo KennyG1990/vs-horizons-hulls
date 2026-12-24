@@ -1,0 +1,367 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "black": "game:block/metal/sheet-plain/iron3",
+  "dark": "game:block/wood/planks/aged1"
+ },
+ "elements": [
+  {
+   "name": "shank",
+   "from": [
+    7.3,
+    1,
+    7.3
+   ],
+   "to": [
+    8.7,
+    13,
+    8.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      12
+     ]
+    },
+    "east": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      12
+     ]
+    },
+    "south": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      12
+     ]
+    },
+    "west": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      12
+     ]
+    },
+    "up": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.4
+     ]
+    },
+    "down": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.4
+     ]
+    }
+   }
+  },
+  {
+   "name": "stock",
+   "from": [
+    3,
+    11,
+    7.2
+   ],
+   "to": [
+    13,
+    12.4,
+    8.8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      10,
+      1.4
+     ]
+    },
+    "east": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      1.6,
+      1.4
+     ]
+    },
+    "south": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      10,
+      1.4
+     ]
+    },
+    "west": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      1.6,
+      1.4
+     ]
+    },
+    "up": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      10,
+      1.6
+     ]
+    },
+    "down": {
+     "texture": "#dark",
+     "uv": [
+      0,
+      0,
+      10,
+      1.6
+     ]
+    }
+   }
+  },
+  {
+   "name": "eye",
+   "from": [
+    6.8,
+    13,
+    7.6
+   ],
+   "to": [
+    9.2,
+    15,
+    8.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      2.4,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      0.8,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      2.4,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      0.8,
+      2
+     ]
+    },
+    "up": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      2.4,
+      0.8
+     ]
+    },
+    "down": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      2.4,
+      0.8
+     ]
+    }
+   }
+  },
+  {
+   "name": "armA",
+   "from": [
+    7.4,
+    0,
+    7.3
+   ],
+   "to": [
+    15,
+    1.6,
+    8.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.6
+     ]
+    },
+    "east": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.6
+     ]
+    },
+    "south": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.6
+     ]
+    },
+    "west": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.6
+     ]
+    },
+    "up": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.4
+     ]
+    },
+    "down": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.4
+     ]
+    }
+   },
+   "rotationOrigin": [
+    8,
+    1,
+    8
+   ],
+   "rotationZ": 28
+  },
+  {
+   "name": "armB",
+   "from": [
+    1,
+    0,
+    7.3
+   ],
+   "to": [
+    8.6,
+    1.6,
+    8.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.6
+     ]
+    },
+    "east": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.6
+     ]
+    },
+    "south": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.6
+     ]
+    },
+    "west": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      1.4,
+      1.6
+     ]
+    },
+    "up": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.4
+     ]
+    },
+    "down": {
+     "texture": "#black",
+     "uv": [
+      0,
+      0,
+      7.6,
+      1.4
+     ]
+    }
+   },
+   "rotationOrigin": [
+    8,
+    1,
+    8
+   ],
+   "rotationZ": -28
+  }
+ ]
+}

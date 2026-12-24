@@ -1,0 +1,66 @@
+{
+ "code": "planking",
+ "sidesolid": {
+  "all": true
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": true
+ },
+ "rainPermeable": false,
+ "lightAbsorption": 99,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 64,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/planks",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Planking",
+ "variantgroups": [
+  {
+   "code": "wood",
+   "states": [
+    "oak",
+    "birch",
+    "maple",
+    "pine",
+    "acacia",
+    "kapok",
+    "baldcypress",
+    "larch",
+    "redwood",
+    "ebony",
+    "walnut",
+    "purpleheart"
+   ]
+  }
+ ],
+ "shape": {
+  "base": "game:block/basic/cube"
+ },
+ "textures": {
+  "all": {
+   "base": "game:block/wood/planks/{wood}1"
+  }
+ },
+ "attributes": {
+  "atlasMass": 100,
+  "atlasSewn": true
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ }
+}
