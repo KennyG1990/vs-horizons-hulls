@@ -1,6 +1,6 @@
 # Horizons & Hulls
 
-Player-built ships, wagons and airships you can walk on while they move.
+Airships you build from blocks, walk around on and fly yourself.
 
 **Status: design proposal. Nothing is built yet.** Start with the [north star](docs/NORTH-STAR.md).
 
