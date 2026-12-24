@@ -1,0 +1,32 @@
+"""Compile Atlas Core, Horizons & Hulls, the harbour world and the test robot, and zip them into run/test.
+mods-play is the set for playing, mods-robot adds the robot. Atlas Core is taken from the vs-atlas-core folder beside this one, or from ATLAS_CORE."""
+import json, os, shutil, subprocess, sys, zipfile
+from pathlib import Path
+T = Path(__file__).resolve().parent; REPO = T.parent; W = REPO / "run/test"; O = W / "out"; G = Path(os.environ["APPDATA"]) / "Vintagestory"
+ATLAS = Path(os.environ.get("ATLAS_CORE", REPO.parent / "vs-atlas-core")) / "AtlasCore"
+need = json.loads((REPO / "HorizonsHulls/modinfo.json").read_text("utf-8"))["dependencies"]["atlasphysics"]
+have = json.loads((ATLAS / "modinfo.json").read_text("utf-8"))["version"]
+if need != have: sys.exit(f"error: Horizons & Hulls needs Atlas Core {need}, but {ATLAS} is {have}. Check out the right branch there or set ATLAS_CORE.")
+GAME = [G / "VintagestoryAPI.dll", G / "Lib/protobuf-net.dll", G / "Lib/cairo-sharp.dll", G / "Mods/VSSurvivalMod.dll"]
+HARMONY = G / "Lib/0Harmony.dll"
+def proj(name, src, refs):
+    d = W / "obj" / name; d.mkdir(parents=True, exist_ok=True)
+    (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>0.0.0.0</AssemblyVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
+    r = subprocess.run(["dotnet", "build", str(d), "-c", "Release", "-o", str(O / name), "--nologo", "-v", "q"], capture_output=True, text=True)
+    if r.returncode: sys.exit("\n".join(sorted({l.strip()[:300] for l in r.stdout.splitlines() if "error" in l})))
+    return O / name / f"{name}.dll"
+atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
+hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
+harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
+robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, HARMONY])
+def pack(dest, name, root, dll):
+    with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")
+        if (root / "modicon.png").exists(): z.write(root / "modicon.png", "modicon.png")
+        for f in (root / "assets").rglob("*") if (root / "assets").exists() else []:
+            if f.is_file(): z.write(f, f.relative_to(root).as_posix())
+for kind in ("play", "robot"):
+    d = W / ("mods-" + kind); shutil.rmtree(d, ignore_errors=True); d.mkdir()
+    pack(d, "atlasphysics.zip", ATLAS, atlas); pack(d, "horizonshulls.zip", REPO / "HorizonsHulls", hulls); pack(d, "hullsharbour.zip", T / "Harbour", harbour)
+    if kind == "robot": pack(d, "hullsrobot.zip", T / "Robot", robot)
+print("built")

@@ -1,0 +1,52 @@
+"""Run robot parts on stock 1.22.7 dedicated servers, in parallel. Build first. Usage: server.py a b c d, or no letters for all.
+Part q measures cost, so run it alone. N sets how many servers run at once (4)."""
+import json, os, re, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+T = Path(__file__).resolve().parents[1] / "run/test"; EXE = Path(os.environ["APPDATA"]) / "Vintagestory/VintagestoryServer.exe"
+def once(data, port, env, cmds, done, sec, out):
+    log = data / "Logs/server-main.log"; read = lambda: log.read_text("utf-8-sig", "replace") if log.is_file() else ""
+    if log.exists(): log.unlink()
+    s = subprocess.Popen([str(EXE), "--dataPath", str(data), "--addModPath", str(T / "mods-robot"), "--ip", "127.0.0.1", "--port", str(port)], cwd=data, env=env, stdin=subprocess.PIPE, stdout=open(data / "console.txt", "wb"), stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+    def wait(t, n):
+        end = time.time() + n
+        while time.time() < end:
+            if t in read(): return True
+            if s.poll() is not None: out.append(f"FAIL server exited {s.returncode}"); return False
+            time.sleep(.25)
+        out.append("FAIL timeout waiting for " + t); return False
+    def cmd(t): s.stdin.write((t + "\r\n").encode()); s.stdin.flush()
+    try:
+        if wait("Dedicated Server now running", 60):
+            for c in cmds: cmd(c)
+            wait(done, sec)
+    finally:
+        if s.poll() is None:
+            cmd("/stop")
+            try: s.wait(30)
+            except subprocess.TimeoutExpired: s.kill()
+    out += [l[20:700] for l in read().splitlines() if re.search(r"\[robot\] |SELFTEST|selftest|VERIFY_FAIL|\[(Error|Fatal|Warning)\]|Exception", l) and "DONE" not in l]
+def fresh(data, port):
+    """An untouched new world, before any harbour is built. Made once, then copied."""
+    env = envof(data); data.mkdir()
+    subprocess.run([str(EXE), "--dataPath", str(data), "--genconfig"], cwd=data, env=env, capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    p = data / "serverconfig.json"; c = json.loads(p.read_text("utf-8-sig")); c.update(VerifyPlayerAuth=False, AdvertiseServer=False, Port=port, Ip="127.0.0.1"); c["WorldConfig"].update(WorldName="atlas-ship-test", PlayStyle="creativebuilding", WorldType="superflat"); p.write_text(json.dumps(c, indent=2), "utf-8")
+def envof(data):
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("VSLIVE_", "DOTNET_STARTUP", "DOTNET_MODIF"))}; env["APPDATA"] = env["LOCALAPPDATA"] = str(data); return env
+def go(part, port):
+    data = T / ("server-" + part); out = []; t0 = time.time()
+    if data.exists(): shutil.rmtree(data)
+    shutil.copytree(TEMPLATE, data); env = envof(data)
+    p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
+    once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 150, out)
+    if part == "k": once(data, port, env, ["/robot aloft"], "[robot] DONE", 40, out)
+    if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
+    return f"=== {part} {time.time() - t0:.0f}s\n" + "\n".join(dict.fromkeys(out))
+TEMPLATE = T / "server-template"
+if not (TEMPLATE / "ready").exists():
+    if TEMPLATE.exists(): shutil.rmtree(TEMPLATE)
+    fresh(TEMPLATE, 47940); once(TEMPLATE, 47940, envof(TEMPLATE), ["/time"], "Handling Console Command /time", 20, []); (TEMPLATE / "ready").write_text("1")
+parts = sys.argv[1:] or list("abcdefghijklmnoprs")
+from concurrent.futures import as_completed
+with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
+    for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)
