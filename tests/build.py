@@ -18,7 +18,7 @@ def proj(name, src, refs):
 atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
 hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
 harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
-robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, HARMONY])
+robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, HARMONY, G / "Mods/VSEssentials.dll"])
 def pack(dest, name, root, dll):
     with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")

@@ -14,7 +14,7 @@ namespace HullsRobot
 {
     public sealed class Robot : ModSystem
     {
-        public static IAtlasPhysicsApi Atlas; ICoreServerAPI sapi; IAtlasPhysicsApi atlas; ShipYard yard; Harbour h;
+        public static IAtlasPhysicsApi Atlas; public static ICoreServerAPI Server; ICoreServerAPI sapi; IAtlasPhysicsApi atlas; ShipYard yard; Harbour h;
         IEnumerator<double> run; double wait; const double G = 9.81;
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Server;
         public override double ExecuteOrder() => 1;
@@ -23,21 +23,31 @@ namespace HullsRobot
         public override void StartServerSide(ICoreServerAPI api)
         {
             api.World.FrameProfiler.PrintSlowTicks = true; api.World.FrameProfiler.PrintSlowTicksThreshold = 450;
-            sapi = api; Atlas = atlas = api.ObjectCache["atlasphysics.api"] as IAtlasPhysicsApi; yard = api.ModLoader.GetModSystem<ShipYard>(); h = api.ModLoader.GetModSystem<Harbour>();
+            sapi = Server = api; Atlas = atlas = api.ObjectCache["atlasphysics.api"] as IAtlasPhysicsApi; yard = api.ModLoader.GetModSystem<ShipYard>(); h = api.ModLoader.GetModSystem<Harbour>();
             api.Event.RegisterGameTickListener(dt =>
             {
                 if (run == null || (wait -= dt) > 0) return;
                 try { if (run.MoveNext()) wait = run.Current; else { run = null; Log($"DONE"); } }
                 catch (Exception e) { sapi.Logger.Notification("[robot] FAIL exception " + e); run = null; Log($"DONE"); }
             }, 20);
+            if (Environment.GetEnvironmentVariable("HULLSROBOT_PLAYER") == "server") api.Event.PlayerNowPlaying += p => { int i = 0; var bar = p.InventoryManager.GetHotbarInventory(); foreach (var (code, n) in new[] { ("rock-granite", 4), ("ingot-copper", 3) }) { bar[i].Itemstack = Stack("game:" + code, n); bar[i++].MarkDirty(); } };
+            // The server counts the cargo all the time, wherever it is: in bags, aboard, ashore or lying about.
+            if (Environment.GetEnvironmentVariable("HULLSROBOT_PLAYER") == "server") { string said = ""; api.Event.RegisterGameTickListener(_ =>
+            {
+                int hands = api.World.AllOnlinePlayers.Sum(p => p.InventoryManager.Inventories.Values.Where(i => i.ClassName is "hotbar" or "backpack" or "mouse").Sum(i => Count(i, "game:ingot-copper")));
+                int aboard = atlas.GetAllBodies().Sum(b => b.GetBlockPositions().Where(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith("game:chest")).Sum(p => (api.World.BlockAccessor.GetBlockEntity(atlas.LivePos(b.Id, p.X, p.Y, p.Z)) as Vintagestory.GameContent.BlockEntityContainer)?.Inventory is { } i ? Count(i, "game:ingot-copper") : 0));
+                int ashore = 0; foreach (var c in api.WorldManager.AllLoadedChunks.Values) foreach (var be in c.BlockEntities.Values.ToArray()) if (be is Vintagestory.GameContent.BlockEntityContainer { Inventory: { } i } && be.Pos.dimension == 0) ashore += Count(i, "game:ingot-copper");
+                int lying = api.World.LoadedEntities.Values.OfType<EntityItem>().Where(e => e.Itemstack?.Collectible.Code.Path == "ingot-copper").Sum(e => e.Itemstack.StackSize);
+                string now = $"COUNT {hands + aboard + ashore + lying} ingots: {hands} in bags, {aboard} aboard, {ashore} in chests ashore, {lying} lying about"; if (now != said) Log($"{said = now}");
+            }, 100); }
             api.ChatCommands.Create("robot").RequiresPrivilege(Privilege.chat).WithArgs(api.ChatCommands.Parsers.Word("part")).HandleWith(a =>
             {
                 string part = (string)a[0];
-                h.Prepare(() => run = (part switch
+                h.Prepare(() => (wait, run) = (0, (part switch
                 {
                     "a" => Float(), "b" => Ground("shore", 10), "c" => Rebuild(), "d" => Before(), "e" => Ground("cliff", -14), "f" => Ram(), "g" => Sailing(), "h" => Fly(), "i" => Land(), "j" => Roof(), "k" => BeforeAloft(), "l" => Limits(), "m" => Beside(),
-                    "n" => Laws(), "o" => Flood(), "p" => Gears(), "q" => Cost(), "x" => Look(), "r" => Moored(), "s" => Astride(), "show" => Show(), "aloft" => Aloft(), "restart" => Restarted(), "raft" => Raft(a.Caller.Player as IServerPlayer), _ => Float()
-                }).GetEnumerator());
+                    "n" => Laws(), "o" => Flood(), "p" => Gears(), "q" => Cost(), "x" => Look(), "r" => Moored(), "s" => Astride(), "t" => Workshop(), "u" => Stowed(), "v" => Everything(true), "zoo" => Everything(false), "aboard" => Reopened(), "show" => Show(), "aloft" => Aloft(), "restart" => Restarted(), "raft" => Raft(a.Caller.Player as IServerPlayer), "deck" => Deck(a.Caller.Player as IServerPlayer), _ => Float()
+                }).GetEnumerator()));
                 return TextCommandResult.Success("ok");
             });
         }
@@ -363,6 +373,80 @@ namespace HullsRobot
             Check("squares up beside the shore without touching it", ok && back == built && rock == rock2, $"heading was {hd:0}, laid up {ok}, {back}/{built} blocks back, shore blocks {rock} before and {rock2} after"); Clear();
         }
 
+        // a chest, a fire, a wall built in flight: the game's own blocks work aboard and go wherever the ship goes
+        static IInventory Hold(IBlockAccessor ba, BlockPos p) => (ba.GetBlockEntity(p) as IBlockEntityContainer)?.Inventory;
+        static int Count(IInventory inv, string code) => inv?.Where(x => x.Itemstack?.Collectible.Code.ToString() == code).Sum(x => x.StackSize) ?? -1;
+        ItemStack Stack(string code, int n) => sapi.World.GetItem(new AssetLocation(code)) is { } i ? new ItemStack(i, n) : new ItemStack(sapi.World.GetBlock(new AssetLocation(code)), n);
+        int Loose(string part, Vec3d near, double r) => sapi.World.GetEntitiesAround(near, (float)r, (float)r, e => e is Vintagestory.API.Common.EntityItem i && i.Itemstack?.Collectible.Code.ToString().Contains(part) == true).Length;
+        IEnumerable<double> Workshop()
+        {
+            Clear(); Calm(); var ba = sapi.World.BlockAccessor; var s = Flyer(45, h.Surface, 0); yield return 1; s.Climb = 1; yield return 12; s.Climb = 0; s.Throttle = .5; yield return 1;
+            var id = s.Body.Id; BlockPos P(int x, int y, int z) => atlas.LivePos(id, x, y, z);
+            var own = s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("game:chest")); var chest = P(own.X, own.Y, own.Z);
+            Check("the chest is there in flight, with what was in it", s.Flying && Count(Hold(ba, chest), "game:rope") == 7, $"{ba.GetBlock(chest).Code} with {Count(Hold(ba, chest), "game:rope")} of 7 rope, flying {s.Flying} at {V(s):0.0} blocks/s, {atlas.LivePos(id, 0, 0, 0)}");
+            Hold(ba, chest)[3].Itemstack = Stack("game:ingot-copper", 9); Hold(ba, chest)[3].MarkDirty();
+
+            // free deck beside the shaft: the capstan stands at the bow, five blocks before it
+            var cap = s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:capstan")); BlockPos Deck(int x, int y, int z) => P(cap.X + x, cap.Y + y, cap.Z + z);
+            double m0 = s.Body.Mass; int n0 = s.Body.BlockCount; var at = Deck(-2, 0, 1); var was = s.Body.LocalToWorld(new Vec3d(cap.X, cap.Y, cap.Z)); var v0 = s.Body.LinearVelocity.Clone();
+            ba.SetBlock(sapi.World.GetBlock(new AssetLocation("game:rock-granite")).Id, at); yield return .1;
+            var now = s.Body.LocalToWorld(new Vec3d(cap.X, cap.Y, cap.Z)); double jump = now.DistanceTo(was + v0 * .1);
+            Check("a block placed in flight is part of the ship", s.Body.BlockCount == n0 + 1 && s.Body.Mass > m0 + 500 && s.Body.GetBlockCode(cap.X - 2, cap.Y, cap.Z + 1) == "game:rock-granite" && jump < .2, $"{s.Body.BlockCount - n0} block and {s.Body.Mass - m0:0} kg more, the ship jumped {jump:0.000}");
+            var deck = s.Body.LocalToWorld(new Vec3d(cap.X - 1.5, cap.Y + .5, cap.Z + 1.5)); ba.BreakBlock(at, null); yield return .5;
+            deck = s.Body.LocalToWorld(new Vec3d(cap.X - 1.5, cap.Y + .5, cap.Z + 1.5));
+            int lost = ((IServerWorldAccessor)sapi.World).LoadedEntities.Values.Count(e => e.Pos.Dimension != 0 || e.Pos.Z > sapi.WorldManager.MapSizeZ);
+            Check("broken off again it drops on the deck", s.Body.BlockCount == n0 && Math.Abs(s.Body.Mass - m0) < 1 && Loose("stone-granite", deck, 5) > 0 && lost == 0, $"{s.Body.BlockCount - n0} blocks, {s.Body.Mass - m0:0} kg, {Loose("stone-granite", deck, 5)} stones within 5 blocks of the spot, {lost} left where no ship is");
+
+            var fire = Deck(-2, 0, -1); ba.SetBlock(sapi.World.GetBlock(new AssetLocation("game:firepit-cold")).Id, fire); yield return .1;
+            var pit = ba.GetBlockEntity(fire) as Vintagestory.GameContent.BlockEntityFirepit; pit.Inventory[0].Itemstack = Stack("game:firewood", 6); pit.Inventory[1].Itemstack = Stack("game:bushmeat-raw", 1); pit.igniteFuel(); yield return 12;
+            pit = ba.GetBlockEntity(fire) as Vintagestory.GameContent.BlockEntityFirepit;
+            Check("a fire burns in flight", pit?.IsBurning == true && pit.furnaceTemperature > 150 && s.Body.GetBlockCode(cap.X - 2, cap.Y, cap.Z - 1) == "game:firepit-lit", $"{ba.GetBlock(fire).Code}, {pit?.furnaceTemperature:0} degrees, {pit?.Inventory[0].StackSize} of 6 wood left, meat at {pit?.InputStackTemp:0} degrees; aboard as {s.Body.GetBlockCode(cap.X - 2, cap.Y, cap.Z - 1)}");
+            sapi.WorldManager.SaveGame.StoreData("hulls.fire", BitConverter.GetBytes(pit.furnaceTemperature)); s.Throttle = 0; yield return .5;
+        }
+        IEnumerable<double> Stowed()
+        {
+            Clear(); Calm(); var ba = sapi.World.BlockAccessor; var s = Flyer(45, h.Surface, 0); var other = Flyer(45, h.Surface, 60); yield return 2; var own = s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("game:chest")); var chest = atlas.LivePos(s.Body.Id, own.X, own.Y, own.Z);
+            Hold(ba, chest)[3].Itemstack = Stack("game:ingot-copper", 9); Hold(ba, chest)[3].MarkDirty(); var oc = other.Body.GetBlockPositions().First(p => other.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("game:chest")); var hold = atlas.LivePos(other.Body.Id, oc.X, oc.Y, oc.Z);
+            Check("two ships do not share a hold", !hold.Equals(chest) && Count(Hold(ba, hold), "game:ingot-copper") == 0 && Count(Hold(ba, hold), "game:rope") == 7, $"{hold} and {chest}");
+            // turned round and laid up, with something put in while afloat
+            Hold(ba, hold)[5].Itemstack = Stack("game:ingot-tin", 5); Hold(ba, hold)[5].MarkDirty(); other.RaiseAnchor(); yield return 1; double y = other.Body.Position.Y;
+            bool ok = yard.LayUp(null, other); yield return .5; int tin = 0, rope = 0, chests = 0;
+            ba.WalkBlocks(new BlockPos(h.O.X + 20, h.Surface - 2, h.O.Z + 40, 0), new BlockPos(h.O.X + 70, h.Surface + 12, h.O.Z + 80, 0), (b, X, Y, Z) => { if (b.Code?.Path.StartsWith("chest") != true) return; chests++; var i = Hold(ba, new BlockPos(X, Y, Z, 0)); tin += Count(i, "game:ingot-tin"); rope += Count(i, "game:rope"); });
+            Check("laid up, the chest has it all, once", ok && chests == 1 && tin == 5 && rope == 7 && ba.GetBlock(hold).Id == 0 && Hold(ba, hold) == null, $"laid up {ok}, {chests} chest, {tin} of 5 tin, {rope} of 7 rope; in the berth {ba.GetBlock(hold).Code}");
+            Check("and nothing went into the other ship", Count(Hold(ba, chest), "game:rope") == 7 && Count(Hold(ba, chest), "game:ingot-copper") == 9 && Count(Hold(ba, chest), "game:ingot-tin") == 0, $"{Count(Hold(ba, chest), "game:rope")} rope, {Count(Hold(ba, chest), "game:ingot-copper")} copper");
+        }
+        IEnumerable<double> Reopened()
+        {
+            yield return 3; var ba = sapi.World.BlockAccessor; var b = atlas.GetAllBodies().FirstOrDefault(); if (b == null) { Check("the ship is still there after a restart", false, $"no ship"); yield break; }
+            BlockPos Find(string code) => b.GetBlockPositions().Where(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith(code)).Select(p => atlas.LivePos(b.Id, p.X, p.Y, p.Z)).FirstOrDefault();
+            var chest = Find("game:chest"); var pit = Find("game:firepit") is { } f ? ba.GetBlockEntity(f) as Vintagestory.GameContent.BlockEntityFirepit : null; float t0 = pit?.furnaceTemperature ?? 0; int wood = pit?.Inventory[0].StackSize ?? 0; yield return 5;
+            Check("after a restart in flight the chest holds the same", Count(Hold(ba, chest), "game:rope") == 7 && Count(Hold(ba, chest), "game:ingot-copper") == 9, $"{Count(Hold(ba, chest), "game:rope")} of 7 rope, {Count(Hold(ba, chest), "game:ingot-copper")} of 9 copper, {atlas.GetAllBodies().Count} ship, {b.BlockCount} blocks");
+            Check("and the fire burns on", pit?.IsBurning == true && pit.furnaceTemperature > 100, $"{t0:0} degrees then, {pit?.furnaceTemperature:0} now, {wood} wood then, {pit?.Inventory[0].StackSize} now, {BitConverter.ToSingle(sapi.WorldManager.SaveGame.GetData("hulls.fire"), 0):0} before the restart");
+            Clear(); yield return 1; Check("a ship that is taken away leaves nothing running", ba.GetBlock(chest).Id == 0 && ba.GetBlockEntity(chest) == null, $"{ba.GetBlock(chest).Code}, {ba.GetChunkAtBlockPos(chest) == null}");
+        }
+        /// <summary>One of every kind of block that does something of its own, side by side aboard a ship under way.</summary>
+        IEnumerable<double> Everything(bool ashore)
+        {
+            Clear(); Calm(); var ba = sapi.World.BlockAccessor; var s = Flyer(45, h.Surface, ashore ? 0 : 60); yield return 1; s.Climb = 1; yield return 11; s.Climb = 0; s.DropAnchor(ba, 60); yield return 3;
+            var id = s.Body.Id; var hp = s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:helm")); int n0 = s.Body.BlockCount;
+            var kinds = sapi.World.Blocks.Where(b => b?.Code != null && b.EntityClass != null && b.Code.Domain == "game" && !b.Code.Path.Contains("teleporter") && !b.Code.Path.Contains("translocator") && !b.Code.Path.Contains("spawner") && !b.EntityClass.Contains("Kiln") && !b.EntityClass.Contains("DynamicTree"))     // the last two know what they are only when a player places them
+                .GroupBy(b => b.EntityClass).Select(g => g.First()).ToList();
+            var placed = new List<(BlockPos Cell, Block Block)>(); var failed = new List<string>(); int k = 0;
+            foreach (var block in kinds)
+            {
+                // six rows on a shelf over the stern, with room between them
+                var cell = hp.AddCopy(-10 - k / 6 % 14 * 2, 1 + k / 84 * 4, -5 + k % 6 * 2); k++; var at = atlas.LivePos(id, cell.X, cell.Y, cell.Z);
+                try { ba.SetBlock(h.Id("horizonshulls:planking-oak"), at.DownCopy()); ba.SetBlock(block.Id, at, new ItemStack(block)); placed.Add((cell, block)); } catch (Exception e) { failed.Add($"{block.EntityClass} {block.Code}: {e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+                if (k % 10 == 0) yield return .05;
+            }
+            yield return 1; int aboard = placed.Count(p => s.Body.GetBlockCode(p.Cell.X, p.Cell.Y, p.Cell.Z) != null), live = placed.Count(p => ba.GetBlockEntity(atlas.LivePos(id, p.Cell.X, p.Cell.Y, p.Cell.Z)) != null);
+            var none = placed.Where(p => ba.GetBlockEntity(atlas.LivePos(id, p.Cell.X, p.Cell.Y, p.Cell.Z)) == null).Select(p => p.Block.Code.Path + (s.Body.GetBlockCode(p.Cell.X, p.Cell.Y, p.Cell.Z) is { } c ? "" : " gone")).ToList();
+            Check("every kind of working block stands aboard", failed.Count == 0 && live > 85, $"{kinds.Count} kinds, {aboard} aboard, {live} with their insides, {s.Body.BlockCount - n0} blocks more; without: {string.Join(", ", none.Take(30))}; failed: {string.Join(" | ", failed.Take(8))}");
+            s.RaiseAnchor(); s.Throttle = .5; s.Steer = 1; Log($"ZOO READY"); if (!ashore) { while (atlas.GetBody(id) != null) yield return 1; yield break; }
+            foreach (var w in Wait(s, 15)) yield return w; int still = placed.Count(p => ba.GetBlockEntity(atlas.LivePos(id, p.Cell.X, p.Cell.Y, p.Cell.Z)) != null); Check("and after fifteen seconds under way", still >= live - 6 && atlas.GetBody(id) != null, $"{still} of {live}: {string.Join(", ", placed.Where(p => ba.GetBlockEntity(atlas.LivePos(id, p.Cell.X, p.Cell.Y, p.Cell.Z)) == null).Select(p => p.Block.Code.Path).Except(none).Take(20))}");
+            // and written down as for saving, and read back
+            int n = s.Body.BlockCount; double m = s.Body.Mass; int data = placed.Count(p => s.Body.GetBlockEntityData(p.Cell.X, p.Cell.Y, p.Cell.Z) != null); Check("each can be written down", data >= still, $"{data} of {still}, {n} blocks, {m / 1000:0.0} t"); Clear(); yield return 1; Check("and all are gone with the ship", placed.All(p => ba.GetBlockEntity(new BlockPos(p.Cell.X, p.Cell.Y, p.Cell.Z, 0)) == null), $"");
+        }
         IEnumerable<double> BeforeAloft() { Clear(); var s = Flyer(45, h.Surface, 0); yield return 1; s.Climb = 1; yield return 14; s.Climb = 0; yield return 8; Log($"BEFORE RESTART {s.Body.Position.Y:0.00}, bag {s.Celsius:0.0} degrees"); sapi.WorldManager.SaveGame.StoreData("hulls.aloft", BitConverter.GetBytes(s.Body.Position.Y)); }
         IEnumerable<double> Aloft()
         {
@@ -382,6 +466,16 @@ namespace HullsRobot
             for (int i = 0; i < hand.Length; i++) { bar[i].Itemstack = new ItemStack(sapi.World.GetBlock(new AssetLocation(hand[i])), 2); bar[i].MarkDirty(); }
             p.Entity.TeleportToDouble(h.O.X - 1.5, h.Surface + 1.1, h.O.Z - 13.5);
             Log($"RAFT READY"); yield return 0.1;
+        }
+
+        /// <summary>A ship that flies in circles by itself, and somebody aboard with a workshop in their bags.</summary>
+        IEnumerable<double> Deck(IServerPlayer p)
+        {
+            Clear(); Calm(); var s = Flyer(45, h.Surface, 0); yield return 1; s.Climb = 1; yield return 11; s.Climb = 0; s.DropAnchor(sapi.World.BlockAccessor, 60); yield return 5;
+            p.WorldData.CurrentGameMode = EnumGameMode.Survival; p.WorldData.FreeMove = p.WorldData.NoClip = false; p.BroadcastPlayerData(); var bar = p.InventoryManager.GetHotbarInventory(); int i = 0;
+            foreach (var (code, n) in new[] { ("rock-granite", 4), ("chest-east", 2), ("drygrass", 4), ("firewood", 16), ("torch-basic-lit-up", 2), ("forge", 1), ("charcoal", 12), ("ingot-copper", 3), ("pickaxe-iron", 1), ("redmeat-raw", 4) }) { bar[i].Itemstack = Stack("game:" + code, n); bar[i++].MarkDirty(); }
+            var bags = p.InventoryManager.GetOwnInventory("backpack"); bags[0].Itemstack = Stack("game:hunterbackpack", 1); bags[0].MarkDirty(); var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var at = s.Body.LocalToWorld(new Vec3d(hp.X - 1.2, hp.Y + .1, hp.Z + .5));
+            p.Entity.TeleportToDouble(at.X, at.Y, at.Z); yield return 4; s.RaiseAnchor(); s.Throttle = .5; s.Steer = 1; Log($"DECK READY"); while (atlas.GetBody(s.Body.Id) != null) yield return 1;
         }
 
         IEnumerable<double> Before()

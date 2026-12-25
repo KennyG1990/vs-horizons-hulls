@@ -73,9 +73,16 @@ namespace HorizonsHulls
         void Tell(IServerPlayer p, string key, params object[] args) => p?.SendIngameError("horizonshulls-" + key, Lang.GetL(p.LanguageCode, "horizonshulls:" + key, args));
         void Sound(string name, Vec3d at) => sapi.World.PlaySoundAt(new AssetLocation("game:sounds/" + name), at.X, at.Y, at.Z, null, true, 24);
 
+        /// <summary>A click on a part, ashore or aboard.</summary>
+        public void Use(IServerPlayer by, BlockPos pos, BlockShipPart part)
+        {
+            if (!atlas.TryFindAboard(pos, out var body, out var cell)) UseInWorld(by, pos, part);
+            else if (Get(body.Id) is { } ship) Use(by, ship, cell, by.Entity.Controls.Sneak);
+        }
+
         // ------------------------------------------------------------ parts that still stand in the world
 
-        public void UseInWorld(IServerPlayer by, BlockPos pos, BlockShipPart part)
+        void UseInWorld(IServerPlayer by, BlockPos pos, BlockShipPart part)
         {
             if (!sapi.World.Claims.TryAccess(by, pos, EnumBlockAccessFlags.Use)) return;
             switch (part.Part)
@@ -123,7 +130,7 @@ namespace HorizonsHulls
             string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
             if (code == null || !code.StartsWith("horizonshulls:")) return;
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
-            if (by.Entity.Pos.DistanceTo(at) > by.WorldData.PickingRange + 2.5) return;
+            if (Away(by, ship, cell) > by.WorldData.PickingRange + 2.5) return;
             if (code.StartsWith("horizonshulls:helm-"))
             {
                 if (ship.Helmsman == by.PlayerUID) { LetGo(ship); return; }
@@ -183,14 +190,17 @@ namespace HorizonsHulls
             if (p?.ConnectionState == EnumClientState.Playing) net.SendPacket(new HelmStatus { Steering = false }, p);
         }
 
+        /// <summary>Where on the ship somebody stands. Atlas Core knows; the world position trails behind a moving ship when their line is slow.</summary>
+        Vec3d Place(IPlayer p, ISubGridBody body) => atlas.WhereAboard(p.Entity.EntityId, body.Id) ?? body.WorldToLocal(p.Entity.Pos.XYZ);
+        double Away(IPlayer p, Ship ship, BlockPos cell) => Place(p, ship.Body).DistanceTo(new Vec3d(cell.X + .5, cell.Y + .5, cell.Z + .5));
+
         void WatchHelms(float dt)
         {
             foreach (var ship in ships.Values.ToList())
             {
                 if (ship.Helmsman == null) continue;
                 if (sapi.World.PlayerByUid(ship.Helmsman) is not IServerPlayer p || p.Entity == null || atlas.GetBody(ship.Body.Id) == null) { LetGo(ship); continue; }
-                var helm = ship.Body.LocalToWorld(new Vec3d(ship.Helm.X + 0.5, ship.Helm.Y + 0.5, ship.Helm.Z + 0.5));
-                if (p.Entity.Pos.DistanceTo(helm) > 4 || !p.Entity.Alive) LetGo(ship); else SendStatus(p, ship);
+                if (Away(p, ship, ship.Helm) > 4 || !p.Entity.Alive) LetGo(ship); else SendStatus(p, ship);
             }
         }
 
@@ -245,7 +255,7 @@ namespace HorizonsHulls
             var aboard = new List<(IPlayer Who, Vec3d To)>();
             foreach (var pl in sapi.World.GetPlayersAround(origin, 60, 60))
             {
-                var l = body.WorldToLocal(pl.Entity.Pos.XYZ);
+                var l = Place(pl, body);
                 int cx = (int)Math.Floor(l.X), cy = (int)Math.Floor(l.Y), cz = (int)Math.Floor(l.Z);
                 if (!Enumerable.Range(cy - 2, 4).Any(y => body.GetBlockCode(cx, y, cz) != null)) continue;
                 double x = l.X - 0.5, z = l.Z - 0.5;
@@ -255,7 +265,6 @@ namespace HorizonsHulls
 
             if (ship.Helmsman != null) LetGo(ship);
             ships.Remove(body.Id);
-            atlas.RemoveBody(body.Id);
             foreach (var (to, block, data) in plan)
             {
                 ba.SetBlock(block.Id, to);
@@ -268,6 +277,7 @@ namespace HorizonsHulls
                 be.FromTreeAttributes(tree, sapi.World);
                 be.MarkDirty(true);
             }
+            atlas.RemoveBody(body.Id);          // after the blocks are there, so nobody falls in between
             foreach (var (who, to) in aboard) who.Entity.TeleportToDouble(to.X, to.Y, to.Z);
             Sound("effect/latch", origin);
             return true;

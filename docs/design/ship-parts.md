@@ -12,7 +12,7 @@ Ken's direction, 2026-12-24, after flying the first version. Where this differs 
 | Force | Where it comes from |
 |---|---|
 | **Lift** | Hot air in the balloon is lighter than the air around it. Twice the bag, twice the lift. Hotter air, more lift. |
-| **Weight** | Every block, by its material. Cargo counts. |
+| **Weight** | Every block, by its material. What lies inside a chest weighs nothing yet. |
 | **Thrust** | The propeller throws air backwards. It pushes less the faster you already fly. |
 | **Drag** | Air on every outer face, by its angle. A long rounded bag slips through, a flat wall doesn't. |
 
@@ -47,6 +47,10 @@ On water, the hull is carried by the water it pushes aside. A hull with a hole i
 
 The dials at the bottom show height, speed, steam, heat, lift against weight, and wind.
 
+## Living and working aboard
+
+Chests, fires, forges, doors, crops: every block of the game works aboard while the ship flies, with the same clicks as ashore. Place and break blocks in flight, and the ship's weight and balance change at once. How that works: [Atlas Core, live blocks](https://github.com/KennyG1990/vs-atlas-core/blob/main/docs/design/live-blocks.md).
+
 ## What follows from the physics
 
 - Too heavy: it stays down, and the dial shows by how much.
@@ -68,7 +72,10 @@ The dials at the bottom show height, speed, steam, heat, lift against weight, an
 ## Left for later
 
 - Fuel for the burner and the engine.
-- Building on a ship while it moves, damage and repairs.
+- Damage: a ship that is cut in two stays one body.
+- Cargo that weighs something.
+- The base game's own axles and mills turning aboard.
+- Ships of more than 3,000 blocks, balloon included.
 - Boiler and water for the engine.
 - Collisions that follow the rounded balloon and the cut planks. They still count as whole blocks.
-- A flight with several players on a real server.
+- A flight with real people on a server across the internet. Two robot players on a separate server, 100 ms away, already fly together.
