@@ -13,5 +13,6 @@ Airships you build from blocks, walk around on and fly yourself.
 - [Impact](design/impact.md): effects on the rest of the game, balance limits and links to other mods
 - **[Scope check](scope-check.md): what the game and other mods already do**
 - **[How an airship works](design/ship-parts.md): the first one flies in a test world, no typed commands**
+- Planned: [controls that stay put, and holds](design/flight-controls.md), [gauges](design/gauges.md), [beacon](design/beacon.md), [alarm](design/alarm.md), [several balloons and tilting fans](design/balloons-and-fans.md)
 
 The work is on the project board, one issue per build card. This file came from [Notion](https://app.notion.com/p/4404618ed15b817f8183dd64f40c1afc) on 2026-12-24.
