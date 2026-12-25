@@ -49,7 +49,7 @@ The dials at the bottom show height, speed, steam, heat, lift against weight, an
 
 ## Living and working aboard
 
-Chests, fires, forges, doors, crops: every block of the game works aboard while the ship flies, with the same clicks as ashore. Place and break blocks in flight, and the ship's weight and balance change at once. How that works: [Atlas Core, live blocks](https://github.com/KennyG1990/vs-atlas-core/blob/main/docs/design/live-blocks.md).
+Chests, fires, forges and doors work aboard while the ship flies, with the same clicks as ashore. They are the game's own blocks running the game's own code, so most others should too. Ladders probably can't be climbed in flight yet. Place and break blocks in flight, and the ship's weight and balance change at once. How that works: [Atlas Core, live blocks](https://github.com/KennyG1990/vs-atlas-core/blob/main/docs/design/live-blocks.md).
 
 ## What follows from the physics
 
@@ -70,6 +70,8 @@ Chests, fires, forges, doors, crops: every block of the game works aboard while 
 | Fuel is free | Left for later, see below. |
 
 ## Left for later
+
+Planned next, each with its own page: [controls that stay put, and holds](flight-controls.md), [gauges](gauges.md), [beacon](beacon.md), [alarm](alarm.md), [several balloons and tilting fans](balloons-and-fans.md), and [ropes](https://github.com/KennyG1990/vs-atlas-core/blob/hull-physics/docs/design/ropes.md).
 
 - Fuel for the burner and the engine.
 - Damage: a ship that is cut in two stays one body.
