@@ -30,7 +30,7 @@ namespace HorizonsHulls
 
         public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
         {
-            if (byPlayer is IServerPlayer sp) world.Api.ModLoader.GetModSystem<ShipYard>().UseInWorld(sp, blockSel.Position, this);
+            if (byPlayer is IServerPlayer sp) world.Api.ModLoader.GetModSystem<ShipYard>().Use(sp, blockSel.Position, this);
             return true;
         }
 

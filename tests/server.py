@@ -1,12 +1,12 @@
 """Run robot parts on stock 1.22.7 dedicated servers, in parallel. Build first. Usage: server.py a b c d, or no letters for all.
 Part q measures cost, so run it alone. N sets how many servers run at once (4)."""
 import json, os, re, shutil, subprocess, sys, time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 T = Path(__file__).resolve().parents[1] / "run/test"; EXE = Path(os.environ["APPDATA"]) / "Vintagestory/VintagestoryServer.exe"
 def once(data, port, env, cmds, done, sec, out):
     log = data / "Logs/server-main.log"; read = lambda: log.read_text("utf-8-sig", "replace") if log.is_file() else ""
-    if log.exists(): log.unlink()
+    if log.exists(): log.replace(log.with_name("server-main-before.log"))
     s = subprocess.Popen([str(EXE), "--dataPath", str(data), "--addModPath", str(T / "mods-robot"), "--ip", "127.0.0.1", "--port", str(port)], cwd=data, env=env, stdin=subprocess.PIPE, stdout=open(data / "console.txt", "wb"), stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
     def wait(t, n):
         end = time.time() + n
@@ -35,18 +35,22 @@ def envof(data):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("VSLIVE_", "DOTNET_STARTUP", "DOTNET_MODIF"))}; env["APPDATA"] = env["LOCALAPPDATA"] = str(data); return env
 def go(part, port):
     data = T / ("server-" + part); out = []; t0 = time.time()
-    if data.exists(): shutil.rmtree(data)
-    shutil.copytree(TEMPLATE, data); env = envof(data)
-    p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
+    env = envof(data); copy(data)
     once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 150, out)
     if part == "k": once(data, port, env, ["/robot aloft"], "[robot] DONE", 40, out)
+    if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
     return f"=== {part} {time.time() - t0:.0f}s\n" + "\n".join(dict.fromkeys(out))
 TEMPLATE = T / "server-template"
-if not (TEMPLATE / "ready").exists():
+def template():
+    if (TEMPLATE / "ready").exists(): return
     if TEMPLATE.exists(): shutil.rmtree(TEMPLATE)
     fresh(TEMPLATE, 47940); once(TEMPLATE, 47940, envof(TEMPLATE), ["/time"], "Handling Console Command /time", 20, []); (TEMPLATE / "ready").write_text("1")
-parts = sys.argv[1:] or list("abcdefghijklmnoprs")
-from concurrent.futures import as_completed
-with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
-    for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)
+def copy(data):
+    if data.exists(): shutil.rmtree(data)
+    shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
+    p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
+if __name__ == "__main__":
+    template(); parts = sys.argv[1:] or list("abcdefghijklmnoprstuv")
+    with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
+        for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)

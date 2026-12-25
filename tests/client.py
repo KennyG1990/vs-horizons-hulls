@@ -25,6 +25,8 @@ try:
     seen = 0
     for part in sys.argv[1:]:
         if part == "build": h.api("command", {"text": "/robot raft"}); time.sleep(4)
+        if part == "zoo": h.api("command", {"text": "/robot zoo"})
+        if part in ("work", "door"): h.api("command", {"text": "/robot deck"})
         if part == "show": h.api("command", {"text": "/robot show"})
         h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + 230; done = False
         while time.time() < end and not done:
@@ -35,6 +37,7 @@ try:
                 else: say(t[:300])
                 done |= t.startswith("DONE")
             seen = len(lines); time.sleep(.1)
+            if (run / "data/Logs/client-crash.log").exists(): say("FAIL the game crashed"); break
         if not done: say("TIMEOUT")
     say("failures", str(h.api("failures").get("last"))[:300])
 finally:

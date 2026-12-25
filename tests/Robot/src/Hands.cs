@@ -13,9 +13,9 @@ using Vintagestory.API.MathTools;
 namespace HullsRobot
 {
     /// <summary>Plays like a person: only looks around and presses the same keys and mouse buttons, through the game's own input handlers.</summary>
-    public sealed class Hands : ModSystem
+    public sealed partial class Hands : ModSystem
     {
-        ICoreClientAPI capi; IAtlasPhysicsApi mine; IAtlasPhysicsApi atlas => Robot.Atlas;     // what this player sees, and what the server knows
+        ICoreClientAPI capi; IAtlasPhysicsApi mine; IAtlasPhysicsApi atlas => Robot.Atlas ?? mine;     // what this player sees, and what the server knows (on a server elsewhere, only the first)
         HelmClient helm; object game; MethodInfo down, up, mouse;
         IEnumerator<double> run; double wait; readonly HashSet<string> held = new();
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Client;
@@ -40,10 +40,11 @@ namespace HullsRobot
             eye.Capi = api; api.Event.RegisterRenderer(eye, EnumRenderStage.Opaque, "hullsrobot-eye");
             me = this; var clicks = AccessTools.TypeByName("Vintagestory.Client.NoObf.SystemMouseInWorldInteractions"); harmony = new Harmony("hullsrobot");
             foreach (var name in new[] { "OnFinalizeFrame", "OnGameTick" }) harmony.Patch(AccessTools.Method(clicks, name), prefix: new HarmonyMethod(typeof(Hands), nameof(ClicksReachTheWorld)));
+            harmony.Patch(AccessTools.Method("Vintagestory.Client.NoObf.SystemPlayerControl:OnGameTick"), postfix: new HarmonyMethod(typeof(Hands), nameof(KeysReachThePlayer)));
             api.ChatCommands.Create("hands").WithArgs(api.ChatCommands.Parsers.Word("part")).HandleWith(a =>
             {
                 capi.Settings.Bool["immersiveMouseMode"] = true; capi.Input.MouseWorldInteractAnyway = true;
-                run = ((string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : Sail()).GetEnumerator(); wait = 0;
+                run = ((string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : (string)a[0] == "captain" ? Captain() : (string)a[0] == "mate" ? Mate() : (string)a[0] == "work" ? Work() : (string)a[0] == "door" ? Door() : (string)a[0] == "zoo" ? Zoo() : Sail()).GetEnumerator(); wait = 0;
                 return TextCommandResult.Success("ok");
             });
         }
@@ -70,6 +71,12 @@ namespace HullsRobot
         }
 
         static Hands me; Harmony harmony;
+        /// <summary>The game ignores the keys for jumping, sneaking and sprinting unless it holds the mouse, which the headless window never does.</summary>
+        static void KeysReachThePlayer()
+        {
+            if (me?.run == null || me.Me.MountedOn != null) return; var c = me.Me.Controls;
+            c.Jump = me.held.Contains("jump") && me.Me.PrevFrameCanStandUp; c.Sneak = me.held.Contains("sneak"); c.Sprint = me.held.Contains("sprint");
+        }
         static void ClicksReachTheWorld() { if (me?.run == null) return; me.Centre(); me.capi.Input.MouseWorldInteractAnyway = true; }
         public override void Dispose() { harmony?.UnpatchAll("hullsrobot"); me = null; }
 
@@ -115,7 +122,7 @@ namespace HullsRobot
 
         ISubGridBody Body() => atlas.GetAllBodies().OrderBy(b => b.Position.SquareDistanceTo(Me.Pos.XYZ)).FirstOrDefault();
         BlockPos Part(ISubGridBody b, string name) => b.GetBlockPositions().First(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:" + name));
-        Vec3d World(ISubGridBody b, BlockPos p, double x, double y, double z) => b.LocalToWorld(new Vec3d(p.X + 0.5 + x, p.Y + y, p.Z + 0.5 + z));
+        Vec3d World(ISubGridBody b, BlockPos p, double x, double y, double z) => (mine.GetBody(b.Id) ?? b).LocalToWorld(new Vec3d(p.X + 0.5 + x, p.Y + y, p.Z + 0.5 + z));
         Vec3d Aboard(ISubGridBody b) => (mine.GetBody(b.Id) ?? b).WorldToLocal(Me.Pos.XYZ);
         BlockPos FindBlock(string start, int r = 20) { BlockPos f = null; var c = Me.Pos.AsBlockPos; capi.World.BlockAccessor.WalkBlocks(c.AddCopy(-r, -4, -r), c.AddCopy(r, 9, r), (b, x, y, z) => { if (b.Code != null && b.Code.ToString().StartsWith(start)) f = new BlockPos(x, y, z, 0); }); return f; }
         static double Heading(ISubGridBody b) { var a = b.LocalToWorld(new Vec3d(0, 0, 0)); var e = b.LocalToWorld(new Vec3d(1, 0, 0)); return Math.Atan2(a.Z - e.Z, e.X - a.X) * GameMath.RAD2DEG; }
@@ -197,12 +204,14 @@ namespace HullsRobot
 
         IEnumerable<double> Build()
         {
-            yield return 1; var bar = capi.World.Player.InventoryManager; var o = Me.Pos.AsBlockPos; double z = o.Z + 0.5; int top = o.Y; Vec3d R(double x, double y, double dz) => new(o.X + 2 + x, top + y, z + dz);     // raft from x 3 to 11, the quay ends at 1
+            Me.Controls.IsFlying = capi.World.Player.WorldData.FreeMove = false; yield return 2;          // the part before may have left us flying
+            var bar = capi.World.Player.InventoryManager; var o = Me.Pos.AsBlockPos; double z = o.Z + 0.5; int top = o.Y; Vec3d R(double x, double y, double dz) => new(o.X + 2 + x, top + y, z + dz);     // raft from x 3 to 11, the quay ends at 1
             // only what stands on the raft; the finished airship lies close by and has the same parts
             BlockPos Mine(string start, int r = 14) { BlockPos f = null; capi.World.BlockAccessor.WalkBlocks(new BlockPos(o.X, o.Y - 2, o.Z - 3, 0), new BlockPos(o.X + 16, o.Y + 8, o.Z + 3, 0), (k, x, y, zz) => { if (k.Code != null && k.Code.ToString().StartsWith(start)) f = new BlockPos(x, y, zz, 0); }); return f; }
             IEnumerable<double> Put(int slot, Vec3d at) { bar.ActiveHotbarSlotNumber = slot; yield return 0.4; Look(at); yield return 0.3; foreach (var w in Click()) yield return w; }
             bool Has(string code, int r = 14) => Mine(code, r) != null;
             foreach (var w in Walk(() => R(4, 0, 0), true)) yield return w; foreach (var w in Walk(() => R(3.6, 0, 0))) yield return w;
+            Log($"building from {o}: I stand at {Me.Pos.X - o.X - 2:0.0},{Me.Pos.Y - top:0.0},{Me.Pos.Z - z:0.0}, on {capi.World.BlockAccessor.GetBlock(Me.Pos.AsBlockPos.DownCopy()).Code}, flying {Me.Controls.IsFlying}, wet {Me.FeetInLiquid}, holding {string.Join(" ", Enumerable.Range(0, 9).Select(i => bar.GetHotbarInventory()[i].Itemstack?.Collectible.Code.Path ?? "-"))}");
             foreach (var w in Put(3, R(5.5, 0, 0))) yield return w; Check("a steam engine can be placed", Has("horizonshulls:engine-east"), $"{(Mine("horizonshulls:engine", 14) is { } e ? capi.World.BlockAccessor.GetBlock(e).Code : "none")}");
             foreach (var w in Walk(() => R(3.6, 0, 1))) yield return w; foreach (var w in Put(4, R(5.03, .55, .1))) yield return w; Check("an axle connects to it by itself", Has("game:woodenaxle-we"), $"{(Mine("game:woodenaxle", 14) is { } a1 ? capi.World.BlockAccessor.GetBlock(a1).Code : "none")}");
             foreach (var w in Walk(() => R(6, 0, 1))) yield return w; foreach (var w in Walk(() => R(6, 0, 0))) yield return w; foreach (var w in Put(0, R(7.5, 0, 0))) yield return w;

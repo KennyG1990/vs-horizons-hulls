@@ -215,6 +215,7 @@ namespace HorizonsHulls
 
         /// <summary>Aboard, one block of each bag draws the whole bag, and the others nothing.</summary>
         public void OnGridMesh(IGridView g, int x, int y, int z, ref MeshData mesh) => mesh = null;
+        public bool WholeBody => true;
         public IEnumerable<GridPart> CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
             foreach (var bag in g.Body.Bags)

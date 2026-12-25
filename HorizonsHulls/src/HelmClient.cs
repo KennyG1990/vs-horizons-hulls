@@ -38,18 +38,13 @@ namespace HorizonsHulls
         string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
         bool Held(string hotkey) => capi.Input.KeyboardKeyState[capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.KeyCode];
 
-        SubGridRaycastHit Aimed()
+        /// <summary>The part of a ship that the crosshair is on.</summary>
+        (ISubGridBody Body, BlockPos Cell, string Code)? Aimed()
         {
-            var e = capi.World.Player.Entity;
-            var eye = e.Pos.XYZ.Add(0, e.LocalEyePos.Y, 0);
-            var look = e.Pos.GetViewVector();
-            double range = capi.World.Player.WorldData.PickingRange;
-            if (capi.World.Player.CurrentBlockSelection is { } sel) range = Math.Min(range, sel.FullPosition.DistanceTo(eye));
-            var hit = atlas.RaycastSubGrids(eye, new Vec3d(look.X, look.Y, look.Z), range);
-            return hit != null && Code(hit).StartsWith("horizonshulls:") ? hit : null;
+            if (!atlas.TryFindAboard(capi.World.Player.CurrentBlockSelection?.Position, out var body, out var cell)) return null;
+            string code = body.GetBlockCode(cell.X, cell.Y, cell.Z);
+            return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
-
-        static string Code(SubGridRaycastHit hit) => hit.Body.GetBlockCode(hit.LocalPos.X, hit.LocalPos.Y, hit.LocalPos.Z) ?? "";
 
         void OnAction(EnumEntityAction action, bool on, ref EnumHandling handled)
         {
@@ -68,10 +63,10 @@ namespace HorizonsHulls
                 if (fresh) { net.SendPacket(new HelmInput { LetGo = true }); status.Steering = false; }
                 return;
             }
-            if (Aimed() is not { } hit || !Code(hit).StartsWith("horizonshulls:helm") && !Code(hit).StartsWith("horizonshulls:sail") && !Code(hit).StartsWith("horizonshulls:capstan")) return;
+            if (Aimed() is not { } hit || !hit.Code.StartsWith("horizonshulls:helm") && !hit.Code.StartsWith("horizonshulls:sail") && !hit.Code.StartsWith("horizonshulls:capstan")) return;
             handled = EnumHandling.PreventDefault;
             if (!fresh) return;
-            net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.LocalPos.X, Y = hit.LocalPos.Y, Z = hit.LocalPos.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
+            net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
             capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
         }
 
@@ -119,7 +114,7 @@ namespace HorizonsHulls
             rudder = 0;
             back = false;
             climb = 0;
-            hud.Show(Aimed() is { } hit ? Lang.Get("horizonshulls:aboard-" + Code(hit).Substring(14).Split('-')[0]) : "");
+            hud.Show(Aimed() is { } hit ? Lang.Get("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) : "");
         }
     }
 
