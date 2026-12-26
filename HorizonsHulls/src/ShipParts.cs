@@ -128,5 +128,11 @@ namespace HorizonsHulls
         [ProtoMember(39)] public float Outside;
         /// <summary>How much warmer than the air around the burners can keep the balloon.</summary>
         [ProtoMember(40)] public float Warmer;
+        /// <summary>What the lifting rotors carry, and could carry at most, in tonnes. Lift and MostLift count them in.</summary>
+        [ProtoMember(41)] public float Rotors;
+        [ProtoMember(42)] public float MostRotors;
+        /// <summary>How hard the worst hub shakes, against what its bolts hold.</summary>
+        [ProtoMember(43)] public float Shakes;
+        [ProtoMember(44)] public bool HasBalloon;
     }
 }

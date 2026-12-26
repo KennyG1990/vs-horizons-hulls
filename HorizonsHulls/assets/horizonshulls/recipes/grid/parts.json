@@ -992,6 +992,126 @@
   }
  },
  {
+  "ingredientPattern": "HGC,LAL,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "G": {
+    "type": "block",
+    "code": "game:angledgears-s"
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "nacelle-north"
+  }
+ },
+ {
+  "ingredientPattern": "HLC,PAP,NLN",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "stubwing-north",
+   "quantity": 2
+  }
+ },
+ {
   "ingredientPattern": "HGC,LWA,PNP",
   "width": 3,
   "height": 3,
@@ -1319,6 +1439,31 @@
    "type": "block",
    "code": "balloon-gray",
    "quantity": 64
+  }
+ },
+ {
+  "ingredientPattern": "SLS,RLR",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "hoop",
+   "quantity": 4
   }
  },
  {

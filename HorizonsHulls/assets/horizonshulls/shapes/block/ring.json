@@ -1,0 +1,379 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "cloth": "game:block/cloth/linen/normal1",
+  "dark": "game:block/wood/planks/aged1",
+  "wood": "game:block/wood/planks/generic"
+ },
+ "elements": [
+  {
+   "name": "stave",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    0,
+    0,
+    0
+   ],
+   "faces": {},
+   "children": [
+    {
+     "name": "lip",
+     "from": [
+      0,
+      8.2,
+      2.6
+     ],
+     "to": [
+      16,
+      11.2,
+      4.8
+     ],
+     "faces": {
+      "north": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        3.0
+       ]
+      },
+      "south": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        3.0
+       ]
+      },
+      "up": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        2.2
+       ]
+      },
+      "down": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        2.2
+       ]
+      }
+     }
+    },
+    {
+     "name": "lipfront",
+     "from": [
+      0,
+      8.8,
+      2
+     ],
+     "to": [
+      16,
+      10.6,
+      2.6
+     ],
+     "faces": {
+      "north": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        1.8
+       ]
+      },
+      "up": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        0.6
+       ]
+      },
+      "down": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        0.6
+       ]
+      }
+     }
+    },
+    {
+     "name": "inside",
+     "from": [
+      0,
+      8,
+      4.8
+     ],
+     "to": [
+      16,
+      8.5,
+      17.6
+     ],
+     "faces": {
+      "up": {
+       "texture": "#cloth",
+       "uv": [
+        0,
+        0,
+        16,
+        12.8
+       ]
+      },
+      "down": {
+       "texture": "#cloth",
+       "uv": [
+        0,
+        0,
+        16,
+        12.8
+       ]
+      }
+     }
+    },
+    {
+     "name": "outside",
+     "from": [
+      0,
+      10.4,
+      4.6
+     ],
+     "to": [
+      16,
+      10.9,
+      17.8
+     ],
+     "faces": {
+      "up": {
+       "texture": "#cloth",
+       "uv": [
+        0,
+        0,
+        16,
+        13.2
+       ]
+      },
+      "down": {
+       "texture": "#cloth",
+       "uv": [
+        0,
+        0,
+        16,
+        13.2
+       ]
+      }
+     },
+     "rotationOrigin": [
+      8,
+      10.9,
+      4.6
+     ],
+     "rotationX": -7
+    },
+    {
+     "name": "hoop",
+     "from": [
+      0,
+      7.8,
+      17
+     ],
+     "to": [
+      16,
+      9.6,
+      18.6
+     ],
+     "faces": {
+      "north": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        1.8
+       ]
+      },
+      "south": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        1.8
+       ]
+      },
+      "up": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        1.6
+       ]
+      },
+      "down": {
+       "texture": "#wood",
+       "uv": [
+        0,
+        0,
+        16,
+        1.6
+       ]
+      }
+     }
+    },
+    {
+     "name": "rib",
+     "from": [
+      7.4,
+      8.4,
+      4.8
+     ],
+     "to": [
+      8.6,
+      10.7,
+      17
+     ],
+     "faces": {
+      "east": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        12.2,
+        2.3
+       ]
+      },
+      "west": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        12.2,
+        2.3
+       ]
+      },
+      "up": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.2,
+        12.2
+       ]
+      },
+      "down": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.2,
+        12.2
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "stay",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    0,
+    0,
+    0
+   ],
+   "faces": {},
+   "children": [
+    {
+     "name": "beam",
+     "from": [
+      7.2,
+      8,
+      17.2
+     ],
+     "to": [
+      8.8,
+      24,
+      18.6
+     ],
+     "faces": {
+      "north": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.6,
+        16
+       ]
+      },
+      "east": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.4,
+        16
+       ]
+      },
+      "south": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.6,
+        16
+       ]
+      },
+      "west": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.4,
+        16
+       ]
+      },
+      "up": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.6,
+        1.4
+       ]
+      },
+      "down": {
+       "texture": "#dark",
+       "uv": [
+        0,
+        0,
+        1.6,
+        1.4
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

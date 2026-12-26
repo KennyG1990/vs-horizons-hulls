@@ -372,7 +372,8 @@ namespace HorizonsHulls
         List<(Vec3d At, Vec3d Aft, double Speed)> Engines(double dt, IBlockAccessor ba)
         {
             var wash = new List<(Vec3d, Vec3d, double)>();
-            steam += GameMath.Clamp(Throttle - steam, -.6 * dt, .6 * dt);
+            // In the air the second half of the steam comes on slowly. She hangs from her balloon like a lamp, and a sudden full pull swings her nose up twice as far as a steady one.
+            double open = Flying && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
             Thrust = Raised = Shakes = 0;
             const double D = PropellerSize;
             foreach (var shaft in Drive.All)
@@ -400,7 +401,7 @@ namespace HorizonsHulls
                     }
                 }
                 foreach (var r in shaft.Rotors) Turn(r.At, r.Side, r.Hand, w, s.Angle, dt, ba, wash, ref load, ref swung);
-                double engines = 0, valve = shaft.Lifts ? Raise : steam;
+                double engines = 0, valve = shaft.Lifts ? GameMath.Clamp(Raise * (1 + Level(shaft, dt)), 0, 1) : steam;
                 foreach (double pace in shaft.Paces) engines += valve * pace * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w) * pace));
                 double rub = (valve == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + swung;
                 w += (engines - load) / inertia * dt;
