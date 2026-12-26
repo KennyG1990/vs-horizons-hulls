@@ -1,0 +1,225 @@
+{
+ "code": "canvas",
+ "class": "HorizonsHulls.Canvas",
+ "maxstacksize": 64,
+ "variantgroups": [
+  {
+   "code": "colour",
+   "states": [
+    "plain",
+    "red",
+    "blue",
+    "green",
+    "yellow",
+    "white",
+    "black",
+    "brown",
+    "orange",
+    "purple",
+    "gray"
+   ]
+  }
+ ],
+ "shape": {
+  "base": "game:item/resource/cloth"
+ },
+ "attributesByType": {
+  "*-plain": {
+   "clothTexture": "game:block/cloth/linen/normal1",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-red": {
+   "clothTexture": "game:block/cloth/linen/red",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-blue": {
+   "clothTexture": "game:block/cloth/linen/blue",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-green": {
+   "clothTexture": "game:block/cloth/linen/green",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-yellow": {
+   "clothTexture": "game:block/cloth/linen/yellow",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-white": {
+   "clothTexture": "game:block/cloth/linen/white",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-black": {
+   "clothTexture": "game:block/cloth/linen/black",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-brown": {
+   "clothTexture": "game:block/cloth/linen/brown",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-orange": {
+   "clothTexture": "game:block/cloth/linen/orange",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-purple": {
+   "clothTexture": "game:block/cloth/linen/purple",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  },
+  "*-gray": {
+   "clothTexture": "game:block/cloth/linen/gray",
+   "atlasMass": 0.4,
+   "handbook": {
+    "groupBy": [
+     "canvas-*"
+    ]
+   }
+  }
+ },
+ "texturesByType": {
+  "*-plain": {
+   "cloth": {
+    "base": "game:block/cloth/linen/normal1"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/normal1"
+   }
+  },
+  "*-red": {
+   "cloth": {
+    "base": "game:block/cloth/linen/red"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/red"
+   }
+  },
+  "*-blue": {
+   "cloth": {
+    "base": "game:block/cloth/linen/blue"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/blue"
+   }
+  },
+  "*-green": {
+   "cloth": {
+    "base": "game:block/cloth/linen/green"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/green"
+   }
+  },
+  "*-yellow": {
+   "cloth": {
+    "base": "game:block/cloth/linen/yellow"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/yellow"
+   }
+  },
+  "*-white": {
+   "cloth": {
+    "base": "game:block/cloth/linen/white"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/white"
+   }
+  },
+  "*-black": {
+   "cloth": {
+    "base": "game:block/cloth/linen/black"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/black"
+   }
+  },
+  "*-brown": {
+   "cloth": {
+    "base": "game:block/cloth/linen/brown"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/brown"
+   }
+  },
+  "*-orange": {
+   "cloth": {
+    "base": "game:block/cloth/linen/orange"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/orange"
+   }
+  },
+  "*-purple": {
+   "cloth": {
+    "base": "game:block/cloth/linen/purple"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/purple"
+   }
+  },
+  "*-gray": {
+   "cloth": {
+    "base": "game:block/cloth/linen/gray"
+   },
+   "all": {
+    "base": "game:block/cloth/linen/gray"
+   }
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ }
+}

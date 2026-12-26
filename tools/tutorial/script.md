@@ -37,9 +37,9 @@ Filmed only after these work in the real game: the balloon that is sewn, rappell
 ## 5. Up (4:10, 50 seconds)
 
 - **P** Right-click the capstan. Take the helm. Space. The ground lets go.
-- **V** "Four things pull on you now. Weight, down. Lift, up. The propeller pushes ahead. The air pushes back."
-- **V** "When lift and weight are even, you hang there. When push and drag are even, you stop getting faster. Twice the speed is four times the drag. So no, you cannot just add another engine."
-- **C** Four arrows on the ship, as long as the forces are.
+- **V** "Four forces fly this ship. Weight pulls down. Lift pulls up: on a plane that is the wings, on this one it is the warm air. Thrust pushes ahead. Drag holds back."
+- **V** "When lift equals weight, you neither climb nor sink. When thrust equals drag, you stop getting faster. Twice the speed is four times the drag. So no, you cannot just add another engine."
+- **C** Four arrows on the ship, as long as the forces are: thrust, drag, lift, weight.
 
 ## 6. The six-pack (5:00, 100 seconds)
 
