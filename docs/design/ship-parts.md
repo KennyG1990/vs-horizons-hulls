@@ -1,6 +1,6 @@
 # How an airship works
 
-Design constraint, 2026-12-24, after flying the first version. Where this differs from the moved Notion pages, this page wins.
+Direction, 2026-12-24, after flying the first version. Where this differs from the moved Notion pages, this page wins.
 
 - **Real forces only.** Nothing sets a ship's speed or height. Every part pushes, and [Atlas Core](https://github.com/KennyG1990/vs-atlas-core) works out what follows from weight, lift, drag, thrust and floating.
 - **Vintage Story, not Minecraft.** Steam, shafts, gears, cloth and rope. Every part moves because of what it does.
