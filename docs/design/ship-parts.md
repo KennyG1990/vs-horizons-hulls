@@ -1,6 +1,6 @@
 # How an airship works
 
-Design constraint, 2026-12-24, after flying the first version. Where this differs from the moved Notion pages, this page wins.
+Direction, 2026-12-24, after flying the first version. Where this differs from the moved Notion pages, this page wins.
 
 - **Real forces only.** Nothing sets a ship's speed or height. Every part pushes, and [Atlas Core](https://github.com/KennyG1990/vs-atlas-core) works out what follows from weight, lift, drag, thrust and floating.
 - **Vintage Story, not Minecraft.** Steam, shafts, gears, cloth and rope. Every part moves because of what it does.
@@ -70,7 +70,7 @@ Chests, fires, forges and doors work aboard while the ship flies, with the same 
 
 | Bend | Reason |
 |---|---|
-| Air is real air | Design constraint of 2026-12-25: nothing faked in flight. Hot air lifts about 0.3 kg per block, so balloons are as big as real ones and ships as light. The first ship that flew this way weighs 2.3 t under a balloon of 9,200 blocks |
+| Air is real air | Decided on 2026-12-25: nothing faked in flight. Hot air lifts about 0.3 kg per block, so balloons are as big as real ones and ships as light. The first ship that flew this way weighs 2.3 t under a balloon of 9,200 blocks |
 | The engine has 75 kilowatts and weighs 500 kg, boiler and all | As good as light steam engines ever were. One of that kind flew an aeroplane in 1933 |
 | One block of height counts as 25 metres | A world is only a few hundred blocks high. Otherwise nobody would notice that air gets thinner |
 | Fuel is free | Left for later, see below. |

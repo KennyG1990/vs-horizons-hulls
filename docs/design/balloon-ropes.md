@@ -1,5 +1,6 @@
 # The ropes of the balloon hang like ropes
 
+Requested on 2026-12-26, looking at pictures from the game: the ropes go straight down, stiff, and then bend sharply in to the hull.
 
 **Goal:** the ropes between balloon and hull look as if they carry the ship. They lie on the cloth, leave it where it curves away, and run straight to the hull.
 

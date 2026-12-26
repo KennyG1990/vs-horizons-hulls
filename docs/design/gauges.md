@@ -1,5 +1,6 @@
 # Gauges: the six-pack, in the game's own look
 
+Requested on 2026-12-24. Built on 2026-12-25.
 
 **Goal:** you know at a glance how the ship flies, even if you have never seen an aircraft's gauges. In real aircraft these six are called the six-pack.
 
@@ -16,7 +17,7 @@ The last column is the text a player sees on pointing at the dial.
 | **Heading** | Where the bow points. Marker: held heading, later the [beacon](beacon.md). | "The letter at the top is where your bow points. When the wind pushes you, you may drift somewhere else." |
 | **Climb** | Climbing or sinking, in blocks a second | "Up means climbing, down means sinking. A balloon answers late, so start early and stop early." |
 
-**MSL or AGL**.: a click on the altitude dial or an icon in the F window switches between them. Every player chooses for themselves, and the choice is kept. Holding an altitude always means MSL, so the ship does not follow hills.
+**MSL or AGL** (requested on 2026-12-25): a click on the altitude dial or an icon in the F window switches between them. Every player chooses for themselves, and the choice is kept. Holding an altitude always means MSL, so the ship does not follow hills.
 
 Below them: a **rudder scale** with a pointer, the **steam** setting, **heat** and **lift against weight**, and the **wind** as an arrow. They replace the lines of text. A lamp lights for each [hold](flight-controls.md) that is on.
 

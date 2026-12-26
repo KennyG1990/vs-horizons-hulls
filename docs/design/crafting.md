@@ -1,5 +1,6 @@
 # Crafting: how a player gets every part
 
+Requested on 2026-12-25. Work and evidence: [issue 23](https://github.com/KennyG1990/vs-horizons-hulls/issues/23).
 
 **Goal:** every block and item of a ship, and every rope, can be made in survival from things found in survival, with the game's own materials and tools. The handbook page "Ships: Building one" gives the order.
 

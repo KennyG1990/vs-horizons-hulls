@@ -1,5 +1,6 @@
 # Wolf and dog sleds
 
+Requested on 2026-12-25, for later. Needs the [harness](draft-animals.md) first. A plan, nothing here is built yet. All numbers are first guesses.
 
 **Goal:** in winter, when walking is slow, a team of your own wolves takes you and your load across the snow faster than you can run.
 

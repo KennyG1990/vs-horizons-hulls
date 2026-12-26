@@ -1,5 +1,6 @@
 # Alarm: the ship warns its crew
 
+Requested on 2026-12-24: when another ship comes close, it goes beep, beep, beep. A plan, nothing here is built yet. All numbers are first guesses.
 
 In real aircraft a crew alerting system (CAS) collects every warning, and a separate one watches for other aircraft (TCAS). Here one *alarm bell* block does both.
 

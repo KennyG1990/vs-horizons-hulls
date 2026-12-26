@@ -19,4 +19,4 @@ A ship you build from ordinary blocks, walk around on in flight, and work with a
 - Airships first. Ships that float come with it.
 - Drop for now: wagons, the drydock hammer, bilge pumps, hull breaches.
 
- Nothing in the original pitch has been deleted.
+This remains an open design decision. Nothing in the original pitch has been deleted.

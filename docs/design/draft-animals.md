@@ -1,5 +1,6 @@
 # Harness: animals that pull
 
+Requested on 2026-12-25, for later: carriages behind horses, sleds behind wolves or dogs. This is the part both need. A plan, nothing here is built yet. All numbers are first guesses.
 
 **Goal:** an animal in harness pulls with a real force through a real rope, and feels the load.
 
@@ -9,8 +10,8 @@
 |---|---|---|
 | Elk | Can be tamed, ridden and saddled. Weighs 450 kg. | Pulls carriages from the start |
 | Wolf | Can be petted from the first bred generation and led on a rope from the second. Weighs 76 kg. | Pulls sleds from the second generation |
-| Horse | None | **For maintainer to decide:** our own horse, or horses from another mod |
-| Dog | None | **For maintainer to decide:** our own dog, or bred wolves are the dogs |
+| Horse | None | **To be decided:** our own horse, or horses from another mod |
+| Dog | None | **To be decided:** our own dog, or bred wolves are the dogs |
 
 What an animal can pull is a few lines of data, so an animal from another mod can be added without code.
 
