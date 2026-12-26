@@ -11,6 +11,21 @@ namespace HullsRobot
 {
     public sealed partial class Robot
     {
+        /// <summary>Set by whoever looks at it: how hard it blows, in blocks a second.</summary>
+        public static double Breeze; public static BlockPos Dressing; public static Guid Rigged;
+        // an awning, a flag, a tarpaulin and a sail, for somebody to look at
+        IEnumerable<double> Dressed(Vintagestory.API.Server.IServerPlayer p)
+        {
+            Clear(); Breeze = 0; Dressing = null; Blow(_ => new Vec3d(Breeze, 0, Breeze * .35)); yield return .5; var ba = sapi.World.BlockAccessor; var c = At(60, 45); c.Y = ba.GetTerrainMapheightAt(c) + 1; p?.Entity.TeleportToDouble(c.X + 6, c.Y + 1, c.Z + 10); yield return 2;
+            for (int x = -4; x <= 26; x++) for (int z = -8; z <= 12; z++) for (int y = 0; y <= 9; y++) if (ba.GetBlock(c.AddCopy(x, y, z)).Id != 0) ba.SetBlock(0, c.AddCopy(x, y, z));
+            BlockPos Set(int x, int y, int z, string code = "game:log-placed-oak-ud") { var q = c.AddCopy(x, y, z); ba.SetBlock(h.Id(code), q); return q; } ClothSpec Of(string colour, double leaks = .05) => new() { Texture = "game:block/cloth/linen/" + colour, Leaks = leaks }; RopeEnd To(BlockPos q, double x = .5, double y = 1.02, double z = .5) => RopeEnd.ToWorld(new Vec3d(q.X + x, q.Y + y, q.Z + z), q);
+            var post = new[] { (0, 0, 3), (6, 0, 3), (6, 4, 2), (0, 4, 2) }.Select(q => { BlockPos top = null; for (int y = 0; y < q.Item3; y++) top = Set(q.Item1, y, q.Item2); return top; }).ToArray(); atlas.AddCloth(Of("red"), post.Select(q => To(q)).ToArray(), .06);
+            BlockPos pole = null; for (int y = 0; y < 7; y++) pole = Set(11, y, 0); var foot = c.AddCopy(11, 4, 0); atlas.AddCloth(Of("yellow"), new[] { To(pole, 1.02, .9), RopeEnd.Loose(), RopeEnd.Loose(), To(foot, 1.02, .9) }, 0, new[] { new Vec3d(), new Vec3d(3, 0, 0), new Vec3d(3, -2, 0), new Vec3d(0, -2, 0) });
+            for (int x = 16; x <= 17; x++) for (int z = 0; z <= 1; z++) for (int y = 0; y < 2; y++) Set(x, y, z, "game:planks-oak-ud"); var peg = new[] { (14, -2), (19, -2), (19, 3), (14, 3) }.Select(q => c.AddCopy(q.Item1, -1, q.Item2)).ToArray(); atlas.AddCloth(Of("plain"), peg.Select(q => To(q)).ToArray(), .5);
+            var s = Flyer(60 + 6, c.Y + 1, 45 - 34, 1.12); if (s != null) { Up(s, 5); var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); RopeEnd Spar(int x, int y, int z) { var q = new BlockPos(hp.X + x, hp.Y + y, hp.Z + z, 0); for (int i = 1; i <= y; i++) if (s.Body.GetBlockCode(q.X, hp.Y + i, q.Z) == null) s.Body.SetBlock(q.X, hp.Y + i, q.Z, "horizonshulls:plywood-kapok"); return RopeEnd.ToBody(s.Body.Id, new Vec3d(q.X + .5, q.Y + .5, q.Z + .5), q); } atlas.AddCloth(Of("blue"), new[] { Spar(-3, 1, -2), Spar(-3, 1, 2), Spar(-3, 5, 2), Spar(-3, 5, -2) }, .05); Rigged = s.Body.Id; s.Man.Hold(Holds.Place); }
+            Dressing = c; Log($"DRESSED {atlas.Cloths.Count} pieces"); while (true) yield return 1;
+        }
+
         // cloth on the server: on land it costs nothing, on a ship it pulls, it tears, it sails and lands with what it is tied to
         IEnumerable<double> Clothes()
         {
