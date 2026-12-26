@@ -89,6 +89,31 @@ C += ring("tank", (8, 8), 4, 0, 1.6, .8, 6.6, "copper", axis="y") + [box("tankto
 shape("burner", *C)
 shape("flame", *[box(f"f{i}{a}", [8 - r, y0, 8 - r], [8 + r, y1, 8 + r], t, glow=255, rotationOrigin=[8, 0, 8], rotationY=a + 13 * i) for a in (0, 45) for i, (r, y0, y1, t) in enumerate([(1.5, 10.4, 15, "hot"), (2.3, 13, 20, "hot"), (1.9, 19, 26, "glow"), (1.2, 25, 31, "glow"), (.6, 30, 35, "glow")])])
 
+# ---- steersman: a brass clock case on a cabinet, open at the back so that the helmsman sees the wheels go round
+def cog(name, x, y, r, z0, z1, tex, teeth): return ring(name, (x, y), r, 0, r * .45, z0, z1, tex) + [box(name + "hub", [x - .8, y - .8, z0 - .3], [x + .8, y + .8, z1 + .4], "black")] + [box(f"{name}arm{i}", [x - .35, y - r * .7, z0 + .1], [x + .35, y + r * .7, z1 - .1], tex, rotationOrigin=[x, y, 0], rotationZ=90 * i) for i in range(2)] + [
+    box(f"{name}t{i}", [x - .45, y + r - .1, z0], [x + .45, y + r + .7, z1], tex, rotationOrigin=[x, y, 0], rotationZ=360 / teeth * i) for i in range(teeth)]
+shape("steersman", group("base", [box("foot", [2.5, 0, 3], [13.5, 1.2, 13.6], "dark"), box("cabinet", [3.4, 1.2, 4], [12.6, 6.6, 12.6], "wood"), box("door", [4.6, 2, 12.6], [11.4, 5.8, 13], "dark"), box("knob", [10.2, 3.5, 13], [11, 4.3, 13.5], "brass"),
+      box("sill", [2.8, 6.6, 3.4], [13.2, 7.6, 13.2], "brass"), box("back", [3.2, 7.6, 3.8], [12.8, 16, 5], "brass"), box("sideA", [3.2, 7.6, 5], [4.2, 16, 12.6], "brass"), box("sideB", [11.8, 7.6, 5], [12.8, 16, 12.6], "brass"), box("lid", [2.8, 16, 3.4], [13.2, 17, 13.2], "brass"),
+      box("dark", [4.2, 7.6, 5], [11.8, 16, 5.4], "black"), box("dome", [6, 17, 6.2], [10, 18, 10.2], "dark"), box("bowl", [6.6, 18, 6.8], [9.4, 19.6, 9.6], "brass"), box("spring", [5, 7.6, 6.4], [6.4, 9, 8.4], "iron")]),
+      group("turn", cog("big", 7, 11.4, 2.7, 9.4, 10.4, "brass", 12)), group("small", cog("little", 10.1, 13.4, 1.3, 9.5, 10.3, "copper", 6)))
+
+# ---- instrument board: six round faces on a tilted panel, looking back at the helmsman
+dials = []
+for i, (cx, cy) in enumerate([(3.4, 12.8), (8, 12.8), (12.6, 12.8), (3.4, 8.2), (8, 8.2), (12.6, 8.2)]):
+    dials += ring(f"rim{i}", (cx, cy), 2.05, 0, .5, 9.6, 10.4, "brass") + [box(f"face{i}", [cx - 1.6, cy - 1.6, 9.5], [cx + 1.6, cy + 1.6, 9.8], "black"), box(f"hand{i}", [cx - .16, cy - .3, 9.8], [cx + .16, cy + 1.4, 10], "cloth", rotationOrigin=[cx, cy, 0], rotationZ=[-60, 85, 40, 12, -35, 90][i])]
+shape("instruments", group("base", [box("foot", [3, 0, 4], [13, 1.4, 12.5], "dark"), box("legA", [3.6, 1.4, 6.6], [5.4, 6, 9], "wood"), box("legB", [10.6, 1.4, 6.6], [12.4, 6, 9], "wood"), box("brace", [5.4, 3, 7.2], [10.6, 4.4, 8.4], "dark"), box("board", [.6, 5.6, 8], [15.4, 15.4, 9.6], "wood"),
+      box("frameA", [.2, 5, 7.6], [15.8, 5.9, 10.2], "dark"), box("frameB", [.2, 15.1, 7.6], [15.8, 16, 10.2], "dark"), box("frameC", [.2, 5.9, 7.6], [1, 15.1, 10.2], "dark"), box("frameD", [15, 5.9, 7.6], [15.8, 15.1, 10.2], "dark"), box("bell", [6.6, 16, 7.4], [9.4, 17.8, 9.8], "brass"), box("bellknob", [7.6, 17.8, 8.2], [8.4, 18.4, 9], "black")] + dials))
+
+# ---- mill head: a cap on an upright axle, swung round by the vane behind it. Shaft and sails stick out to +x, the vane to -x. The sails themselves are the game's own.
+HEADBASE = [box("bed", [3, 0, 3], [13, 1.2, 13], "dark")] + ring("curb", (8, 8), 5.4, 0, 1.2, 1.2, 2.2, "iron", axis="y")
+CAP = [box("sole", [3, 2.2, 4.4], [12.6, 3.6, 11.6], "dark"), box("cheekA", [4, 3.6, 4.6], [11.6, 11.4, 5.8], "wood"), box("cheekB", [4, 3.6, 10.2], [11.6, 11.4, 11.4], "wood"), box("breast", [10.6, 3.6, 5.8], [11.6, 11.4, 10.2], "wood"), box("back", [4, 3.6, 5.8], [5, 11.4, 10.2], "wood"),
+       box("roofA", [3, 13.2, 7.6], [12.6, 14.2, 13.2], "dark", rotationOrigin=[8, 14, 8], rotationX=36), box("roofB", [3, 13.2, 2.8], [12.6, 14.2, 8.4], "dark", rotationOrigin=[8, 14, 8], rotationX=-36), box("gableA", [4.2, 11.4, 6.2], [11.4, 13, 9.8], "wood"),
+       box("shaft", [10, 6.8, 6.8], [13.4, 9.2, 9.2], "dark"), box("collar", [11.6, 6.2, 6.2], [12.2, 9.8, 9.8], "iron"), box("boomA", [-10, 7.2, 7.3], [4, 8.8, 8.7], "wood"), box("boomB", [-24, 7.2, 7.3], [-10, 8.8, 8.7], "wood"),
+       box("vane", [-25, 3, 7.75], [-13, 13, 8.25], "cloth"), box("frameA", [-25.4, 13, 7.4], [-12.6, 14, 8.6], "dark"), box("frameB", [-25.4, 2, 7.4], [-12.6, 3, 8.6], "dark"), box("frameC", [-26.4, 2, 7.4], [-25, 14, 8.6], "dark"), box("frameD", [-13, 2, 7.4], [-12, 14, 8.6], "dark"),
+       box("stay", [-13, 9, 7.6], [4.6, 9.9, 8.4], "rope", rotationOrigin=[4.6, 9, 8], rotationZ=-9)]
+shape("millhead-base", *HEADBASE); shape("millhead-cap", *CAP)
+shape("millhead", *HEADBASE, *CAP, box("hub", [12.2, 6, 6], [15.2, 10, 10], "iron"), *[box(f"arm{i}", [13, 8, 7.2], [14.4, 22, 8.8], "wood", rotationOrigin=[8, 8, 8], rotationX=90 * i) for i in range(4)], *[box(f"cloth{i}", [13.5, 11, 8.8], [13.9, 21.4, 12.4], "cloth", rotationOrigin=[8, 8, 8], rotationX=90 * i) for i in range(4)])
+
 # ---- rope
 shape("rigging", *([box("r", [7.45, 0, 7.45], [8.55, 16, 8.55], "rope")] + [box(f"k{y}", [7.1, y, 7.1], [8.9, y + 1.3, 8.9], "rope", rotationOrigin=[8, 0, 8], rotationY=45) for y in (2, 10)]))
 
@@ -109,37 +134,57 @@ def facing(code, base, mass, box_, scale=1.0, y=.5, sel=None, **k):
         guiTransform=dict(rotation=dict(x=-22.6, y=-45.3 - 90, z=0), scale=scale, origin=dict(x=.5, y=y, z=.5))), **k})
 P = "HorizonsHulls.ShipPart"
 for f in (A / "blocktypes").glob("*.json"): f.unlink()
-facing("helm", "helm", 60, b(.15, 0, .15, .85, 1.2, .85), .95, .6, **{"class": P})
-facing("engine", "engine", 800, b(.08, 0, 0, .92, 1.55, 1), .62, 1.1, blockmaterial="Metal", sounds=METAL, resistance=5, **{"class": "HorizonsHulls.Engine"})
-facing("propeller", "propeller", 150, b(.3, .3, 0, .7, .7, 1), .52, .5, b(.1, .1, .2, .9, .9, .8), **{"class": "HorizonsHulls.Propeller"})
-facing("rudder", "rudder", 90, b(.42, 0, 0, .58, 1, 1), .5, .5, b(.35, 0, 0, .65, 1, 1), **{"class": "HorizonsHulls.Rudder"})
-block("capstan", **{"class": P}, shape=dict(base="block/capstan"), textures=dict(black=dict(base=TEX["black"])), attributes=dict(atlasMass=150), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .9, .9), guiTransform=dict(scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
-block("burner", **{"class": "HorizonsHulls.Burner"}, shape=dict(base="block/burner"), textures={t: dict(base=TEX[t]) for t in ("glow", "hot")}, attributes=dict(atlasMass=120), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .85, .9), guiTransform=dict(scale=1.15, origin=dict(x=.5, y=.45, z=.5)), blockmaterial="Metal", sounds=METAL)
-block("rigging", **{"class": "HorizonsHulls.Rigging"}, shape=dict(base="block/rigging"), attributes=dict(atlasMass=2), creativeinventory=tabs("*"), collisionbox=None, selectionbox=b(.38, 0, .38, .62, 1, .62), climbable=True, blockmaterial="Cloth", sounds=SOFT, resistance=.4, maxstacksize=64, guiTransform=dict(rotation=dict(x=0, y=0, z=35), scale=1.4))
+# What everything weighs, in kilograms, as the real thing would: an airship is only as good as it is light.
+facing("helm", "helm", 25, b(.15, 0, .15, .85, 1.2, .85), .95, .6, **{"class": P})
+facing("steersman", "steersman", 25, b(.17, 0, .2, .83, 1.2, .85), .95, .55, **{"class": P})
+facing("instruments", "instruments", 10, b(.02, 0, .25, .98, 1.1, .8), 1.0, .5, **{"class": P})
+facing("engine", "engine", 500, b(.08, 0, 0, .92, 1.55, 1), .62, 1.1, blockmaterial="Metal", sounds=METAL, resistance=5, **{"class": "HorizonsHulls.Engine"})
+facing("propeller", "propeller", 35, b(.3, .3, 0, .7, .7, 1), .52, .5, b(.1, .1, .2, .9, .9, .8), **{"class": "HorizonsHulls.Propeller"})
+facing("rudder", "rudder", 15, b(.42, 0, 0, .58, 1, 1), .5, .5, b(.35, 0, 0, .65, 1, 1), **{"class": "HorizonsHulls.Rudder"})
+block("capstan", **{"class": P}, shape=dict(base="block/capstan"), textures=dict(black=dict(base=TEX["black"])), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .9, .9), guiTransform=dict(scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
+block("millhead", **{"class": "HorizonsHulls.MillHead"}, entityClass="Generic", entityBehaviors=[dict(name="HorizonsHulls.MillHead")], shape=dict(base="block/millhead-base"), shapeInventory=dict(base="block/millhead"), textures={t: dict(base=TEX[t]) for t in ("wood", "dark", "iron", "rope", "cloth")},
+      attributes=dict(atlasMass=150), creativeinventory=tabs("*"), collisionSelectionBox=b(.18, 0, .18, .82, .9, .82), resistance=3.5, maxstacksize=4, guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=.62, origin=dict(x=.4, y=.55, z=.5)))
+block("burner", **{"class": "HorizonsHulls.Burner"}, shape=dict(base="block/burner"), textures={t: dict(base=TEX[t]) for t in ("glow", "hot")}, attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .85, .9), guiTransform=dict(scale=1.15, origin=dict(x=.5, y=.45, z=.5)), blockmaterial="Metal", sounds=METAL)
+block("rigging", **{"class": "HorizonsHulls.Rigging"}, shape=dict(base="block/rigging"), attributes=dict(atlasMass=.5), creativeinventory=tabs("*"), collisionbox=None, selectionbox=b(.38, 0, .38, .62, 1, .62), climbable=True, blockmaterial="Cloth", sounds=SOFT, resistance=.4, maxstacksize=64, guiTransform=dict(rotation=dict(x=0, y=0, z=35), scale=1.4))
 sails = {f"*-{st}-{s}": dict(base=f"block/sail-{st}", rotateY=r) for st in ("furled", "half", "full") for s, r in TURN.items()}
-block("sail", **{"class": "HorizonsHulls.Sail"}, behaviors=[dict(name="HorizontalOrientable", properties=dict(dropBlockFace="north"))], variantgroups=[dict(code="state", states=["furled", "half", "full"])] + SIDES, shapeByType=sails, attributes=dict(atlasMass=120), creativeinventory=tabs("sail-furled-north"),
+block("sail", **{"class": "HorizonsHulls.Sail"}, behaviors=[dict(name="HorizontalOrientable", properties=dict(drop=dict(type="block", code="sail-furled-north")))], variantgroups=[dict(code="state", states=["furled", "half", "full"])] + SIDES, shapeByType=sails, attributes=dict(atlasMass=25), creativeinventory=tabs("sail-furled-north"),
       collisionSelectionBox=b(.3, 0, .3, .7, 1, .7), drops=[dict(type="block", code="sail-furled-north")], guiTransform=dict(rotation=dict(x=-22.6, y=-45.3, z=0), scale=.42, origin=dict(x=.5, y=.6, z=.3)))
 COLOURS = dict(plain="normal1", red="red", blue="blue", green="green", yellow="yellow", white="white", black="black", brown="brown", orange="orange", purple="purple", gray="gray")
 block("balloon", **{"class": "HorizonsHulls.BalloonCloth"}, variantgroups=[dict(code="colour", states=list(COLOURS))], shape=dict(base="game:block/basic/cube"), texturesByType={f"*-{c}": dict(all=dict(base=f"game:block/cloth/linen/{t}"), rope=dict(base=TEX["rope"])) for c, t in COLOURS.items()},
-      attributes=dict(atlasMass=4, atlasCloth=True), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=2, blockmaterial="Cloth", sounds=SOFT, resistance=.5, maxstacksize=64)
+      attributes=dict(atlasMass=.25, atlasCloth=True, handbook=dict(groupBy=["balloon-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=2, blockmaterial="Cloth", sounds=SOFT, resistance=.5, maxstacksize=64)
 TREES = ["oak", "birch", "maple", "pine", "acacia", "kapok", "baldcypress", "larch", "redwood", "ebony", "walnut", "purpleheart"]
-block("planking", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/wood/planks/{wood}1")), attributes=dict(atlasMass=100, atlasSewn=True), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, maxstacksize=64)
-block("timber", **{"class": "HorizonsHulls.Timber"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="block/timber"), textures=dict(all=dict(base="game:block/wood/debarked/{wood}")), attributes=dict(atlasMass=30), creativeinventory=tabs("*"), collisionSelectionBox=b(.3, 0, .3, .7, 1, .7), maxstacksize=64, guiTransform=dict(rotation=dict(x=-22, y=-45, z=30), scale=1.5))
+block("planking", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/wood/planks/{wood}1")), attributes=dict(atlasBoard=.06, atlasSewn=True, handbook=dict(groupBy=["planking-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, maxstacksize=64)
+# atlasBoard is how many cubic metres of its wood are in one block of the part: planking is five centimetres thick and has ribs behind it, plywood one centimetre on a few laths. Sheet iron is a millimetre on an iron frame.
+block("plywood", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/wood/planks/{wood}2")), attributes=dict(atlasBoard=.012, atlasMass=1, atlasSewn=True, handbook=dict(groupBy=["plywood-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, resistance=1.5, maxstacksize=64)
+block("sheet", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="metal", states=["iron", "steel", "copper"])], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/metal/riveted/{metal}3")), attributes=dict(atlasMass=11, atlasSewn=True, handbook=dict(groupBy=["sheet-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, blockmaterial="Metal", sounds=METAL, resistance=4, maxstacksize=64)
+block("wicker", **{"class": "HorizonsHulls.Planking"}, shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="block/wicker")), attributes=dict(atlasMass=8, atlasSewn=True, atlasLeaky=True), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=2, resistance=1.5, maxstacksize=64)
+block("timber", **{"class": "HorizonsHulls.Timber"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="block/timber"), textures=dict(all=dict(base="game:block/wood/debarked/{wood}")), attributes=dict(atlasBoard=.014, handbook=dict(groupBy=["timber-*"])), creativeinventory=tabs("*"), collisionSelectionBox=b(.3, 0, .3, .7, 1, .7), maxstacksize=64, guiTransform=dict(rotation=dict(x=-22, y=-45, z=30), scale=1.5))
 
 # ================================================================ recipes
-PL, ST, RO, LI = dict(type="block", code="game:planks-*-ud"), dict(type="item", code="game:stick"), dict(type="item", code="game:rope"), dict(type="block", code="game:linen-*-down")
-def plate(m): return dict(type="item", code=f"game:metalplate-{m}")
-def rec(pat, out, n=1, **ing):
-    rows = pat.split(","); r = dict(ingredientPattern=pat, width=len(rows[0]), height=len(rows), ingredients=ing, output=dict(type="block", code=out)); 
+# The why of each one is in docs/design/crafting.md. Tools go by tag, as in the game's own recipes, so any hammer will do. tests/Crafting tries every one.
+def it(code, n=1, **k): return dict(type="item", code="game:" + code, **(dict(quantity=n) if n > 1 else {}), **k)
+def bl(code, n=1, **k): return {**it(code, n, **k), "type": "block"}
+def tool(what, wear): return dict(type="item", tags=["tool-" + what], isTool=True, toolDurabilityCost=wear)
+def rec(pat, out, n=1, group=0, **ing):
+    rows = pat.split(","); r = dict(ingredientPattern=pat, width=len(rows[0]), height=len(rows), ingredients={k: v for k, v in dict(H=HAMMER, C=CHISEL, X=SAW, **ing).items() if k in pat}, output=dict(type="block", code=out))
     if n > 1: r["output"]["quantity"] = n
+    if group: r["recipeGroup"] = group
     return r
-AX, GE = dict(type="block", code="game:woodenaxle-ud"), dict(type="block", code="game:angledgears-s")
-R = [rec("SPS,PSP,SPS", "helm-north", P=PL, S=ST), rec("SRS,PRP,PPP", "capstan", P=PL, S=ST, R=RO), rec("RPR,LLL,LLL", "sail-furled-north", P=PL, R=RO, L=LI),
-     rec("P_P,PPP,_P_", "burner", P=plate("copper")), rec("CCC,IGA,III", "engine-north", C=plate("copper"), I=plate("iron"), G=GE, A=AX), rec("_P_,PAP,_P_", "propeller-north", P=PL, A=AX), rec("PLL,PLL,PLL", "rudder-north", P=PL, L=LI),
-     rec("R,R", "rigging", 8, R=RO), rec("PPP,PBP,PPP", "planking-{wood}", 8, P=dict(type="block", code="game:planks-*-ud", name="wood", allowedVariants=TREES), B=dict(type="item", code="game:resin")),
-     rec("P,B,P", "timber-{wood}", 6, P=dict(type="block", code="game:planks-*-ud", name="wood", allowedVariants=TREES), B=dict(type="item", code="game:resin"))]
-R += [rec("CC,CC", f"balloon-{c}", 4, C=dict(type="item", code=f"game:cloth-{c}")) for c in COLOURS]
+HAMMER, CHISEL, SAW = tool("hammer", 5), tool("chisel", 5), tool("saw", 5); IRON = ["iron", "meteoriciron", "steel"]
+def boards(n): return it("plank-*", n)
+def nails(n): return it("metalnailsandstrips-*", n, allowedVariants=["copper", "blackbronze", "tinbronze", "bismuthbronze", "iron", "silver", "gold", "meteoriciron", "steel", "electrum", "brass"])
+def wood(code, n=1, kind=it): return kind(code, n, name="wood", allowedVariants=TREES)
+AXLE, LINEN, ROPE, BRASS, FAT = bl("woodenaxle-ud"), bl("linen-*-down"), it("rope"), it("metalplate-brass"), it("fat-rendered")
+R = [rec("HSC,SAS,PNP", "helm-north", S=it("stick", 2), A=AXLE, P=boards(4), N=nails(2)), rec("HSC,RAR,PKP", "capstan", S=it("stick", 4), R=it("rope", 3), A=AXLE, P=boards(4), K=it("anchor-stone")),
+     rec("RBR,LLL,LLL", "sail-furled-north", R=ROPE, B=bl("supportbeam-*", 2, allowedVariants=TREES), L=LINEN), rec("HPL,NPL,NPL", "rudder-north", P=boards(4), N=nails(2), L=LINEN), rec("R,R", "rigging", 8, R=ROPE),
+     rec("HRX,PPP,PPP", "planking-{wood}", 8, R=it("resin"), P=wood("plank-*", 4)), rec("HFX,PPP,PPP", "planking-{wood}", 8, 1, F=it("fat-rendered", 2), P=wood("plank-*", 4)), rec("GXG,PPP", "plywood-{wood}", 8, G=it("resin"), P=wood("plank-*", 2)), rec("GXG,PPP", "plywood-{wood}", 8, 1, G=it("fat-rendered", 2), P=wood("plank-*", 2)), *[rec("HMC,NSN", f"sheet-{m}", 6, M=it(f"metalplate-{m}"), N=it(f"metalnailsandstrips-{m}"), S=it("stick", 2)) for m in ("iron", "steel", "copper")],
+     rec("RR,SS", "wicker", 4, R=it("cattailtops", 4), S=it("stick", 2)), rec("RR,SS", "wicker", 4, 1, R=it("papyrustops", 4), S=it("stick", 2)), rec("HC,BB", "timber-{wood}", 4, B=wood("supportbeam-*", kind=bl)),
+     rec("HPT,PDP,SPS", "burner", P=it("metalplate-copper"), T=it("solderingiron", isTool=True, toolDurabilityCost=3), D=it("rod-copper", 2), S=it("solderbar-*", 2, allowedVariants=["tin", "silver"])),
+     rec("HBC,RMR,IAI", "engine-north", B=bl("verticalboiler-west"), R=it("rod-*", 2, allowedVariants=IRON), M=BRASS, I=it("metalplate-*", 2, allowedVariants=IRON), A=AXLE), rec("HPC,PAP,NPN", "propeller-north", P=boards(4), A=AXLE, N=nails(2)),
+     rec("HBC,PGP,PNP", "instruments-north", B=BRASS, G=it("gear-rusty"), P=boards(2), N=it("metalnailsandstrips-brass", 2)), rec("HBC,GRG,PNP", "steersman-north", B=it("metalplate-brass", 2), G=it("gear-rusty"), R=it("rod-copper", 2), P=boards(4), N=it("metalnailsandstrips-brass", 2)),
+     rec("HGC,LWA,PNP", "millhead", G=bl("angledgears-s"), L=LINEN, W=bl("windmillrotor-wood-north"), A=AXLE, P=boards(4), N=nails(2))]
+R += [rec("KTK,KFK", f"balloon-{c}", 64, K=it(f"cloth-{c}"), T=it("flaxtwine"), F=FAT) for c in COLOURS]
 (A / "recipes/grid").mkdir(parents=True, exist_ok=True); (A / "recipes/grid/parts.json").write_text(json.dumps(R, indent=1), "utf-8")
 # what the game's own wooden shafts and gears weigh aboard
-(A / "patches").mkdir(exist_ok=True); (A / "patches/weights.json").write_text(json.dumps([dict(op="addmerge", path="/attributes", value=dict(atlasMass=m), file=f"game:blocktypes/mechanics/{f}.json") for f, m in (("axle", 60), ("angledgears", 120))], indent=1), "utf-8")
+(A / "patches").mkdir(exist_ok=True); (A / "patches/weights.json").write_text(json.dumps([dict(op="addmerge", path="/attributes", value=dict(atlasMass=m), file=f"game:blocktypes/mechanics/{f}.json") for f, m in (("axle", 10), ("angledgears", 25), ("windmillrotor", 120))], indent=1), "utf-8")
 print("parts written")
