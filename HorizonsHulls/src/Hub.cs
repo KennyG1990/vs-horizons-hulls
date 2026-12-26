@@ -130,7 +130,7 @@ namespace HorizonsHulls
         /// <summary>A pull to one side that goes round. With more than this the bolts work loose, in newtons. With three times as much a blade is gone at once.</summary>
         public const double Bolts = 3000;
 
-        public sealed class Piece { public int Arm; public Vec3i At; public string Code; public byte[] Data; public int[] Boxes; public double Kg; }
+        public sealed class Piece { public int Arm; public Vec3i At; public string Code; public byte[] Data; public int[] Boxes; public double Kg, Strength; }
         public List<Piece> Pieces { get; private set; } = new();
         /// <summary>Counts up whenever the blades change.</summary>
         public int Version { get; private set; }
@@ -181,9 +181,6 @@ namespace HorizonsHulls
             var a = push.Normali; var first = push.IsVertical ? new Vec3i(1, 0, 0) : new Vec3i(0, 1, 0); var all = new Vec3i[4]; all[0] = first; for (int i = 1; i < 4; i++) { var b = all[i - 1]; all[i] = new Vec3i(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X); } return all;
         }
 
-        /// <summary>What a square metre of it bears before it breaks, in newtons.</summary>
-        static double Strength(Block b) => b.BlockMaterial switch { EnumBlockMaterial.Wood => 60e6, EnumBlockMaterial.Metal => 250e6, EnumBlockMaterial.Stone or EnumBlockMaterial.Ore or EnumBlockMaterial.Brick or EnumBlockMaterial.Ceramic => 5e6, EnumBlockMaterial.Ice or EnumBlockMaterial.Glass => 2e6, _ => .5e6 };
-
         RotorShape Work()
         {
             var push = Side.Normali; var arms = Arms(Side); var blades = new List<BladeShape>();
@@ -192,7 +189,7 @@ namespace HorizonsHulls
                 var made = new List<BladeShape.Piece>(); foreach (var p in g)
                 {
                     var boxes = new int[p.Boxes.Length / 6][]; double v = 0; for (int i = 0; i < boxes.Length; i++) { boxes[i] = p.Boxes[(i * 6)..(i * 6 + 6)]; var b = boxes[i]; v += (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) / 4096.0; }
-                    var block = Api?.World.GetBlock(new AssetLocation(p.Code)); made.Add(new(p.At.X, p.At.Y, p.At.Z, boxes, p.Kg / Math.Max(1e-6, v), block is BlockMicroBlock || block == null ? 60e6 : Strength(block)));
+                    var block = Api?.World.GetBlock(new AssetLocation(p.Code)); made.Add(new(p.At.X, p.At.Y, p.At.Z, boxes, p.Kg / Math.Max(1e-6, v), p.Strength > 0 ? p.Strength : block is BlockMicroBlock || block == null ? 60e6 : Matter.Strength(block)));
                 }
                 var a = arms[g.Key]; blades.Add(BladeShape.Measure(made, (push.X, push.Y, push.Z), (a.X, a.Y, a.Z), g.Key));
             }
@@ -228,7 +225,7 @@ namespace HorizonsHulls
             {
                 var b = ba.GetBlock(f.Pos); var boxes = b.GetCollisionBoxes(ba, f.Pos); var be = ba.GetBlockEntity(f.Pos); byte[] data = null; if (be != null) { var tree = new TreeAttribute(); be.ToTreeAttributes(tree); data = tree.ToBytes(); }
                 static int Cell(float v) => Math.Clamp((int)Math.Round(v * 16), 0, 16);
-                return new Piece { Arm = f.Arm, At = f.At, Code = b.Code.ToString(), Data = data, Boxes = boxes.SelectMany(q => new[] { Cell(q.X1), Cell(q.Y1), Cell(q.Z1), Cell(q.X2), Cell(q.Y2), Cell(q.Z2) }).ToArray(), Kg = Weights.Of(be) ?? Weights.Of(b, boxes) };
+                return new Piece { Arm = f.Arm, At = f.At, Code = b.Code.ToString(), Data = data, Boxes = boxes.SelectMany(q => new[] { Cell(q.X1), Cell(q.Y1), Cell(q.Z1), Cell(q.X2), Cell(q.Y2), Cell(q.Z2) }).ToArray(), Kg = Weights.Of(be) ?? Weights.Of(b, boxes), Strength = Weights.Strength(be) ?? Matter.Strength(b) };
             }).ToList();
             foreach (var f in found) ba.SetBlock(0, f.Pos); Loose = 0; Changed(); Sound("effect/latch"); return true;
         }
@@ -315,13 +312,13 @@ namespace HorizonsHulls
         public override void ToTreeAttributes(ITreeAttribute t)
         {
             base.ToTreeAttributes(t); t.SetInt("blades", Pieces.Count); t.SetInt("version", Version); t.SetDouble("loose", Loose); t.SetDouble("ring", Ring); t.SetInt("hoops", RingHoops);
-            for (int i = 0; i < Pieces.Count; i++) { var p = Pieces[i]; var q = new TreeAttribute(); q.SetInt("arm", p.Arm); q["at"] = new IntArrayAttribute(new[] { p.At.X, p.At.Y, p.At.Z }); q.SetString("code", p.Code); if (p.Data != null) q.SetBytes("data", p.Data); q["boxes"] = new IntArrayAttribute(p.Boxes); q.SetDouble("kg", p.Kg); t["blade" + i] = q; }
+            for (int i = 0; i < Pieces.Count; i++) { var p = Pieces[i]; var q = new TreeAttribute(); q.SetInt("arm", p.Arm); q["at"] = new IntArrayAttribute(new[] { p.At.X, p.At.Y, p.At.Z }); q.SetString("code", p.Code); if (p.Data != null) q.SetBytes("data", p.Data); q["boxes"] = new IntArrayAttribute(p.Boxes); q.SetDouble("kg", p.Kg); q.SetDouble("strength", p.Strength); t["blade" + i] = q; }
         }
 
         public override void FromTreeAttributes(ITreeAttribute t, IWorldAccessor world)
         {
             base.FromTreeAttributes(t, world); int was = Version; Version = t.GetInt("version"); Loose = t.GetDouble("loose"); Ring = t.GetDouble("ring"); RingHoops = t.GetInt("hoops"); if (Version == was && Pieces.Count == t.GetInt("blades")) return; if (Version == was) shaped = meshed = -1;
-            var all = new List<Piece>(); for (int i = 0; i < t.GetInt("blades"); i++) if (t["blade" + i] is ITreeAttribute q && (q["at"] as IntArrayAttribute)?.value is { Length: 3 } a) all.Add(new Piece { Arm = q.GetInt("arm"), At = new Vec3i(a[0], a[1], a[2]), Code = q.GetString("code"), Data = q.GetBytes("data"), Boxes = (q["boxes"] as IntArrayAttribute)?.value ?? Array.Empty<int>(), Kg = q.GetDouble("kg") });
+            var all = new List<Piece>(); for (int i = 0; i < t.GetInt("blades"); i++) if (t["blade" + i] is ITreeAttribute q && (q["at"] as IntArrayAttribute)?.value is { Length: 3 } a) all.Add(new Piece { Arm = q.GetInt("arm"), At = new Vec3i(a[0], a[1], a[2]), Code = q.GetString("code"), Data = q.GetBytes("data"), Boxes = (q["boxes"] as IntArrayAttribute)?.value ?? Array.Empty<int>(), Kg = q.GetDouble("kg"), Strength = q.GetDouble("strength") });
             Pieces = all; if (Api is ICoreClientAPI) MarkDirty(true);
         }
 

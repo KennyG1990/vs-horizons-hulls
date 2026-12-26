@@ -68,10 +68,10 @@ namespace HorizonsHulls
         /// </summary>
         double Steer(double to, double dt)
         {
-            double off = Ship.Wrap(to - ship.Bearing), turning = ship.Body.AngularVelocity.Y, power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), flow = ship.RudderFlow;
+            double off = Ship.Wrap(to - ship.Bearing), turning = ship.Turning, power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), flow = ship.RudderFlow;
             if (Math.Abs(off) < .2) helm = GameMath.Clamp(helm + off * .1 * dt, -.6, .6);
             double fast = Math.Sign(off) * Math.Min(.3, Math.Min(Math.Sqrt(1.1 * power * Math.Abs(off)), 2 * Math.Sqrt(power) * Math.Abs(off)));
-            double want = GameMath.Clamp((fast - turning) / (2 * power) + helm, -1, 1) * GameMath.Clamp(flow / .3, -1, 1);
+            double want = GameMath.Clamp((fast - turning) / (3 * power) + helm, -1, 1) * GameMath.Clamp(flow / .3, -1, 1);
             ship.Steer += GameMath.Clamp(want - ship.Steer, -1.5 * dt, 1.5 * dt);
             return off;
         }
@@ -119,7 +119,7 @@ namespace HorizonsHulls
                 (pace, tx, tz) = (Math.Min(.5, .015 * far), -dx / far, -dz / far); bool ahead = tx * fx + tz * fz >= 0; double off = Steer(Math.Atan2(-tz, tx) + (ahead ? 0 : Math.PI), dt); turning = Math.Abs(off) > (turning ? .12 : .3);
                 if (turning) { astern = goes > .15 || goes >= -.15 && astern; ship.Throttle += GameMath.Clamp((astern ? -.5 : .8) - ship.Throttle, -.6 * dt, .6 * dt); return; }
             }
-            else { double power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), want = GameMath.Clamp(-ship.Body.AngularVelocity.Y / (2 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / .3, -1, 1); ship.Steer += GameMath.Clamp(want - ship.Steer, -1.5 * dt, 1.5 * dt); }
+            else { double power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), want = GameMath.Clamp(-ship.Turning / (3 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / .3, -1, 1); ship.Steer += GameMath.Clamp(want - ship.Steer, -1.5 * dt, 1.5 * dt); }
             Thrust(((pace * tx - v.X) * fx + (pace * tz - v.Z) * fz) * ship.Moves / 8, dt);
         }
     }

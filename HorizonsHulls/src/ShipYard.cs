@@ -37,6 +37,7 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.Gearbox", typeof(BlockGearbox));
             api.RegisterBlockClass("HorizonsHulls.CrossGear", typeof(BlockCrossGear));
             api.RegisterBlockClass("HorizonsHulls.Nacelle", typeof(BlockNacelle));
+            api.RegisterBlockClass("HorizonsHulls.WingRoot", typeof(BlockWingRoot));
             api.RegisterBlockClass("HorizonsHulls.MillHead", typeof(BlockMillHead));
             api.RegisterBlockEntityBehaviorClass("HorizonsHulls.MillHead", typeof(MillHead));
             api.RegisterBlockClass("HorizonsHulls.Burner", typeof(BlockBurner));
@@ -283,6 +284,7 @@ namespace HorizonsHulls
         double Away(IPlayer p, Ship ship, BlockPos cell) => Place(p, ship.Body).DistanceTo(new Vec3d(cell.X + .5, cell.Y + .5, cell.Z + .5));
 
         /// <summary>A blade that came off flies on as a thing of its own, the way it was going. One that struck something is only splinters.</summary>
+        long creaked;
         void Blades()
         {
             foreach (var ship in ships.Values.ToList())
@@ -297,6 +299,15 @@ namespace HorizonsHulls
                     foreach (var p in blade) body.SetBlock(p.At.X - mid.X, p.At.Y - mid.Y, p.At.Z - mid.Z, p.Code, p.Data); body.LinearVelocity = speed; body.AngularVelocity = ship.Body.AngularVelocity;
                 }
                 ship.Lost.Clear();
+                if (ship.Creaking is { } at0 && sapi.World.ElapsedMilliseconds > creaked) { creaked = sapi.World.ElapsedMilliseconds + 1500; sapi.World.PlaySoundAt(new AssetLocation("game:sounds/block/creak/woodcreak_long1"), at0.X, at0.Y, at0.Z, null, true, 32); }
+                // A wing that broke leaves the ship from where it broke, and flies on by itself.
+                foreach (var (root, cells) in ship.Broken)
+                {
+                    if (cells.Count == 0) continue; var hull = ship.Body; var first = cells[0]; var o = hull.LocalToWorld(new Vec3d(root.X + first.X + .5, root.Y + first.Y + .5, root.Z + first.Z + .5)); var body = atlas.CreateBody("wing", o); if (body == null) continue;
+                    foreach (var c in cells) { int x = root.X + c.X, y = root.Y + c.Y, z = root.Z + c.Z; string code = hull.GetBlockCode(x, y, z); if (code == null) continue; body.SetBlock(c.X - first.X, c.Y - first.Y, c.Z - first.Z, code, hull.GetBlockEntityData(x, y, z)); hull.SetBlock(x, y, z, "game:air"); }
+                    body.LinearVelocity = hull.VelocityAt(o); body.AngularVelocity = hull.AngularVelocity; sapi.World.PlaySoundAt(new AssetLocation("game:sounds/block/planks"), o.X, o.Y, o.Z, null, true, 48);
+                }
+                ship.Broken.Clear();
             }
         }
 
@@ -325,7 +336,7 @@ namespace HorizonsHulls
                 HasEngine = ship.HasEngine, Throttle = (float)ship.Throttle, Turns = (float)(ship.ShaftSpeed / GameMath.TWOPI * 60), Thrust = (float)ship.Thrust / 1000, Drag = (float)ship.Drag / 1000,
                 HasSails = ship.HasSails, Sails = (float)ship.Canvas, HasRudder = ship.HasRudder, Wind = (float)ship.WindSpeed, WindAlong = (float)ship.WindAlong,
                 CanFly = ship.CanFly, Flying = ship.Flying, Celsius = (float)ship.Celsius, Flame = (float)ship.Flame,
-                Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)((ship.Lift + ship.Raised) / 1000), MostLift = (float)((ship.MostLift + ship.MostRaised) / 1000), Warmer = (float)ship.Warmer, Rotors = (float)(ship.Raised / 1000), MostRotors = (float)(ship.MostRaised / 1000), Shakes = (float)(ship.Shakes / HubEntity.Bolts), HasBalloon = ship.Balloon,
+                Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)((ship.Lift + ship.Raised + ship.Winged) / 1000), MostLift = (float)((ship.MostLift + ship.MostRaised) / 1000), Warmer = (float)ship.Warmer, Rotors = (float)(ship.Raised / 1000), MostRotors = (float)(ship.MostRaised / 1000), Shakes = (float)(ship.Shakes / HubEntity.Bolts), HasBalloon = ship.Balloon,
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (double.IsNaN(ship.HeldHeight) ? 0 : Holds.Height), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius

@@ -1,0 +1,283 @@
+{
+ "code": "wingroot",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 8,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/planks",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.WingRoot",
+ "variantgroups": [
+  {
+   "code": "ahead",
+   "states": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ]
+  },
+  {
+   "code": "way",
+   "states": [
+    "left",
+    "right",
+    "up",
+    "down"
+   ]
+  }
+ ],
+ "shapeByType": {
+  "*-north-left": {
+   "base": "block/wingroot",
+   "rotateY": 180
+  },
+  "*-north-right": {
+   "base": "block/wingroot",
+   "rotateY": 0
+  },
+  "*-north-up": {
+   "base": "block/wingroot-up",
+   "rotateY": 0
+  },
+  "*-north-down": {
+   "base": "block/wingroot-down",
+   "rotateY": 0
+  },
+  "*-east-left": {
+   "base": "block/wingroot",
+   "rotateY": 90
+  },
+  "*-east-right": {
+   "base": "block/wingroot",
+   "rotateY": 270
+  },
+  "*-east-up": {
+   "base": "block/wingroot-up",
+   "rotateY": 270
+  },
+  "*-east-down": {
+   "base": "block/wingroot-down",
+   "rotateY": 270
+  },
+  "*-south-left": {
+   "base": "block/wingroot",
+   "rotateY": 0
+  },
+  "*-south-right": {
+   "base": "block/wingroot",
+   "rotateY": 180
+  },
+  "*-south-up": {
+   "base": "block/wingroot-up",
+   "rotateY": 180
+  },
+  "*-south-down": {
+   "base": "block/wingroot-down",
+   "rotateY": 180
+  },
+  "*-west-left": {
+   "base": "block/wingroot",
+   "rotateY": 270
+  },
+  "*-west-right": {
+   "base": "block/wingroot",
+   "rotateY": 90
+  },
+  "*-west-up": {
+   "base": "block/wingroot-up",
+   "rotateY": 90
+  },
+  "*-west-down": {
+   "base": "block/wingroot-down",
+   "rotateY": 90
+  }
+ },
+ "attributes": {
+  "atlasMass": 15
+ },
+ "creativeinventory": {
+  "general": [
+   "*-north-right"
+  ],
+  "mechanics": [
+   "*-north-right"
+  ]
+ },
+ "collisionSelectionBoxByType": {
+  "*-north-right": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 0
+  },
+  "*-north-left": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 0
+  },
+  "*-north-up": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 0
+  },
+  "*-north-down": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 0
+  },
+  "*-east-right": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 270
+  },
+  "*-east-left": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 270
+  },
+  "*-east-up": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 270
+  },
+  "*-east-down": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 270
+  },
+  "*-south-right": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 180
+  },
+  "*-south-left": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 180
+  },
+  "*-south-up": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 180
+  },
+  "*-south-down": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 180
+  },
+  "*-west-right": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 90
+  },
+  "*-west-left": {
+   "x1": 0,
+   "y1": 0.3,
+   "z1": 0.1,
+   "x2": 1,
+   "y2": 0.7,
+   "z2": 0.9,
+   "rotateY": 90
+  },
+  "*-west-up": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 90
+  },
+  "*-west-down": {
+   "x1": 0.3,
+   "y1": 0,
+   "z1": 0.1,
+   "x2": 0.7,
+   "y2": 1,
+   "z2": 0.9,
+   "rotateY": 90
+  }
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 1.1,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ }
+}

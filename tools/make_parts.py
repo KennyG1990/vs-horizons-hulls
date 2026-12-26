@@ -140,6 +140,15 @@ shape("nacelle", group("base", pod("lip", 3.4, .3, 1.6, "brass") + pod("nose", 4
 WING = [(-6.4, -5.4, 6.9, 9.3, "wood"), (-5.4, -3.6, 6, 10.2, "wood"), (-3.6, 0, 5.4, 10.7, "wood"), (0, 10, 5.1, 10.9, "cloth"), (10, 15, 5.7, 10.4, "cloth"), (15, 19.6, 6.4, 9.8, "cloth"), (19.6, 23.4, 7.1, 9.2, "cloth"), (23.4, 26, 7.6, 8.7, "wood")]
 shape("stubwing", group("base", [box(f"s{i}", [0, y0, z0], [16, y1, z1], t) for i, (z0, z1, y0, y1, t) in enumerate(WING)] + [box(f"rib{x}{i}", [x, y0 - .25, z0], [x + 1, y1 + .25, z1], "dark") for x in (0, 15) for i, (z0, z1, y0, y1, t) in enumerate(WING) if t == "cloth"]), group("along", [box("shaft", [-.02, 6.8, 6.8], [16.02, 9.2, 9.2], "wood")]))
 
+# ---- wing root: two spars out of a plate on the hull. Drawn for a ship that goes north, with the wing out to the east, up or down.
+ROOT = [box("plate", [0, 3, 1], [1.6, 13, 15], "iron"), box("sole", [1.6, 4.6, 1.8], [3.6, 11.4, 14.2], "dark")]
+for i, z in enumerate((2.6, 10.6)): ROOT += [box(f"spar{i}", [3.6, 6.4, z], [16, 9.6, z + 2.8], "wood"), box(f"band{i}", [5, 6.1, z - .3], [6.4, 9.9, z + 3.1], "copper"), box(f"bolt{i}", [12.6, 5.8, z + .8], [14, 10.2, z + 2], "brass")]
+ROOT.append(box("rib", [9.4, 6.9, 5.4], [11, 9.1, 10.6], "dark"))
+def stood(e, up):
+    """x becomes y, for a fin that stands up, or hangs down."""
+    (x0, y0, z0), (x1, y1, z1) = e["from"], e["to"]; q = ([y0, x0, z0], [y1, x1, z1]) if up else ([y0, 16 - x1, z0], [y1, 16 - x0, z1]); return box(e["name"], *q, next(iter(e["faces"].values()))["texture"][1:])
+shape("wingroot", *ROOT); shape("wingroot-up", *[stood(e, True) for e in ROOT]); shape("wingroot-down", *[stood(e, False) for e in ROOT])
+
 shape("rigging", *([box("r", [7.45, 0, 7.45], [8.55, 16, 8.55], "rope")] + [box(f"k{y}", [7.1, y, 7.1], [8.9, y + 1.3, 8.9], "rope", rotationOrigin=[8, 0, 8], rotationY=45) for y in (2, 10)]))
 
 # ================================================================ block types
@@ -173,6 +182,10 @@ along("gearbox", "Gearbox", b(.06, .06, 0, .94, .94, 1), .95, attributes=dict(at
 facing("nacelle", "nacelle", 80, b(.1, .1, .02, .9, .9, 1), .7, .5, behaviors=[], resistance=3.5, maxstacksize=4, **{"class": "HorizonsHulls.Nacelle"})
 facing("stubwing", "stubwing", 18, b(0, .32, 0, 1, .68, 1), .7, .5, behaviors=[], **{"class": "HorizonsHulls.Nacelle"})
 (A / "itemtypes").mkdir(parents=True, exist_ok=True); (A / "itemtypes/hoop.json").write_text(json.dumps(dict(code="hoop", maxstacksize=64, shape=dict(base="block/hoop"), attributes=dict(atlasMass=4), creativeinventory=tabs("*"), guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=1.05, origin=dict(x=.5, y=.5, z=.5)), groundTransform=dict(scale=2.2, origin=dict(x=.5, y=.3, z=.5)), tpHandTransform=dict(translation=dict(x=-.6, y=-.4, z=-.5), scale=.5)), indent=1), "utf-8")
+ROOTS = {f"*-{s}-{w}": (dict(base="block/wingroot", rotateY=(r + (180 if w == "left" else 0)) % 360) if w in ("left", "right") else dict(base=f"block/wingroot-{w}", rotateY=r)) for s, r in TURN.items() for w in ("left", "right", "up", "down")}
+BOXES = dict(right=b(0, .3, .1, 1, .7, .9), left=b(0, .3, .1, 1, .7, .9), up=b(.3, 0, .1, .7, 1, .9), down=b(.3, 0, .1, .7, 1, .9))
+block("wingroot", **{"class": "HorizonsHulls.WingRoot"}, variantgroups=[dict(code="ahead", states=["north", "east", "south", "west"]), dict(code="way", states=["left", "right", "up", "down"])], shapeByType=ROOTS, attributes=dict(atlasMass=15), creativeinventory=tabs("*-north-right"),
+      collisionSelectionBoxByType={f"*-{s}-{w}": {**BOXES[w], "rotateY": r} for s, r in TURN.items() for w in BOXES}, guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
 facing("rudder", "rudder", 15, b(.42, 0, 0, .58, 1, 1), .5, .5, b(.35, 0, 0, .65, 1, 1), **{"class": "HorizonsHulls.Rudder"})
 block("capstan", **{"class": P}, shape=dict(base="block/capstan"), textures=dict(black=dict(base=TEX["black"])), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .9, .9), guiTransform=dict(scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
 block("millhead", **{"class": "HorizonsHulls.MillHead"}, entityClass="Generic", entityBehaviors=[dict(name="HorizonsHulls.MillHead")], shape=dict(base="block/millhead-base"), shapeInventory=dict(base="block/millhead"), textures={t: dict(base=TEX[t]) for t in ("wood", "dark", "iron", "rope", "cloth")},
@@ -188,6 +201,8 @@ block("balloon", **{"class": "HorizonsHulls.BalloonCloth"}, variantgroups=[dict(
 TREES = ["oak", "birch", "maple", "pine", "acacia", "kapok", "baldcypress", "larch", "redwood", "ebony", "walnut", "purpleheart"]
 block("planking", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/wood/planks/{wood}1")), attributes=dict(canChisel=False, atlasBoard=.06, atlasSewn=True, handbook=dict(groupBy=["planking-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, maxstacksize=64)
 # atlasBoard is how many cubic metres of its wood are in one block of the part: planking is five centimetres thick and has ribs behind it, plywood one centimetre on a few laths. Sheet iron is a millimetre on an iron frame.
+# Ribs with oiled cloth over them, to be carved into wings and blades: light for its size, and it bears what a wing built that way bears.
+block("ribwork", shape=dict(base="game:block/basic/cube"), drawtype="Cube", textures=dict(all=dict(base="game:block/cloth/linen/normal1")), attributes=dict(canChisel=True, atlasDensity=45, atlasStrength=5), creativeinventory=tabs("*"), sidesolid={"all": True}, sideopaque={"all": True}, sounds=SOFT, resistance=1.5, maxstacksize=64, heldTpIdleAnimation="holdbothhands")
 block("plywood", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/wood/planks/{wood}2")), attributes=dict(canChisel=False, atlasBoard=.012, atlasMass=1, atlasSewn=True, handbook=dict(groupBy=["plywood-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, resistance=1.5, maxstacksize=64)
 block("sheet", **{"class": "HorizonsHulls.Planking"}, variantgroups=[dict(code="metal", states=["iron", "steel", "copper"])], shape=dict(base="game:block/basic/cube"), textures=dict(all=dict(base="game:block/metal/riveted/{metal}3")), attributes=dict(canChisel=False, atlasMass=11, atlasSewn=True, handbook=dict(groupBy=["sheet-*"])), creativeinventory=tabs("*"), sidesolid=dict(all=True), sideao=dict(all=True), rainPermeable=False, lightAbsorption=99, blockmaterial="Metal", sounds=METAL, resistance=4, maxstacksize=64)
 block("timber", **{"class": "HorizonsHulls.Timber"}, variantgroups=[dict(code="wood", states=TREES)], shape=dict(base="block/timber"), textures=dict(all=dict(base="game:block/wood/debarked/{wood}")), attributes=dict(canChisel=False, atlasBoard=.014, handbook=dict(groupBy=["timber-*"])), creativeinventory=tabs("*"), collisionSelectionBox=b(.3, 0, .3, .7, 1, .7), maxstacksize=64, guiTransform=dict(rotation=dict(x=-22, y=-45, z=30), scale=1.5))
@@ -234,6 +249,7 @@ R = [rec("HSC,SAS,PNP", "helm-north", S=it("stick", 2), A=AXLE, P=boards(4), N=n
      rec("HBC,PGP,PNP", "instruments-north", B=BRASS, G=it("gear-rusty"), P=boards(2), N=it("metalnailsandstrips-brass", 2)), rec("HBC,GRG,PNP", "steersman-north", B=it("metalplate-brass", 2), G=it("gear-rusty"), R=it("rod-copper", 2), P=boards(4), N=it("metalnailsandstrips-brass", 2)),
      rec("HNC,NAN,PNP", "hub-north", N=nails(2), A=AXLE, P=boards(2)), rec("HGC,GAG,NGN", "crossgear", G=bl("angledgears-s"), A=AXLE, N=nails(2)), rec("HGC,PAP,NGN", "gearbox-north", G=bl("angledgears-s"), A=AXLE, P=boards(4), N=nails(2)),
      rec("HGC,LAL,PNP", "nacelle-north", G=bl("angledgears-s"), L=LINEN, A=AXLE, P=boards(4), N=nails(2)), rec("HLC,PAP,NLN", "stubwing-north", 2, L=LINEN, A=AXLE, P=boards(2), N=nails(1)),
+     rec("SLS,FSF", "ribwork", 4, S=it("stick", 4), L=LINEN, F=FAT), rec("HNC,PPP,PNP", "wingroot-north-right", P=boards(2), N=nails(2)),
      rec("HGC,LWA,PNP", "millhead", G=bl("angledgears-s"), L=LINEN, W=bl("windmillrotor-wood-north"), A=AXLE, P=boards(4), N=nails(2))]
 R += [rec("KTK,KFK", f"balloon-{c}", 64, K=it(f"cloth-{c}"), T=it("flaxtwine"), F=FAT) for c in COLOURS]
 R.append(dict(ingredientPattern="SLS,RLR", width=3, height=2, ingredients=dict(S=it("stick", 2), L=LINEN, R=ROPE), output=dict(type="item", code="hoop", quantity=4)))

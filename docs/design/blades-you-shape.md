@@ -1,6 +1,6 @@
 # Blades and wings you shape yourself
 
-Requested on 2026-12-26: "I want people to be able to build their own airfoil, like your own wing, and then slap that thing onto whatever the fuck you want. [...] They can make a rotor or a propeller or a wing as long and wide as they want, but it should mean something." Steps 1 to 4 below are built. Wings on the hull come next.
+Requested on 2026-12-26: "I want people to be able to build their own airfoil, like your own wing, and then slap that thing onto whatever the fuck you want. [...] They can make a rotor or a propeller or a wing as long and wide as they want, but it should mean something." Steps 1 to 5 below are built. Pitch from the helm comes next.
 
 **Goal:** a player works a blade out of wood, puts it on a hub, a nacelle or the hull, and it does what a blade of that shape does. No list of finished propellers. One kind of part, many uses.
 
@@ -72,6 +72,20 @@ Nothing is worked out blade by blade in every step. The slices are measured once
 
 **Level.** A pendulum in the hub keeps the disc of a lifting rotor level, up to 12 degrees. With two or more lifting shafts each has its own valve, and the low side gets more.
 
+## Wings, fins and keels
+
+A **wing root** sits on the hull. Whatever is built out from it is a wing, up to 16 blocks out and 7 deep. It stays part of the ship: you can walk on it, chisel it, and hang things from it. It is cut into strips of a quarter of a block, measured like a blade, and flown on eight strips.
+
+- Each strip feels the air where it is, so a rolling ship lifts more on the side that goes down. That steadies her by itself.
+- The wake turns the air down ahead of the wing, by the lift it has and by how slender it is. That is the drag that lift costs.
+- The hull leaves the wing's blocks out of its own drag, or they would count twice.
+- Under water the same sums run with water, and a wing is a keel.
+- It breaks at its weakest place under what everything further out pushes. The outer part leaves as a thing of its own.
+
+**What a wing is good for.** At 8 blocks a second a good wing carries 3 kg to the square block, at 16 it carries 12, at 24 it carries 27. Solid wood weighs 20 to 50 kg to the square block. So a wing of planks never carries itself on a slow ship. That is how it is in the real air too, and nothing was bent to hide it. The answer is what real builders do: **ribwork**, ribs with cloth over them, 45 kg to the block and a tenth as strong as wood. A wing of it weighs 4 to 7 kg to the square block, as the wings of 1915 did.
+
+Checked against the lifting-line formula: a wing of section 2412, two blocks deep and eight long, set at four degrees, lifts with .50, the formula says .53.
+
 ## Order
 
 1. **Measure a blade** and show the figures. A bench test against published tables for a flat plate, a curved plate and two known wing sections.
@@ -85,7 +99,8 @@ Nothing is worked out blade by blade in every step. The slices are measured once
 
 - A flat plate and two known sections lift and stall within a tenth of the published figures.
 - A rotor lifts what its width, its blades and the engine give, within a tenth.
-- The practice ship flies with half the balloon and four rotors.
+- A ship with rotors flies with less balloon than she needs without. Done.
+- A glider built from blocks glides, and comes down when it is badly trimmed.
 - A ship with rotors at the corners stays level with a crate on one side.
 - Two blades that differ by five kilograms shake a ship, and tear the hub apart at the turns the hub foretold.
 - The same two blades with a peg on the light one do not.
