@@ -25,8 +25,8 @@ robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] 
 def pack(dest, name, root, dll):
     with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")
-        if (root / "modicon.png").exists(): z.write(root / "modicon.png", "modicon.png")
-        if (root.parent / "LICENSE").exists(): z.write(root.parent / "LICENSE", "LICENSE.txt")
+        icon = root / "modicon.png" if (root / "modicon.png").exists() else REPO / "HorizonsHulls/modicon.png"; z.write(icon, "modicon.png")
+        z.write(next(p for p in (root.parent / "LICENSE", REPO / "LICENSE") if p.exists()), "LICENSE.txt")
         for f in (root / "assets").rglob("*") if (root / "assets").exists() else []:
             if f.is_file(): z.write(f, f.relative_to(root).as_posix())
 for kind in ("play", "robot"):
