@@ -141,6 +141,20 @@ namespace HullsRobot
         }
 
         // the brake at every angle for a minute, then off
+        /// <summary>The brake comes off, and the weight of the bridge pulls the chain off the drum. It has to stay tight all the way down.</summary>
+        IEnumerable<double> Unwinding()
+        {
+            Clear(); Blow(_ => new Vec3d()); yield return .1;
+            foreach (double up in new[] { 30.0, 60, 79 })
+            {
+                var b = Span(40, 0, Boards, NoTail, up: up); var ropes = new[] { Chain(b, 0), Chain(b, 3) }; Settle(b); Run(4); var said = new List<string>(); double t = 0, sag = 0, least = 1e9, most = 0; foreach (var w in b.Winches.Select((_, i) => i)) Click(b, w);
+                while (b.Up > 3 && t < 12) { Run(.05); t += .05; double s = ropes.Max(Sags); if (t > .1) { sag = Math.Max(sag, s); least = Math.Min(least, ropes.Min(r => r.Tension)); most = Math.Max(most, ropes.Max(r => r.Tension)); } if (said.Count < 40 && Math.Abs(t / .4 - Math.Round(t / .4)) < .01) said.Add(FormattableString.Invariant($"{t:0.0}s {b.Up:0} deg sag {s:0.00} pull {ropes[0].Tension:0}")); }
+                Log(FormattableStringFactory("  " + string.Join(" | ", said))); Check($"from {up:0} degrees the chain comes off the drum tight", sag < .35 && b.Up <= 3, $"down in {t:0.0} s, hangs through {sag:0.00} blocks at most, pulls {least:0} to {most:0} N"); Unbuild(b); yield return .05;
+            }
+        }
+        /// <summary>How far a rope is off the straight line between its ends, at most.</summary>
+        static double Sags(IRope r) { Vec3d a = r.PointAt(0), d = r.PointAt(r.Length) - a; double far = d.Length(), most = 0; for (int i = 1; i < 24; i++) { var p = r.PointAt(r.Length * i / 24) - a; double on = (p.X * d.X + p.Y * d.Y + p.Z * d.Z) / far; most = Math.Max(most, Math.Sqrt(Math.Max(0, p.X * p.X + p.Y * p.Y + p.Z * p.Z - on * on))); } return most; }
+
         IEnumerable<double> Braking()
         {
             Clear(); Blow(_ => new Vec3d(2, 0, 1)); yield return .1;

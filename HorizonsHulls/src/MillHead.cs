@@ -75,9 +75,16 @@ namespace HorizonsHulls
             bool open = Api.World.BlockAccessor.GetLightLevel(Pos, EnumLightLevelType.OnlySunLight) >= 5 || Api.World.Config.GetString("undergroundWindmills", "false") == "true";
             if (!open) felt = new Vec3d();
             Meet();
-            if (others == null || Sails == 0 || Api.World.Rand.NextDouble() > .05) return;
+            if (others == null || Sails == 0) return; Strike(); if (Sails == 0 || Api.World.Rand.NextDouble() > .05) return;
             bool was = crowded; crowded = others.GetNearestTurbulenceDistance(Pos) < Sails * 1.5f; if (was != crowded) Blockentity.MarkDirty(true);
-            if (Blocked(Sails)) { Api.World.PlaySoundAt(new AssetLocation("game:sounds/effect/toolbreak"), Pos.X + .5, Pos.Y + .5, Pos.Z + .5, null, false, 20); Strip(); Blockentity.MarkDirty(true); }
+        }
+
+        /// <summary>What the turning sails strike tears them off, from the tips inward, until the rest goes round freely: a board, a tree, a cliff the ship drifts into, another ship.</summary>
+        void Strike()
+        {
+            if (atlas == null || Wind < .03 && Math.Abs(Network?.Speed ?? 0) < .005) return; double reach = Sails + .4, ahead = MillHeadView.Ahead, x = Math.Cos(Yaw), z = Math.Sin(Yaw);
+            double room = atlas.RoomToTurn(Pos, new Vec3d(.5 + ahead * x, .5, .5 + ahead * z), new Vec3d(x, 0, z), reach); if (room >= reach) return;
+            int left = Math.Max(0, (int)Math.Floor(room - .45)); atlas.TearSails(Pos, Sails - left); Sails = left; if (left == 0) others.RemoveTurbulence(Pos); else Spread(); Blockentity.MarkDirty(true);
         }
 
         /// <summary>Only what comes from the front counts.</summary>
@@ -159,7 +166,7 @@ namespace HorizonsHulls
     sealed class MillHeadView : IRenderer
     {
         /// <summary>The sails turn this far in front of the axle.</summary>
-        const float Ahead = .75f;
+        internal const float Ahead = .75f;
         static readonly EnumRenderStage[] stages = { EnumRenderStage.Opaque, EnumRenderStage.ShadowFar, EnumRenderStage.ShadowNear };
         readonly ICoreClientAPI capi; readonly MillHead head; readonly Matrixf model = new(), sun = new(); readonly BlockPos pos; MultiTextureMeshRef cap, sails; int shown = -1;
 
