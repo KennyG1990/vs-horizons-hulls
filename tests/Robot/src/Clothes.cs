@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using AtlasCore.Api;
+using HorizonsHulls;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+
+namespace HullsRobot
+{
+    public sealed partial class Robot
+    {
+        // cloth on the server: on land it costs nothing, on a ship it pulls, it tears, it sails and lands with what it is tied to
+        IEnumerable<double> Clothes()
+        {
+            Clear(); Blow(_ => new Vec3d()); int tore = 0, off = -1; Action<ICloth> onTear = _ => tore++; Action<ICloth, int> onOff = (_, k) => off = k; atlas.ClothTore += onTear; atlas.ClothCameOff += onOff; int far = 40;
+            RopeEnd On(BlockPos p, double up = 1.02) => RopeEnd.ToWorld(Mid(p, up), p);
+            // an awning on four posts
+            var posts = new[] { (0, 0), (5, 0), (5, 4), (0, 4) }.Select(q => Stone(far + q.Item1, 4, q.Item2)).ToArray(); var awning = atlas.AddCloth(new ClothSpec(), posts.Select(p => On(p)).ToArray(), .05); Run(3);
+            var one = Stopwatch.StartNew(); Run(20); double calm = one.Elapsed.TotalMilliseconds / 400; Check("an awning on four posts costs the server nothing to speak of", awning != null && Math.Abs(awning.Area - 20 * 1.05 * 1.05) < .5 && awning.Strain == 0 && calm < .02, $"{awning?.Area:0.0} blocks of cloth, {calm * 1000:0} microseconds a tick");
+            Blow(_ => new Vec3d(10, 0, 4)); Run(10); double breeze = awning.Strain; bool still = awning.Whole == 1; Check("a breeze leaves it alone", still && breeze == 0, $"strain {breeze:0.00}, whole {awning.Whole:0.00}");
+            sapi.World.BlockAccessor.SetBlock(0, posts[2]); Run(2); Check("a post is taken away: that corner comes off, the others stay", off == 2 && awning.Corners[2].Tie == RopeTie.Loose && awning.Corners[0].Tie == RopeTie.World, $"corner {off} came off"); atlas.RemoveCloth(awning.Id); Check("taken down it is gone", atlas.Cloths.Count == 0, $"{atlas.Cloths.Count} left");
+            // thin cloth in a storm, and the same after saving and loading
+            var thin = atlas.AddCloth(new ClothSpec { Breaks = 1500, KgPerArea = .1 }, new[] { posts[0], posts[1], Stone(far + 5, 9, 0), Stone(far, 9, 0) }.Select(p => On(p)).ToArray(), .04); Blow(_ => new Vec3d(0, 0, 33)); Run(20); double left = thin.Whole;
+            var dto = thin.GetType().GetMethod("Pack").Invoke(thin, null); var again = (ICloth)thin.GetType().GetMethod("Unpack").Invoke(null, new[] { dto }); Check("a storm tears thin cloth, and it is still torn after saving and loading", tore > 0 && left < 1 && again != null && Math.Abs(again.Whole - left) < 1e-9 && again.Id == thin.Id && Math.Abs(again.Area - thin.Area) < 1e-6, $"{tore} tears, {left * 100:0} percent left, after loading {again?.Whole * 100:0}"); atlas.RemoveCloth(thin.Id); yield return .05;
+            // the same ship twice in the same wind, once with a square of cloth across it
+            double drift0 = 0, pulls = 0, says = 0, ms0 = 0, ms1 = 0;
+            foreach (bool rigged in new[] { false, true })
+            {
+                Clear(); Blow(_ => new Vec3d()); var s = Flyer(45, h.Surface + 1, 0); Up(s, 14); s.SetSteam(0); s.SetRudder(0); var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); ICloth sail = null; Run(5);
+                if (rigged) { RopeEnd At(int x, int y, int z) { var c = new BlockPos(hp.X + x, hp.Y + y, hp.Z + z, 0); if (s.Body.GetBlockCode(c.X, c.Y, c.Z) == null) s.Body.SetBlock(c.X, c.Y, c.Z, "horizonshulls:plywood-kapok"); return RopeEnd.ToBody(s.Body.Id, new Vec3d(c.X + .5, c.Y + .5, c.Z + .5), c); } for (int y = 1; y <= 4; y++) foreach (int z in new[] { -2, 2 }) At(-2, y, z); sail = atlas.AddCloth(new ClothSpec(), new[] { At(-2, 1, -2), At(-2, 1, 2), At(-2, 4, 2), At(-2, 4, -2) }, .04); }
+                double x0 = s.Body.Position.X; Blow(_ => new Vec3d(12, 0, 0)); Run(3); var w = Stopwatch.StartNew(); Run(3); double ms = w.Elapsed.TotalMilliseconds / 60; double gone = s.Body.Position.X - x0; if (!rigged) { drift0 = gone; ms0 = ms; yield return .05; continue; }
+                double v = 12 - s.Body.LinearVelocity.X; for (int k = 0; k < 4; k++) pulls += sail.PullAt(k).X; says = .95 * 1.2 * .5 * 1.2 * v * v * 12; ms1 = ms;
+                Check("a square of cloth across the wind pulls the ship along, as hard as the sum says", gone > drift0 * 1.02 && pulls / says is > .7 and < 1.25, $"in 6 s {gone:0.00} blocks downwind, without it {drift0:0.00}; pulls {pulls:0} N, a board would get {says:0}; a tick {ms1:0.00} ms, without it {ms0:0.00}");
+                // and when the ship is gone
+                int n = atlas.Cloths.Count; atlas.RemoveBody(s.Body.Id); Run(1.5); Check("the ship is gone: the cloth hangs on nothing", sail.Corners.All(c => c.Tie == RopeTie.Loose), $"{n} before, corners {string.Join(" ", sail.Corners.Select(c => c.Tie))}"); atlas.RemoveCloth(sail.Id);
+            }
+            atlas.ClothTore -= onTear; atlas.ClothCameOff -= onOff; Clear(); Blow(_ => new Vec3d()); yield return .05;
+        }
+    }
+}
