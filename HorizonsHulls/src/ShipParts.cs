@@ -14,16 +14,26 @@ namespace HorizonsHulls
         public string Part => FirstCodePart();
 
         // The wheel of the helm and the drum of the capstan turn.
-        public virtual bool ReplacesBlock => Part is "helm" or "capstan";
+        public virtual bool ReplacesBlock => Part is "helm" or "capstan" or "steersman";
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
             if (!ReplacesBlock) yield break;
-            float ry = Part == "helm" ? Moving.Facing(this) : 0; var side = Moving.Side(this);
+            float ry = Part == "capstan" ? 0 : Moving.Facing(this); var side = Moving.Side(this);
             yield return new GridPart { Mesh = Moving.Shape(capi, this, Moving.Own(Part), ry, "base")?.Translate(x, y, z) };
+            if (Part == "steersman")
+            {
+                // Its wheels go round as long as it holds something.
+                foreach (var (cog, sx, sy, ratio) in new[] { ("turn", 7f, 11.4f, 1.0), ("small", 10.1f, 13.4f, -2.0) })
+                {
+                    float dx = (sx - 8) / 16, a = ry * GameMath.DEG2RAD;
+                    yield return Moving.Turning(Moving.Shape(capi, this, Moving.Own(Part), ry, cog), x, y, z, new Vec3f(.5f + dx * (float)System.Math.Cos(a), sy / 16, .5f - dx * (float)System.Math.Sin(a)), Moving.Dir(side.Opposite), b => ratio * b.GetSignal("clock"));
+                }
+                yield break;
+            }
             var turn = Moving.Shape(capi, this, Moving.Own(Part), ry, "turn");
             // Seen by whoever stands behind it, the wheel turns left for port: two turns from amidships to hard over.
             yield return Part == "helm"
-                ? Moving.Turning(turn, x, y, z, new Vec3f(.5f, 13 / 16f, .5f), Moving.Dir(side.Opposite), b => b.GetSignal("rudder") / .6 * GameMath.TWOPI * 1.25)
+                ? Moving.Turning(turn, x, y, z, new Vec3f(.5f, 13 / 16f, .5f), Moving.Dir(side.Opposite), b => b.GetSignal("rudder") / Ship.RudderMost * GameMath.TWOPI * 1.25)
                 : Moving.Turning(turn, x, y, z, Moving.Centre, Moving.Up, b => b.GetSignal("capstan"));
             if (Part == "capstan") foreach (var p in Look.Anchor.Parts(capi, this, x, y, z)) yield return p;
         }
@@ -34,22 +44,35 @@ namespace HorizonsHulls
             return true;
         }
 
-        public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection selection, IPlayer forPlayer) => new[]
+        public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection selection, IPlayer forPlayer)
         {
-            new WorldInteraction { ActionLangCode = "horizonshulls:use-" + Part, MouseButton = EnumMouseButton.Right }
-        };
+            var use = new WorldInteraction { ActionLangCode = "horizonshulls:use-" + Part, MouseButton = EnumMouseButton.Right };
+            return Part == "capstan" ? new[] { use, new WorldInteraction { ActionLangCode = "horizonshulls:use-look", MouseButton = EnumMouseButton.Right, HotKeyCode = "shift", RequireFreeHand = true } } : new[] { use };
+        }
     }
 
     [ProtoContract] public sealed class UsePart { [ProtoMember(1)] public string Ship; [ProtoMember(2)] public int X; [ProtoMember(3)] public int Y; [ProtoMember(4)] public int Z; [ProtoMember(5)] public bool Sneak; }
     [ProtoContract]
     public sealed class HelmInput
     {
-        [ProtoMember(1)] public int Rudder;
-        /// <summary>One notch more or less engine, or sail on a ship without an engine.</summary>
-        [ProtoMember(2)] public int Notch;
-        [ProtoMember(3)] public bool LetGo;
-        [ProtoMember(4)] public bool Back;
-        [ProtoMember(5)] public int Climb;
+        /// <summary>Where the wheel should stand, 1 hard to port. Only when the helmsman moved it.</summary>
+        [ProtoMember(1)] public bool SetRudder;
+        [ProtoMember(2)] public float Rudder;
+        [ProtoMember(3)] public bool SetSteam;
+        [ProtoMember(4)] public float Steam;
+        /// <summary>One step more or less sail, on a ship without an engine.</summary>
+        [ProtoMember(5)] public int Sail;
+        /// <summary>Keys that work as long as they are held: 1 up or port, -1 down or starboard.</summary>
+        [ProtoMember(6)] public int Climb;
+        [ProtoMember(7)] public int Row;
+        [ProtoMember(8)] public bool Back;
+        [ProtoMember(9)] public bool LetGo;
+        /// <summary>Switches one of the holds on or off.</summary>
+        [ProtoMember(10)] public Holds Toggle;
+        /// <summary>Climb or sink steadily, this much faster or slower, in quarter blocks a second. 100 stops it.</summary>
+        [ProtoMember(11)] public int Trim;
+        /// <summary>Somebody who only read the instrument board looks away.</summary>
+        [ProtoMember(12)] public bool LookAway;
     }
 
     /// <summary>What the dials at the helm show.</summary>
@@ -79,5 +102,30 @@ namespace HorizonsHulls
         [ProtoMember(21)] public float Turns;
         [ProtoMember(22)] public float Climb;
         [ProtoMember(23)] public float Flame;
+        /// <summary>Where the wheel stands, 1 hard to port. The rudder itself follows, and is a signal of the ship.</summary>
+        [ProtoMember(24)] public float Rudder;
+        [ProtoMember(25)] public Holds On;
+        [ProtoMember(26)] public Holds Failing;
+        /// <summary>Held height above the bottom of the world, heading in degrees from north towards east, and speed.</summary>
+        [ProtoMember(27)] public float HeldHeight;
+        [ProtoMember(28)] public float HeldHeading;
+        [ProtoMember(29)] public float HeldSpeed;
+        [ProtoMember(30)] public float Trim;
+        [ProtoMember(31)] public bool HasSteersman;
+        [ProtoMember(32)] public bool HasBoard;
+        /// <summary>Reads the instrument board without holding the helm.</summary>
+        [ProtoMember(33)] public bool Watching;
+        [ProtoMember(34)] public float NeedsCelsius;
+        [ProtoMember(35)] public float WindX;
+        [ProtoMember(36)] public float WindZ;
+        /// <summary>The bow in the ship's own directions.</summary>
+        [ProtoMember(37)] public string Bow;
+        /// <summary>Where its keel is, in the ship's own blocks. The middle of the ship would not do: the server counts the air in the balloon in, and the player's game does not.</summary>
+        [ProtoMember(38)] public float Keel;
+        /// <summary>How high the keel is in the world, as this player's game sees the ship.</summary>
+        public double KeelAt(AtlasCore.Api.ISubGridBody b) { var c = b.LocalCenterOfMass; return b.LocalToWorld(new Vintagestory.API.MathTools.Vec3d(c.X, Keel, c.Z)).Y; }
+        [ProtoMember(39)] public float Outside;
+        /// <summary>How much warmer than the air around the burners can keep the balloon.</summary>
+        [ProtoMember(40)] public float Warmer;
     }
 }

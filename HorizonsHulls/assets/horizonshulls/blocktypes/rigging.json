@@ -28,7 +28,7 @@
   "base": "block/rigging"
  },
  "attributes": {
-  "atlasMass": 2
+  "atlasMass": 0.5
  },
  "creativeinventory": {
   "general": [

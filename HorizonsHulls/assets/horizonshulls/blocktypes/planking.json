@@ -52,8 +52,13 @@
   }
  },
  "attributes": {
-  "atlasMass": 100,
-  "atlasSewn": true
+  "atlasBoard": 0.06,
+  "atlasSewn": true,
+  "handbook": {
+   "groupBy": [
+    "planking-*"
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

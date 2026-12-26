@@ -1,16 +1,56 @@
 [
  {
-  "ingredientPattern": "SPS,PSP,SPS",
+  "ingredientPattern": "HSC,SAS,PNP",
   "width": 3,
   "height": 3,
   "ingredients": {
-   "P": {
-    "type": "block",
-    "code": "game:planks-*-ud"
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
    },
    "S": {
     "type": "item",
-    "code": "game:stick"
+    "code": "game:stick",
+    "quantity": 2
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
    }
   },
   "output": {
@@ -19,21 +59,48 @@
   }
  },
  {
-  "ingredientPattern": "SRS,PRP,PPP",
+  "ingredientPattern": "HSC,RAR,PKP",
   "width": 3,
   "height": 3,
   "ingredients": {
-   "P": {
-    "type": "block",
-    "code": "game:planks-*-ud"
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
    },
    "S": {
     "type": "item",
-    "code": "game:stick"
+    "code": "game:stick",
+    "quantity": 4
    },
    "R": {
     "type": "item",
-    "code": "game:rope"
+    "code": "game:rope",
+    "quantity": 3
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "K": {
+    "type": "item",
+    "code": "game:anchor-stone"
    }
   },
   "output": {
@@ -42,17 +109,32 @@
   }
  },
  {
-  "ingredientPattern": "RPR,LLL,LLL",
+  "ingredientPattern": "RBR,LLL,LLL",
   "width": 3,
   "height": 3,
   "ingredients": {
-   "P": {
-    "type": "block",
-    "code": "game:planks-*-ud"
-   },
    "R": {
     "type": "item",
     "code": "game:rope"
+   },
+   "B": {
+    "type": "block",
+    "code": "game:supportbeam-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
    },
    "L": {
     "type": "block",
@@ -65,74 +147,40 @@
   }
  },
  {
-  "ingredientPattern": "P_P,PPP,_P_",
+  "ingredientPattern": "HPL,NPL,NPL",
   "width": 3,
   "height": 3,
   "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
    "P": {
     "type": "item",
-    "code": "game:metalplate-copper"
-   }
-  },
-  "output": {
-   "type": "block",
-   "code": "burner"
-  }
- },
- {
-  "ingredientPattern": "CCC,IGA,III",
-  "width": 3,
-  "height": 3,
-  "ingredients": {
-   "C": {
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
     "type": "item",
-    "code": "game:metalplate-copper"
-   },
-   "I": {
-    "type": "item",
-    "code": "game:metalplate-iron"
-   },
-   "G": {
-    "type": "block",
-    "code": "game:angledgears-s"
-   },
-   "A": {
-    "type": "block",
-    "code": "game:woodenaxle-ud"
-   }
-  },
-  "output": {
-   "type": "block",
-   "code": "engine-north"
-  }
- },
- {
-  "ingredientPattern": "_P_,PAP,_P_",
-  "width": 3,
-  "height": 3,
-  "ingredients": {
-   "P": {
-    "type": "block",
-    "code": "game:planks-*-ud"
-   },
-   "A": {
-    "type": "block",
-    "code": "game:woodenaxle-ud"
-   }
-  },
-  "output": {
-   "type": "block",
-   "code": "propeller-north"
-  }
- },
- {
-  "ingredientPattern": "PLL,PLL,PLL",
-  "width": 3,
-  "height": 3,
-  "ingredients": {
-   "P": {
-    "type": "block",
-    "code": "game:planks-*-ud"
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
    },
    "L": {
     "type": "block",
@@ -161,13 +209,34 @@
   }
  },
  {
-  "ingredientPattern": "PPP,PBP,PPP",
+  "ingredientPattern": "HRX,PPP,PPP",
   "width": 3,
   "height": 3,
   "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "X": {
+    "type": "item",
+    "tags": [
+     "tool-saw"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "R": {
+    "type": "item",
+    "code": "game:resin"
+   },
    "P": {
-    "type": "block",
-    "code": "game:planks-*-ud",
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4,
     "name": "wood",
     "allowedVariants": [
      "oak",
@@ -183,10 +252,6 @@
      "walnut",
      "purpleheart"
     ]
-   },
-   "B": {
-    "type": "item",
-    "code": "game:resin"
    }
   },
   "output": {
@@ -196,13 +261,35 @@
   }
  },
  {
-  "ingredientPattern": "P,B,P",
-  "width": 1,
+  "ingredientPattern": "HFX,PPP,PPP",
+  "width": 3,
   "height": 3,
   "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "X": {
+    "type": "item",
+    "tags": [
+     "tool-saw"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered",
+    "quantity": 2
+   },
    "P": {
-    "type": "block",
-    "code": "game:planks-*-ud",
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4,
     "name": "wood",
     "allowedVariants": [
      "oak",
@@ -218,192 +305,900 @@
      "walnut",
      "purpleheart"
     ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "planking-{wood}",
+   "quantity": 8
+  },
+  "recipeGroup": 1
+ },
+ {
+  "ingredientPattern": "GXG,PPP",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "X": {
+    "type": "item",
+    "tags": [
+     "tool-saw"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
    },
-   "B": {
+   "G": {
     "type": "item",
     "code": "game:resin"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2,
+    "name": "wood",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "plywood-{wood}",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "GXG,PPP",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "X": {
+    "type": "item",
+    "tags": [
+     "tool-saw"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "G": {
+    "type": "item",
+    "code": "game:fat-rendered",
+    "quantity": 2
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2,
+    "name": "wood",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "plywood-{wood}",
+   "quantity": 8
+  },
+  "recipeGroup": 1
+ },
+ {
+  "ingredientPattern": "HMC,NSN",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "M": {
+    "type": "item",
+    "code": "game:metalplate-iron"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-iron"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "sheet-iron",
+   "quantity": 6
+  }
+ },
+ {
+  "ingredientPattern": "HMC,NSN",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "M": {
+    "type": "item",
+    "code": "game:metalplate-steel"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-steel"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "sheet-steel",
+   "quantity": 6
+  }
+ },
+ {
+  "ingredientPattern": "HMC,NSN",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "M": {
+    "type": "item",
+    "code": "game:metalplate-copper"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-copper"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "sheet-copper",
+   "quantity": 6
+  }
+ },
+ {
+  "ingredientPattern": "RR,SS",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "R": {
+    "type": "item",
+    "code": "game:cattailtops",
+    "quantity": 4
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "wicker",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "RR,SS",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "R": {
+    "type": "item",
+    "code": "game:papyrustops",
+    "quantity": 4
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "wicker",
+   "quantity": 4
+  },
+  "recipeGroup": 1
+ },
+ {
+  "ingredientPattern": "HC,BB",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "B": {
+    "type": "block",
+    "code": "game:supportbeam-*",
+    "name": "wood",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
    }
   },
   "output": {
    "type": "block",
    "code": "timber-{wood}",
-   "quantity": 6
+   "quantity": 4
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
-  "height": 2,
+  "ingredientPattern": "HPT,PDP,SPS",
+  "width": 3,
+  "height": 3,
   "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "P": {
+    "type": "item",
+    "code": "game:metalplate-copper"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:solderingiron",
+    "isTool": true,
+    "toolDurabilityCost": 3
+   },
+   "D": {
+    "type": "item",
+    "code": "game:rod-copper",
+    "quantity": 2
+   },
+   "S": {
+    "type": "item",
+    "code": "game:solderbar-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "tin",
+     "silver"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "burner"
+  }
+ },
+ {
+  "ingredientPattern": "HBC,RMR,IAI",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
    "C": {
     "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "B": {
+    "type": "block",
+    "code": "game:verticalboiler-west"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rod-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "iron",
+     "meteoriciron",
+     "steel"
+    ]
+   },
+   "M": {
+    "type": "item",
+    "code": "game:metalplate-brass"
+   },
+   "I": {
+    "type": "item",
+    "code": "game:metalplate-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "iron",
+     "meteoriciron",
+     "steel"
+    ]
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "engine-north"
+  }
+ },
+ {
+  "ingredientPattern": "HPC,PAP,NPN",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "propeller-north"
+  }
+ },
+ {
+  "ingredientPattern": "HBC,PGP,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "B": {
+    "type": "item",
+    "code": "game:metalplate-brass"
+   },
+   "G": {
+    "type": "item",
+    "code": "game:gear-rusty"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-brass",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "instruments-north"
+  }
+ },
+ {
+  "ingredientPattern": "HBC,GRG,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "B": {
+    "type": "item",
+    "code": "game:metalplate-brass",
+    "quantity": 2
+   },
+   "G": {
+    "type": "item",
+    "code": "game:gear-rusty"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rod-copper",
+    "quantity": 2
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-brass",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "steersman-north"
+  }
+ },
+ {
+  "ingredientPattern": "HGC,LWA,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "G": {
+    "type": "block",
+    "code": "game:angledgears-s"
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   },
+   "W": {
+    "type": "block",
+    "code": "game:windmillrotor-wood-north"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "millhead"
+  }
+ },
+ {
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "K": {
+    "type": "item",
     "code": "game:cloth-plain"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-plain",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-red"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-red",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-blue"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-blue",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-green"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-green",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-yellow"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-yellow",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-white"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-white",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-black"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-black",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-brown"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-brown",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-orange"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-orange",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-purple"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-purple",
-   "quantity": 4
+   "quantity": 64
   }
  },
  {
-  "ingredientPattern": "CC,CC",
-  "width": 2,
+  "ingredientPattern": "KTK,KFK",
+  "width": 3,
   "height": 2,
   "ingredients": {
-   "C": {
+   "K": {
     "type": "item",
     "code": "game:cloth-gray"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
    }
   },
   "output": {
    "type": "block",
    "code": "balloon-gray",
-   "quantity": 4
+   "quantity": 64
   }
  }
 ]

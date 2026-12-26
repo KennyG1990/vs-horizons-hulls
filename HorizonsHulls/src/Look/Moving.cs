@@ -53,10 +53,48 @@ namespace HorizonsHulls
         }
         public static System.Func<ISubGridBody, double> Angle(IGridView g, int x, int y, int z, BlockFacing about)
         {
-            var on = Drive(g).At(x, y, z, about, out int spin);
-            if (on == null) return _ => 0;
-            string key = on.Key;
-            return b => spin * b.GetSignal(key);
+            var on = Drive(g).At(x, y, z, about, out int spin); string key = on?.Key; var game = new Live(g.Body, x, y, z, about);
+            return b => game.Turns(out double angle) ? angle : key == null ? 0 : spin * b.GetSignal(key);
+        }
+    }
+
+    /// <summary>An axle or a gear aboard that belongs to the game's own machinery, because a windmill turns it and not the ship's engine: then it stands as the game says.</summary>
+    sealed class Live
+    {
+        readonly ISubGridBody body; readonly int x, y, z; readonly BlockFacing about; BEBehaviorMPBase part; long looked;
+        public Live(ISubGridBody body, int x, int y, int z, BlockFacing about) => (this.body, this.x, this.y, this.z, this.about) = (body, x, y, z, about);
+        public static ICoreClientAPI Capi; public static IAtlasPhysicsApi Atlas;
+        public BEBehaviorMPBase Part
+        {
+            get
+            {
+                if (Capi == null || Atlas == null || body == null) return null; long now = Capi.ElapsedMilliseconds;
+                if (now > looked) { looked = now + 500; part = Atlas.LivePos(body.Id, x, y, z) is { } pos ? Capi.World.BlockAccessor.GetBlockEntity(pos)?.GetBehavior<BEBehaviorMPBase>() : null; }
+                return part;
+            }
+        }
+        /// <summary>How far it has turned about the way it looks. Gears that join two shafts keep a sign for each of the two.</summary>
+        public bool Turns(out double angle)
+        {
+            angle = 0; if (Part is not { Network: not null, AxisSign: { } s } p) return false; var n = about.Normali;
+            for (int i = 0; i + 2 < s.Length; i += 3) { int sign = s[i] * n.X + s[i + 1] * n.Y + s[i + 2] * n.Z; if (sign != 0) { angle = sign * p.AngleRad; break; } }
+            return true;
+        }
+    }
+
+    /// <summary>The game's windmill on a ship, with as many sails as are on it.</summary>
+    sealed class SailsLook : IGridParts
+    {
+        public bool ReplacesBlock => true;
+        public IEnumerable<GridPart> CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
+        {
+            var block = g.GetBlock(x, y, z); var side = Moving.Side(block); var live = new Live(g.Body, x, y, z, side); float ry = block.Shape.rotateY; string sailed = block.Attributes["sailedShapes"]["wildcardPath"].AsString(); int most = block.Attributes["sailedShapes"]["maxLength"].AsInt();
+            for (int n = 0; n <= most; n++)
+            {
+                int sails = n; var part = Moving.Turning(Moving.Shape(capi, block, n == 0 ? "game:shapes/" + block.Shape.Base.Path + ".json" : "game:shapes/" + sailed.Replace("{length}", n.ToString()) + ".json", ry), x, y, z, Moving.Centre, Moving.Dir(side), _ => live.Turns(out double a) ? a : 0);
+                var turn = part.Update; part.Update = (p, body, dt) => { p.Hidden = ((live.Part as BEBehaviorWindmillRotor)?.SailLength ?? 0) != sails; if (!p.Hidden) turn(p, body, dt); };
+                yield return part;
+            }
         }
     }
 
@@ -216,12 +254,15 @@ namespace HorizonsHulls
         /// <summary>Aboard, one block of each bag draws the whole bag, and the others nothing.</summary>
         public void OnGridMesh(IGridView g, int x, int y, int z, ref MeshData mesh) => mesh = null;
         public bool WholeBody => true;
+        /// <summary>Of every bag: its cells, and the block that draws it. Every block of cloth asks, and there are thousands of them, so it is worked out only once.</summary>
+        sealed record Sewn(HashSet<(int, int, int)> Cells, (int, int, int) First);
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IGasBag, Sewn> sewn = new();
         public IEnumerable<GridPart> CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
             foreach (var bag in g.Body.Bags)
             {
-                if (!bag.Space.Contains((x, y, z))) continue;
-                var first = bag.Space.Where(c => g.GetBlock(c.X, c.Y, c.Z) is BlockBalloonCloth).Min();
+                var (cells, first) = sewn.GetValue(bag, b => { var all = new HashSet<(int, int, int)>(b.Space); return new(all, b.Space.Where(c => g.GetBlock(c.X, c.Y, c.Z) is BlockBalloonCloth).Min()); });
+                if (!cells.Contains((x, y, z))) continue;
                 return first == (x, y, z) ? Bag.Make(capi, g, bag, Cloth.Texture(capi, this, "rope"), b => (b as BlockBalloonCloth)?.Tex) : Array.Empty<GridPart>();
             }
             return Array.Empty<GridPart>();

@@ -3,7 +3,7 @@
   "op": "addmerge",
   "path": "/attributes",
   "value": {
-   "atlasMass": 60
+   "atlasMass": 10
   },
   "file": "game:blocktypes/mechanics/axle.json"
  },
@@ -11,8 +11,16 @@
   "op": "addmerge",
   "path": "/attributes",
   "value": {
-   "atlasMass": 120
+   "atlasMass": 25
   },
   "file": "game:blocktypes/mechanics/angledgears.json"
+ },
+ {
+  "op": "addmerge",
+  "path": "/attributes",
+  "value": {
+   "atlasMass": 120
+  },
+  "file": "game:blocktypes/mechanics/windmillrotor.json"
  }
 ]

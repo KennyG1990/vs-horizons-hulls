@@ -52,7 +52,12 @@
   }
  },
  "attributes": {
-  "atlasMass": 30
+  "atlasBoard": 0.014,
+  "handbook": {
+   "groupBy": [
+    "timber-*"
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

@@ -136,8 +136,13 @@
   }
  },
  "attributes": {
-  "atlasMass": 4,
-  "atlasCloth": true
+  "atlasMass": 0.25,
+  "atlasCloth": true,
+  "handbook": {
+   "groupBy": [
+    "balloon-*"
+   ]
+  }
  },
  "creativeinventory": {
   "general": [
