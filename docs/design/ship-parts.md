@@ -71,7 +71,7 @@ Chests, fires, forges and doors work aboard while the ship flies, with the same 
 | Bend | Reason |
 |---|---|
 | Air is real air | Decided on 2026-12-25: nothing faked in flight. Hot air lifts about 0.3 kg per block, so balloons are as big as real ones and ships as light. The first ship that flew this way weighs 2.3 t under a balloon of 9,200 blocks |
-| The engine has 75 kilowatts and weighs 500 kg, boiler and all | As good as light steam engines ever were. One of that kind flew an aeroplane in 1933 |
+| The engine has 112 kilowatts and weighs 250 kg, boiler and water and all | [The one that flew an aeroplane in 1933](https://si.edu/object/besler-steam-engine-reproduction:nasm_A19650253000): 150 horsepower, 82 kg, and 136 kg of boiler and condensers. Until 2026-12-26 it stood here with 75 kilowatts and 500 kg, because pounds had been read as kilograms |
 | One block of height counts as 25 metres | A world is only a few hundred blocks high. Otherwise nobody would notice that air gets thinner |
 | Fuel is free | Left for later, see below. |
 

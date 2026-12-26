@@ -16,16 +16,22 @@ namespace HorizonsHulls
         {
             public string Key;
             public readonly List<BlockPos> Engines = new();
-            /// <summary>Hand is +1 when the propeller turns clockwise seen from behind while the engine runs ahead, -1 the other way round.</summary>
-            public readonly List<(BlockPos At, BlockFacing Side, int Hand)> Propellers = new();
+            /// <summary>How many times each engine goes round while the first one does so once. A gear box between them makes it more or less than one.</summary>
+            public readonly List<double> Paces = new();
+            /// <summary>Hand is above nothing when the propeller turns clockwise seen from behind while the engine runs ahead, below nothing the other way round, and says how many times it turns for each turn of the engine.</summary>
+            public readonly List<(BlockPos At, BlockFacing Side, double Hand)> Propellers = new();
+            /// <summary>Hubs with blades that somebody shaped, the same way.</summary>
+            public readonly List<(BlockPos At, BlockFacing Side, double Hand)> Rotors = new();
+            /// <summary>It only turns rotors that lift. Then the steam for it does not depend on how fast the ship is to go, but on what is to be carried.</summary>
+            public bool Lifts => Rotors.Count > 0 && Propellers.Count == 0 && Rotors.All(r => r.Side.IsVertical);
             public int Gears;
         }
 
         public readonly List<Shaft> All = new();
-        /// <summary>For each side of each block on a shaft: which way it turns seen along the outward direction of that side.</summary>
-        readonly Dictionary<(int, int, int), (Shaft On, Dictionary<int, int> Spin)> turning = new();
+        /// <summary>For each side of each block on a shaft: which way it turns seen along the outward direction of that side, and how fast against the engine.</summary>
+        readonly Dictionary<(int, int, int), (Shaft On, Dictionary<int, double> Spin)> turning = new();
 
-        public Shaft At(int x, int y, int z, BlockFacing side, out int spin)
+        public Shaft At(int x, int y, int z, BlockFacing side, out double spin)
         {
             spin = 0;
             if (!turning.TryGetValue((x, y, z), out var t)) return null;
@@ -46,10 +52,13 @@ namespace HorizonsHulls
                 var f = last.Select(BlockFacing.FromFirstLetter).ToArray();
                 return f.Length == 2 && f[0] == f[1] ? new[] { f[0], f[0].Opposite } : f;
             }
-            if (code.StartsWith("horizonshulls:propeller-")) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
+            if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-")) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
             if (code.StartsWith("horizonshulls:engine-")) return new[] { BlockFacing.FromCode(last).Opposite };
+            if (code == "horizonshulls:crossgear") return BlockFacing.ALLFACES;
             return Array.Empty<BlockFacing>();
         }
+
+        static int Sense(BlockFacing f) => f.Normali.X + f.Normali.Y + f.Normali.Z;
 
         /// <summary>The same axle or gears after quarter turns clockwise, or null for any other block.</summary>
         public static AssetLocation Turned(AssetLocation code, int turns)
@@ -74,7 +83,7 @@ namespace HorizonsHulls
                 if (found.turning.ContainsKey((e.X, e.Y, e.Z))) continue;
                 var shaft = new Shaft { Key = "shaft" + found.All.Count };
                 found.All.Add(shaft);
-                var todo = new Queue<(BlockPos At, BlockFacing Into, int Spin)>();
+                var todo = new Queue<(BlockPos At, BlockFacing Into, double Spin)>();
                 todo.Enqueue((e, null, 1));
                 while (todo.TryDequeue(out var t))
                 {
@@ -83,22 +92,25 @@ namespace HorizonsHulls
                     string c = code(p.X, p.Y, p.Z);
                     var ends = Ends(c);
                     if (into != null && !ends.Contains(into)) continue;
-                    var spin = new Dictionary<int, int>();
+                    var spin = new Dictionary<int, double>(); var slow = c.StartsWith("horizonshulls:gearbox-") ? BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)) : null;
                     foreach (var f in ends)
                     {
                         // Two gears that mesh at a corner, and the two ends of a straight shaft, both turn opposite ways seen from outside.
-                        spin[f.Index] = into == null ? s : f == into ? -s : s;
+                        // In a cross gear three shafts run through each other and turn alike, each about its own length: the two ends of one look opposite ways, so from outside they seem to turn opposite ways.
+                        if (into != null && c == "horizonshulls:crossgear") spin[f.Index] = -s * Sense(into) * Sense(f);
+                        else spin[f.Index] = into == null ? s : f == into ? -s : slow == null ? s : f == slow ? s / BlockGearbox.Ratio : s * BlockGearbox.Ratio;
                         if (f != into) todo.Enqueue((p.AddCopy(f), f.Opposite, spin[f.Index]));
                     }
                     found.turning[(p.X, p.Y, p.Z)] = (shaft, spin);
-                    if (c.StartsWith("horizonshulls:engine-")) shaft.Engines.Add(p);
-                    else if (c.StartsWith("game:angledgears-")) shaft.Gears++;
+                    if (c.StartsWith("horizonshulls:engine-")) { shaft.Engines.Add(p); shaft.Paces.Add(Math.Abs(s)); }
+                    else if (c.StartsWith("game:angledgears-") || c == "horizonshulls:crossgear" || c.StartsWith("horizonshulls:gearbox-")) shaft.Gears++;
                     else if (c.StartsWith("horizonshulls:propeller-"))
                     {
                         var side = BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1));
-                        found.At(p.X, p.Y, p.Z, side, out int hand);
+                        found.At(p.X, p.Y, p.Z, side, out double hand);
                         shaft.Propellers.Add((p, side, hand));
                     }
+                    else if (c.StartsWith("horizonshulls:hub-")) { var side = BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)); found.At(p.X, p.Y, p.Z, side, out double hand); shaft.Rotors.Add((p, side, hand)); }
                 }
             }
             return found;

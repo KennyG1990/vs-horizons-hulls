@@ -31,15 +31,17 @@ A block is cut in sixteen steps. A blade one block wide shows its shape in sixte
 
 ## What rotors save in balloon
 
-Worked out for one steam engine (75 kilowatts, 500 kg), sea level, 15 degrees, blades of good shape:
+Worked out for one steam engine (112 kilowatts, 250 kg), sea level, 15 degrees, blades of good shape:
 
 | Rotors | Lift for one engine | With a ring |
 |---|---|---|
-| 1, 6 blocks wide | 590 kg | 740 kg |
-| 4, 6 blocks wide | 930 kg | 1,170 kg |
-| 4, 10 blocks wide | 1,310 kg | 1,650 kg |
+| 1, 6 blocks wide | 770 kg | 970 kg |
+| 4, 6 blocks wide | 1,220 kg | 1,540 kg |
+| 4, 10 blocks wide | 1,710 kg | 2,150 kg |
 
-The practice ship weighs 2.1 tonnes. Four rotors of ten blocks carry more than half of that, and she needs about half the balloon. Two engines on the same rotors lift 2.1 tonnes and weigh one, blades and nacelles not counted. **A steam ship without any balloon stays at the edge of what is possible,** and that is right: steam is heavy. Large and slow beats small and fast.
+Blades weigh something too. One of kapok, six blocks long, half a block wide and a sixteenth thick, weighs 60 kg, one of pine 100. Two rotors of thirteen blocks with their gears and shafts come to about half a tonne. So an engine with its rotors carries itself and some 700 kg on top. The practice ship weighs 1.9 tonnes: one such set takes a third of her off the balloon. **With two sets and a light hull a ship flies without any balloon.** Large and slow beats small and fast.
+
+Until 2026-12-26 the engine was worked out here with 75 kilowatts and 500 kg. That was a mistake, pounds read as kilograms, see [How an airship works](ship-parts.md).
 
 ## Balance
 

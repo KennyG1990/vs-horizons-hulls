@@ -32,6 +32,10 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.Engine", typeof(BlockEngine));
             api.RegisterBlockClass("HorizonsHulls.Propeller", typeof(BlockPropeller));
             api.RegisterBlockClass("HorizonsHulls.Rudder", typeof(BlockRudder));
+            api.RegisterBlockClass("HorizonsHulls.Hub", typeof(BlockHub));
+            api.RegisterBlockEntityClass("HorizonsHulls.Hub", typeof(HubEntity));
+            api.RegisterBlockClass("HorizonsHulls.Gearbox", typeof(BlockGearbox));
+            api.RegisterBlockClass("HorizonsHulls.CrossGear", typeof(BlockCrossGear));
             api.RegisterBlockClass("HorizonsHulls.MillHead", typeof(BlockMillHead));
             api.RegisterBlockEntityBehaviorClass("HorizonsHulls.MillHead", typeof(MillHead));
             api.RegisterBlockClass("HorizonsHulls.Burner", typeof(BlockBurner));
@@ -277,8 +281,27 @@ namespace HorizonsHulls
         Vec3d Place(IPlayer p, ISubGridBody body) => atlas.WhereAboard(p.Entity.EntityId, body.Id) ?? body.WorldToLocal(atlas.PosInWorld(p.Entity).XYZ);
         double Away(IPlayer p, Ship ship, BlockPos cell) => Place(p, ship.Body).DistanceTo(new Vec3d(cell.X + .5, cell.Y + .5, cell.Z + .5));
 
+        /// <summary>A blade that came off flies on as a thing of its own, the way it was going. One that struck something is only splinters.</summary>
+        void Blades()
+        {
+            foreach (var ship in ships.Values.ToList())
+            {
+                foreach (var (hub, blade, at, speed) in ship.Lost)
+                {
+                    if (speed == null || blade.Count == 0)
+                    {
+                        foreach (var p in blade.Take(6)) { var block = sapi.World.GetBlock(new AssetLocation(p.Code)); if (block != null) sapi.World.SpawnCubeParticles(at.AddCopy(p.At.X, p.At.Y, p.At.Z), new ItemStack(block), .8f, 14, .8f); } continue;
+                    }
+                    var mid = blade.OrderBy(p => p.At.X * p.At.X + p.At.Y * p.At.Y + p.At.Z * p.At.Z).ElementAt(blade.Count / 2).At; var body = atlas.CreateBody("blade", at); if (body == null) continue;
+                    foreach (var p in blade) body.SetBlock(p.At.X - mid.X, p.At.Y - mid.Y, p.At.Z - mid.Z, p.Code, p.Data); body.LinearVelocity = speed; body.AngularVelocity = ship.Body.AngularVelocity;
+                }
+                ship.Lost.Clear();
+            }
+        }
+
         void WatchHelms(float dt)
         {
+            Blades();
             foreach (var ship in ships.Values.ToList())
             {
                 if (ship.Helmsman == null) continue;
@@ -301,7 +324,7 @@ namespace HorizonsHulls
                 HasEngine = ship.HasEngine, Throttle = (float)ship.Throttle, Turns = (float)(ship.ShaftSpeed / GameMath.TWOPI * 60), Thrust = (float)ship.Thrust / 1000, Drag = (float)ship.Drag / 1000,
                 HasSails = ship.HasSails, Sails = (float)ship.Canvas, HasRudder = ship.HasRudder, Wind = (float)ship.WindSpeed, WindAlong = (float)ship.WindAlong,
                 CanFly = ship.CanFly, Flying = ship.Flying, Celsius = (float)ship.Celsius, Flame = (float)ship.Flame,
-                Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)(ship.Lift / 1000), MostLift = (float)(ship.MostLift / 1000), Warmer = (float)ship.Warmer,
+                Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)((ship.Lift + ship.Raised) / 1000), MostLift = (float)((ship.MostLift + ship.MostRaised) / 1000), Warmer = (float)ship.Warmer,
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (double.IsNaN(ship.HeldHeight) ? 0 : Holds.Height), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius

@@ -11,10 +11,10 @@ Worked out for sea level and 15 degrees. In a hot place or high up it is less.
 | Way to lift | Lifts |
 |---|---|
 | Hot air at 100 degrees | 0.28 kg for every block of the balloon |
-| One steam engine (75 kilowatts, 500 kg) on a propeller 3 blocks wide | 275 kg |
-| The same on one 6 blocks wide | 430 kg |
+| One steam engine (112 kilowatts, 250 kg) on a propeller 3 blocks wide | 360 kg |
+| The same on one 6 blocks wide | 560 kg |
 
-So a steam propeller helps a balloon, and carries no ship alone. Big and slow beats small and fast. A balloon twice as wide, high and long lifts eight times as much.
+So a small steam propeller helps a balloon, and carries no ship alone. Large rotors do: [blades you shape](blades-you-shape.md). Big and slow beats small and fast. A balloon twice as wide, high and long lifts eight times as much.
 
 The air in and around a balloon weighs nothing and still has to be moved along: 16 tonnes of it for that ship of 2.1.
 

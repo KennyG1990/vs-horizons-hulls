@@ -53,7 +53,7 @@ namespace HorizonsHulls
         }
         public static System.Func<ISubGridBody, double> Angle(IGridView g, int x, int y, int z, BlockFacing about)
         {
-            var on = Drive(g).At(x, y, z, about, out int spin); string key = on?.Key; var game = new Live(g.Body, x, y, z, about);
+            var on = Drive(g).At(x, y, z, about, out double spin); string key = on?.Key; var game = new Live(g.Body, x, y, z, about);
             return b => game.Turns(out double angle) ? angle : key == null ? 0 : spin * b.GetSignal(key);
         }
     }
@@ -146,7 +146,7 @@ namespace HorizonsHulls
         public bool ReplacesBlock => true;
         public IEnumerable<GridPart> CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
-            var side = Moving.Side(this); Moving.Drive(g).At(x, y, z, side, out int hand);
+            var side = Moving.Side(this); Moving.Drive(g).At(x, y, z, side, out double hand);
             yield return Moving.Turning(Moving.Shape(capi, this, Moving.Own(hand < 0 ? "propeller-left" : "propeller"), Moving.Facing(this)), x, y, z, Moving.Centre, Moving.Dir(side), Moving.Angle(g, x, y, z, side));
         }
     }

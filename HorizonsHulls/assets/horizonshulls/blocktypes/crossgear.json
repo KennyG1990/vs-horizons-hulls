@@ -1,0 +1,62 @@
+{
+ "code": "crossgear",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 3.5,
+ "maxstacksize": 4,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/planks",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.CrossGear",
+ "shape": {
+  "base": "block/crossgear"
+ },
+ "attributes": {
+  "atlasMass": 60
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "collisionSelectionBox": {
+  "x1": 0.06,
+  "y1": 0.02,
+  "z1": 0.06,
+  "x2": 0.94,
+  "y2": 0.98,
+  "z2": 0.94
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 0.95,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ }
+}
