@@ -52,6 +52,7 @@
   }
  },
  "attributes": {
+  "canChisel": false,
   "atlasBoard": 0.06,
   "atlasSewn": true,
   "handbook": {

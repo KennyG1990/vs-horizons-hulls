@@ -43,6 +43,7 @@
   }
  },
  "attributes": {
+  "canChisel": false,
   "atlasMass": 11,
   "atlasSewn": true,
   "handbook": {

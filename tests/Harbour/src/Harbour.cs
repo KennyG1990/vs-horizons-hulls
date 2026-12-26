@@ -162,7 +162,7 @@ namespace HullsHarbour
                 var q = At(x, y, z); if (ba.GetBlock(q).Id == 0) n++;
                 ba.SetBlock(Id(loc.ToString()), q); ba.SetBlock(0, q, BlockLayersAccess.Fluid);
             }
-            string Plank(int x, int y, int z) => y == 0 ? "horizonshulls:plywood-kapok" : "horizonshulls:wicker";          // a flat bottom that floats, and sides that weigh next to nothing
+            string Plank(int x, int y, int z) => y == 0 ? "horizonshulls:plywood-kapok" : "horizonshulls:plywood-pine";          // a hull that weighs next to nothing and keeps the water out
             int W(int x) => x is < -7 or > 7 ? -1 : x == 7 ? 0 : x >= 5 || x == -7 ? 1 : 2;
             for (int x = -7; x <= 7; x++) for (int z = -W(x); z <= W(x); z++)
             {

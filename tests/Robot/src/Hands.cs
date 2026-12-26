@@ -44,7 +44,7 @@ namespace HullsRobot
             api.ChatCommands.Create("hands").WithArgs(api.ChatCommands.Parsers.Word("part")).HandleWith(a =>
             {
                 capi.Settings.Bool["immersiveMouseMode"] = true; capi.Input.MouseWorldInteractAnyway = true;
-                run = ((string)a[0] == "craft" ? Crafts() : (string)a[0] == "crew" ? Crew() : (string)a[0] == "ropes" ? Ropes() : (string)a[0] == "rappel" ? Rappel() : (string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : (string)a[0] == "tour" ? Tour() : (string)a[0] == "film" ? Film() : (string)a[0] == "course" ? Course() : (string)a[0] == "captain" ? Captain() : (string)a[0] == "mate" ? Mate() : (string)a[0] == "work" ? Work() : (string)a[0] == "door" ? Door() : (string)a[0] == "look" ? LookOver() : (string)a[0] == "gauges" ? Gauges() : (string)a[0] == "sizes" ? Sizes() : (string)a[0] == "zoo" ? Zoo() : Sail()).GetEnumerator(); wait = 0;
+                run = ((string)a[0] == "craft" ? Crafts() : (string)a[0] == "crew" ? Crew() : (string)a[0] == "ropes" ? Ropes() : (string)a[0] == "rappel" ? Rappel() : (string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : (string)a[0] == "tour" ? Tour() : (string)a[0] == "film" ? Film() : (string)a[0] == "course" ? Course() : (string)a[0] == "captain" ? Captain() : (string)a[0] == "mate" ? Mate() : (string)a[0] == "work" ? Work() : (string)a[0] == "door" ? Door() : (string)a[0] == "look" ? LookOver() : (string)a[0] == "wood" ? Lot() : (string)a[0] == "smooth" ? Smooth() : (string)a[0] == "gauges" ? Gauges() : (string)a[0] == "sizes" ? Sizes() : (string)a[0] == "zoo" ? Zoo() : Sail()).GetEnumerator(); wait = 0;
                 return TextCommandResult.Success("ok");
             });
         }

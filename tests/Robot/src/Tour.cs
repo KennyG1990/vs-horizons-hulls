@@ -40,7 +40,7 @@ namespace HullsRobot
             // half open drawbridge
             var bridge = Span(72, 8, Boards, NoTail, up: 40); Chain(bridge, 0); Chain(bridge, 3); Run(3); views.Add(("j-drawbridge", bridge.Pivot.AddCopy(9, 5, 11), bridge.Pivot.AddCopy(3, 2, 1)));
             // what hulls can be built of
-            int n = 0; foreach (string code in new[] { "planking-oak", "planking-kapok", "plywood-kapok", "plywood-oak", "plywood-ebony", "wicker", "sheet-iron", "sheet-steel", "sheet-copper", "timber-oak", "millhead", "burner" }) { for (int y = 1; y <= (n < 9 ? 3 : 1); y++) for (int q = 0; q < (n < 9 ? 2 : 1); q++) Set(-8 + 0, y, -20 + n * 3 + q, "horizonshulls:" + code); n++; }
+            int n = 0; foreach (string code in new[] { "planking-oak", "planking-kapok", "plywood-kapok", "plywood-oak", "plywood-ebony", "sheet-iron", "sheet-steel", "sheet-copper", "timber-oak", "millhead", "burner" }) { for (int y = 1; y <= (n < 9 ? 3 : 1); y++) for (int q = 0; q < (n < 9 ? 2 : 1); q++) Set(-8 + 0, y, -20 + n * 3 + q, "horizonshulls:" + code); n++; }
             views.Add(("k-materials", W(-1, 3.5, -6), W(-8, 1.5, -6)));
             Log($"TOUR READY winches {(ba.GetBlockEntity(rotorAt)?.GetBehavior<BEBehaviorWindmillRotor>()?.Network?.nodes.Count)}, head {head?.Sails}, ship {s.Body.BlockCount}"); tour = views; for (int i = 0; i < 400; i++) { Sails4(); yield return 1; }
         }
