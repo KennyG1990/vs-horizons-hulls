@@ -18,7 +18,11 @@ namespace HorizonsHulls
 
         static readonly ConcurrentQueue<BlockPos> drawn = new();
         static readonly ConcurrentDictionary<BlockPos, bool> lookedLike = new();        // how each block of cloth was drawn last: true when a bag stood in for it
-        static volatile HashSet<BlockPos> hidden = new();
+        static volatile HashSet<BlockPos> hidden = new(), expected = new(); static long till;
+        /// <summary>Here a balloon will stand in a moment, all of it at once. Its blocks are never shown, only the finished bag.</summary>
+        public static void Expect(IEnumerable<BlockPos> cloth) { till = System.Environment.TickCount64 + 20000; expected = new HashSet<BlockPos>(cloth); }
+        /// <summary>Is this block of cloth part of a bag that is drawn?</summary>
+        public static bool Drawn(BlockPos p) => hidden.Contains(p);
         readonly List<Sewn> bags = new();
         ICoreClientAPI capi; IAtlasPhysicsApi atlas; long listener; int looks;
 
@@ -34,15 +38,15 @@ namespace HorizonsHulls
         /// <summary>Called while a chunk is being drawn, on another thread: notes the cloth, and says whether a bag stands in for it.</summary>
         public static bool Seen(BlockPos p)
         {
-            bool inBag = hidden.Contains(p);
+            bool stands = hidden.Contains(p), inBag = stands || expected.Contains(p);
             if (!lookedLike.TryGetValue(p, out bool was) || was != inBag) lookedLike[p.Copy()] = inBag;
-            if (!inBag) drawn.Enqueue(p.Copy());
+            if (!stands) drawn.Enqueue(p.Copy());
             return inBag;
         }
 
         void Look()
         {
-            var ba = capi.World.BlockAccessor;
+            var ba = capi.World.BlockAccessor; if (expected.Count > 0 && (System.Environment.TickCount64 > till || expected.All(hidden.Contains))) { var late = expected.Where(p => !hidden.Contains(p)).ToList(); expected = new(); Again(late); }
             foreach (var s in bags.ToList())
             {
                 if (!s.Cloth.All(c => ba.GetBlock(c.At).Id == c.Block.Id)) Drop(s);
@@ -51,7 +55,7 @@ namespace HorizonsHulls
             if (++looks % 5 == 0)
             {
                 var wrong = new List<BlockPos>(); var bagged = hidden;
-                foreach (var (p, was) in lookedLike) if (ba.GetBlock(p) is not BlockBalloonCloth) lookedLike.TryRemove(p, out _); else if (was != bagged.Contains(p)) wrong.Add(p);
+                foreach (var (p, was) in lookedLike) if (ba.GetBlock(p) is not BlockBalloonCloth) lookedLike.TryRemove(p, out _); else if (was != (bagged.Contains(p) || expected.Contains(p))) wrong.Add(p);
                 Again(wrong);
             }
             var done = new HashSet<BlockPos>();
