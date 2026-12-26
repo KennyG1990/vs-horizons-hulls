@@ -96,7 +96,7 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 | [Atlas Core 0.3.0-rc.4](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.4) | The physics. **Required.** |
 | [Horizons & Hulls 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | This mod |
 | [Harbour 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
-| [RopeWerks 0.1.0-rc.3](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.3) | Ropes, winches and drawbridges. Not required, but you want it. |
+| [RopeWerks 0.1.0-rc.4](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.4) | Ropes, winches and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
 
