@@ -23,8 +23,9 @@ namespace HullsRobot
         public static BlockPos Ring; public static int InHand;
         IEnumerable<double> Launderette(Vintagestory.API.Server.IServerPlayer p)
         {
-            Clear(); Ring = null; Blow(_ => new Vec3d(2, 0, .7)); yield return .5; var ba = sapi.World.BlockAccessor; var c = At(60, 45); c.Y = ba.GetTerrainMapheightAt(c) + 1; p?.Entity.TeleportToDouble(c.X + 2, c.Y + 2, c.Z + 12); yield return 2; var (ring, cloth) = Unsewn(c, "game:air"); InHand = cloth;
-            if (p != null) { var bar = p.InventoryManager.GetHotbarInventory(); for (int i = 0; i < 9; i++) { bar[i].Itemstack = i == 0 ? new ItemStack(sapi.World.GetBlock(new AssetLocation("horizonshulls:mouth"))) : i < 8 ? new ItemStack(sapi.World.GetBlock(new AssetLocation("horizonshulls:balloon-" + (i == 1 ? "red" : "plain"))), 64) : null; bar[i].MarkDirty(); } }
+            Clear(); Ring = null; Blow(_ => new Vec3d(2, 0, .7)); yield return .5; var ba = sapi.World.BlockAccessor; var c = At(60, 45); c.Y = ba.GetTerrainMapheightAt(c) + 1; var here = p != null ? new[] { p } : sapi.World.AllOnlinePlayers.Cast<Vintagestory.API.Server.IServerPlayer>().ToArray(); int seat = 0;
+            foreach (var q in here) { if (p == null) { sapi.Permissions.SetRole(q, "admin"); q.WorldData.CurrentGameMode = EnumGameMode.Creative; q.WorldData.FreeMove = q.Entity.Controls.IsFlying = true; q.BroadcastPlayerData(); } q.Entity.TeleportToDouble(c.X + 2 + 3 * seat++, c.Y + 2, c.Z + 12); } yield return 2; var (ring, cloth) = Unsewn(c, "game:air"); InHand = cloth;
+            foreach (var who in here) { var bar = who.InventoryManager.GetHotbarInventory(); for (int i = 0; i < 10; i++) { bar[i].Itemstack = i == 0 ? new ItemStack(sapi.World.GetBlock(new AssetLocation("horizonshulls:mouth"))) : i == 9 ? new ItemStack(sapi.World.GetItem(new AssetLocation("horizonshulls:canvas-red")), 64) : i < 8 ? new ItemStack(sapi.World.GetBlock(new AssetLocation("horizonshulls:balloon-" + (i == 1 ? "red" : "plain"))), 64) : null; bar[i].MarkDirty(); } }
             Ring = ring; Log($"WAITING for {cloth} blocks of cloth"); while (true) yield return 1;
         }
 

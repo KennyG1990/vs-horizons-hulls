@@ -74,6 +74,7 @@ namespace HorizonsHulls
         internal string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
         bool Held(string hotkey) => capi.Input.KeyboardKeyState[capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.KeyCode];
 
+        CanvasSystem canvasSystem; CanvasSystem canvas => canvasSystem ??= capi.ModLoader.GetModSystem<CanvasSystem>();
         /// <summary>The part of a ship that the crosshair is on.</summary>
         (ISubGridBody Body, BlockPos Cell, string Code)? Aimed()
         {
@@ -228,7 +229,7 @@ namespace HorizonsHulls
             atHelm = back = false;
             climb = row = 0;
             if (window.IsOpened()) window.TryClose();
-            string hint = Aimed() is { } hit ? Lang.GetIfExists("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) ?? "" : "";
+            string hint = Aimed() is { } hit ? Lang.GetIfExists("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) ?? "" : canvas?.Hint ?? "";
             hud.Show(hint, false, 0);
         }
 

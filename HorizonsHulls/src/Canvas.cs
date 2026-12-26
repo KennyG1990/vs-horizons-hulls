@@ -54,7 +54,11 @@ namespace HorizonsHulls
     /// <summary>Hangs sailcloth between corners and takes it down again.</summary>
     public sealed class CanvasSystem : ModSystem
     {
-        const double Side = 16, Reach = 6; ICoreClientAPI capi; ICoreServerAPI sapi; IClientNetworkChannel net; readonly List<(CanvasCorner Corner, RopeEnd End)> chosen = new(); int slotWas = -1; ICloth aimed; double held; bool down;
+        const double Side = 16, Reach = 6; ICoreClientAPI capi; ICoreServerAPI sapi; IClientNetworkChannel net; readonly List<(CanvasCorner Corner, RopeEnd End)> chosen = new(); int slotWas = -1; ICloth aimed; double held, lost; bool down;
+        /// <summary>For tests: a game that nobody sits at has no mouse to catch.</summary>
+        public bool Forced;
+        /// <summary>What there is to say about the cloth in the hand or in the crosshair, for the line above the hotbar.</summary>
+        public string Hint { get; private set; } = "";
         IAtlasPhysicsApi Atlas => (capi ?? (ICoreAPI)sapi)?.ObjectCache.TryGetValue("atlasphysics.api", out var raw) == true ? raw as IAtlasPhysicsApi : null;
         static INetworkChannel Register(INetworkChannel c) => c.RegisterMessageType<CanvasHang>().RegisterMessageType<CanvasTake>();
         /// <summary>How much of it a piece of this size takes, in blocks by blocks.</summary>
@@ -69,7 +73,7 @@ namespace HorizonsHulls
         public override void StartClientSide(ICoreClientAPI api)
         {
             capi = api; net = (IClientNetworkChannel)Register(api.Network.RegisterChannel("horizonshulls.canvas")); api.Event.RegisterGameTickListener(Look, 40);
-            api.Event.MouseDown += e => { if (e.Button != EnumMouseButton.Right || !EmptyHand || aimed == null || !capi.Input.MouseGrabbed) return; down = true; held = 0; e.Handled = true; }; api.Event.MouseUp += e => { if (e.Button == EnumMouseButton.Right) down = false; };
+            api.Event.MouseDown += e => { if (e.Button != EnumMouseButton.Right || !EmptyHand || aimed == null || !capi.Input.MouseGrabbed && !Forced) return; down = true; held = 0; e.Handled = true; }; api.Event.MouseUp += e => { if (e.Button == EnumMouseButton.Right) down = false; };
         }
 
         // ------------------------------------------------------------ choosing corners
@@ -106,11 +110,15 @@ namespace HorizonsHulls
             {
                 // What is still missing is where the crosshair points. With one corner so far there is nothing to show yet but a line, and a line says enough with the third.
                 var sel = me.CurrentBlockSelection; Vec3d last = sel != null && EndAt(atlas, capi.World, new CanvasCorner { X = sel.Position.X, Y = sel.Position.Y, Z = sel.Position.Z, Dimension = sel.Position.dimension, HitX = sel.HitPosition.X, HitY = sel.HitPosition.Y, HitZ = sel.HitPosition.Z }) is { } e ? Where(atlas, e) : null;
-                if (last != null && chosen.Any(q => Where(atlas, q.End).DistanceTo(last) < .4)) last = null; atlas.TryCloth(canvas.Spec, chosen.Select(q => q.End).ToList(), last, ItemCanvas.Spare[canvas.GetToolMode(slot, me, null)]);
+                if (last != null && chosen.Any(q => Where(atlas, q.End).DistanceTo(last) < .4)) last = null; var shown = atlas.TryCloth(canvas.Spec, chosen.Select(q => q.End).ToList(), last, ItemCanvas.Spare[canvas.GetToolMode(slot, me, null)]);
+                Hint = shown == null ? Lang.Get("horizonshulls:canvas-corners", chosen.Count) : Lang.Get("horizonshulls:canvas-takes", chosen.Count, Takes(shown.Area), slot.StackSize);
             }
-            else atlas.TryCloth(null, null, null);
-            aimed = null; if (!EmptyHand) { down = false; return; } var eye = me.Entity.Pos.XYZ.Add(me.Entity.LocalEyePos); var look = me.Entity.Pos.GetViewVector().ToVec3d(); double near = Math.Min(4.5, me.CurrentBlockSelection?.HitPosition is { } hit && atlas.TryFindAboard(me.CurrentBlockSelection.Position, out _, out _) == false ? me.CurrentBlockSelection.Position.ToVec3d().Add(hit).DistanceTo(eye) : 4.5);
+            else { Hint = ""; atlas.TryCloth(null, null, null); }
+            // Cloth flutters out of the crosshair and back into it. So long as that takes no longer than a blink, it is still the one that is meant.
+            var was = aimed; aimed = null; if (!EmptyHand) { down = false; return; } var eye = me.Entity.Pos.XYZ.Add(me.Entity.LocalEyePos); var look = me.Entity.Pos.GetViewVector().ToVec3d(); double near = Math.Min(4.5, me.CurrentBlockSelection?.HitPosition is { } hit && atlas.TryFindAboard(me.CurrentBlockSelection.Position, out _, out _) == false ? me.CurrentBlockSelection.Position.ToVec3d().Add(hit).DistanceTo(eye) : 4.5);
             foreach (var c in atlas.Cloths) if (Ours(c) != null && c.Nearest(eye, look, near, out double away)) (aimed, near) = (c, away);
+            if (aimed != null) lost = 0; else if (was != null && (lost += dt) < .5 && atlas.GetCloth(was.Id) is { } still) aimed = still;
+            if (aimed != null) Hint = Lang.Get("horizonshulls:canvas-aimed", (int)Math.Floor(Takes(aimed.Area) * aimed.Whole + .001)) + (aimed.Whole < 1 ? " " + Lang.Get("horizonshulls:canvas-torn") : "");
             if (!down || aimed == null) { held = 0; return; } if ((held += dt) < .35) return; down = false; net.SendPacket(new CanvasTake { Id = aimed.Id.ToString("N") });
         }
 

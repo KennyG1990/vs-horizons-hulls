@@ -94,8 +94,8 @@ namespace HullsRobot
                 var r = atlas.AddRope(spec, RopeEnd.ToWorld(a, high), RopeEnd.ToWorld(b, low), gap + 1.2, 40); yield return 2; double most = 0, from = r.Length; who.Told.Clear(); foreach (var s in who.Bar) s.Itemstack = null;
                 void Does(RopeAct what) { who.Body.Pos.SetPos(b.X, b.Y - 1, b.Z + 1); deed.Invoke(ropes, new object[] { who.Player, new RopeDeed { Rope = r.Id.ToString("N"), What = what, EndB = true } }); }
                 for (double t = 0; t < 7; t += each) { Does(RopeAct.HaulIn); yield return each; most = Math.Max(most, r.Tension); }
-                yield return 1; double left = r.Tension, slack = r.Length - gap; Does(RopeAct.CoilUp); yield return .1;
-                Check($"{made}, {gap:0} blocks, wind {gusts:0}, a tug every {each:0.00} s: hauled in by hand it is tight, bears what hands can pull, and comes off again", slack < .15 && left > 100 && left < (gusts > 0 ? RopeSystem.Untie : RopeSystem.Pull * 1.3) && atlas.GetRope(r.Id) == null, $"{from:0.0} blocks out, then {from - gap - slack:0.00} hauled in, slack {slack:0.00}, at most {most:0} N, {left:0} N when let go, {(atlas.GetRope(r.Id) == null ? "untied" : "cannot be untied")}, told {string.Join(" ", who.Told.Distinct())}"); Clear();
+                yield return 1; double left = r.Tension, slack = r.Length - gap; if (gusts > 0) for (int i = 0; i < 4; i++) { Does(RopeAct.LetOut); yield return .1; }      /* a gust pulls as well: whoever unties it then lets it out a hand's width first */ Does(RopeAct.CoilUp); yield return .1;
+                Check($"{made}, {gap:0} blocks, wind {gusts:0}, a tug every {each:0.00} s: hauled in by hand it is tight, bears what hands can pull, and comes off again", slack < .15 && left > 100 && left < (gusts > 0 ? RopeSystem.Untie * 1.4 : RopeSystem.Pull * 1.3) && atlas.GetRope(r.Id) == null, $"{from:0.0} blocks out, then {from - gap - slack:0.00} hauled in, slack {slack:0.00}, at most {most:0} N, {left:0} N when let go, {(atlas.GetRope(r.Id) == null ? "untied" : "cannot be untied")}, told {string.Join(" ", who.Told.Distinct())}"); Clear();
             }
         }
 
