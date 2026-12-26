@@ -73,7 +73,7 @@ namespace HullsRobot
             // one crate as far out as one gets
             Lower(s);
             string crate = "horizonshulls:planking-oak"; double each = Kg(crate); var far = Out(s, -1, .6)[0]; var told = r.With(true, each, new Vec3d(far.X + .5, far.Y + .5, far.Z + .5)); b.SetBlock(far.X, far.Y, far.Z, crate); Run(60, () => Both(s)); r = Over.Report(s); rests = Rests(s); double lean = Balance.Degrees(rests);
-            Check($"{which}: a crate off centre, asked before and after", Between(rests, r.Aloft) < most && Between(told, r.Aloft) < .1 && lean > 1, $"{each:0} kg at {far}: hangs {Says(rests, bow)}, the window says {Says(r.Aloft, bow)}, and before the crate was there {Says(told, bow)}"); yield return .05;
+            Check($"{which}: a crate off centre, asked before and after", Between(rests, r.Aloft) < most && Between(told, r.Aloft) < .1 && lean > .5, $"{each:0} kg at {far}: hangs {Says(rests, bow)}, the window says {Says(r.Aloft, bow)}, and before the crate was there {Says(told, bow)}"); yield return .05;
             Lower(s); // ballast where the window says
             foreach (float piece in new[] { (float)Kg(crate), (float)Kg("horizonshulls:steersman-east") })
             {

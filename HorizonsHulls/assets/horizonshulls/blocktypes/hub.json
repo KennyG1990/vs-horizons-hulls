@@ -138,6 +138,23 @@
   }
  },
  "class": "HorizonsHulls.Hub",
+ "textures": {
+  "wood": {
+   "base": "game:block/wood/planks/generic"
+  },
+  "dark": {
+   "base": "game:block/wood/planks/aged1"
+  },
+  "iron": {
+   "base": "game:block/metal/sheet/iron1"
+  },
+  "brass": {
+   "base": "game:block/metal/sheet/brass1"
+  },
+  "cloth": {
+   "base": "game:block/cloth/linen/normal1"
+  }
+ },
  "entityClass": "HorizonsHulls.Hub",
  "attributes": {
   "atlasMass": 25
