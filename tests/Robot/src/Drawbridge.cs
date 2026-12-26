@@ -142,6 +142,14 @@ namespace HullsRobot
 
         // the brake at every angle for a minute, then off
         /// <summary>The brake comes off, and the weight of the bridge pulls the chain off the drum. It has to stay tight all the way down.</summary>
+        IEnumerable<double> Creeping()
+        {
+            Clear(); Blow(_ => new Vec3d()); yield return .1; foreach (double up in new[] { 60.0, 79 })
+            {
+                var b = Span(40, 0, Halves, up: up); var r = Chain(b, 1); Settle(b); Run(4); Click(b, 0); var said = new List<string>(); for (int i = 0; i < 24; i++) { Run(i < 12 ? .25 : 2); said.Add(FormattableString.Invariant($"{r.Length:0.0}/{r.Tension:0}/{r.Running:0.00}/{b.Up:0}")); }
+                Log(FormattableStringFactory($"CREEP {up:0}: chain out / pull / running / degrees: " + string.Join(" ", said) + $" asleep {b.Deck.IsSleeping}, winch at {b.Winches[0].At.Y - b.Y} up, holds {(typeof(WinchEntity).GetField("free", (System.Reflection.BindingFlags)62).GetValue(sapi.World.BlockAccessor.GetBlockEntity(b.Winches[0].At)) as RopeDrive)?.HoldsPerBlock:0.0} a block")); Unbuild(b); yield return .05;
+            }
+        }
         IEnumerable<double> Unwinding()
         {
             Clear(); Blow(_ => new Vec3d()); yield return .1;

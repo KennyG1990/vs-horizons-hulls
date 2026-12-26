@@ -6,6 +6,7 @@ Airships you build from blocks, walk around on and fly yourself.
 
 - **Real forces only.** Lift, weight, thrust and drag decide what flies. Hot air lifts what hot air lifts, so a balloon is big and a ship is light.
 - **Built from blocks,** launched with the capstan, and turned back into blocks when it has landed. Chests, fires, forges and doors work aboard in flight.
+- **Hulls of real wood:** an adze works logs and planks down to boards, slopes and troughs. What is left weighs, floats and leaks as what it is. A platform of whole blocks floats as well.
 - **Flown by hand:** helm, six gauges, a clockwork steersman that holds height, heading, speed or a place.
 - **Ship overview:** the ship in 3D with its centre of gravity, lift, buoyancy, takeoff weight, hook points and where ballast goes.
 - **Air and flight:** a course of 130 pages with moving pictures, in the handbook.
