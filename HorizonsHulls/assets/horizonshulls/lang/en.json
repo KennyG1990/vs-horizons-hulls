@@ -64,7 +64,7 @@
  "canvas-help-corner": "Next corner",
  "canvas-help-done": "Third and last corner",
  "canvas-help-way": "How tight it hangs",
- "canvas-close": "This is too near to another corner.",
+ "canvas-corners": "{0} of 3 or 4 corners. Sneak and right-click into the air to begin again.", "canvas-takes": "{0} corners. Like this it takes {1} pieces of cloth, you hold {2}.", "canvas-aimed": "Hold right-click: take the cloth down, {0} pieces", "canvas-torn": "(torn)", "canvas-close": "This is too near to another corner.",
  "canvas-far": "No side may be longer than {0} blocks.",
  "canvas-short": "This takes {0} pieces of cloth. You hold {1}.",
  "hub-help-ring": "Put a ring round the blades",

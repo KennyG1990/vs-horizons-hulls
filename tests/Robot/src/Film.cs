@@ -75,6 +75,7 @@ namespace HullsRobot
         IEnumerable<double> Scene(string name)
         {
             Clear(); yield return .3; Blow(_ => new Vec3d(1.5, 0, 0)); var ba = sapi.World.BlockAccessor; foreach (var w in Loaded(over[0], over[1])) yield return w;
+            if (name.StartsWith("l-")) { foreach (var w in LessonScene(name)) yield return w; yield break; }
             switch (name)
             {
                 case "house":
@@ -236,6 +237,13 @@ namespace HullsRobot
                 crane.Runs = false; crane.T = 0;
                 if (name.StartsWith("course-")) { int down = name.Contains('+') ? int.Parse(name.Split('+')[1]) : 0; name = name.Split('+')[0]; float was = capi.Settings.Float["guiScale"]; capi.Settings.Float["guiScale"] = 1.625f; yield return 1; capi.LinkProtocols["handbook"](new LinkTextComponent("handbook://horizonshulls-" + name)); yield return 1.5; if (capi.Gui.OpenedGuis.FirstOrDefault(g => g.GetType().Name.Contains("Handbook")) is GuiDialog book) for (int i = 0; i < down; i++) { book.OnMouseWheel(new MouseWheelEventArgs { delta = -1, deltaPrecise = -1 }); yield return .05; } yield return 1; text.SetValue(game, true); tape.Start(Path.Combine(dir, name + ".mp4"), capi.Render.FrameWidth, capi.Render.FrameHeight); yield return 6; tape.Stop(); (capi.Gui.OpenedGuis.FirstOrDefault(g => g.GetType().Name.Contains("Handbook")) as GuiDialog)?.TryClose(); Log($"FILMED {name}: {tape.Told}"); while (!tape.Done) yield return .1; continue; }
                 if (name is "helm" or "overview") { crane.Runs = false; Me.Controls.IsFlying = false; capi.World.Player.WorldData.FreeMove = capi.World.Player.WorldData.NoClip = false; foreach (var g in capi.Gui.OpenedGuis.ToArray()) if (g.GetType().Name.Contains("Chat") || g.GetType().Name.Contains("Discovery")) g.TryClose(); } Robot.set = null; Robot.want = name; double t = 0; while (Robot.set != name && t < 200) { yield return .1; t += .1; } if (Robot.set != name) { Log($"FAIL {name} was never ready"); continue; }
+                if (name.StartsWith("l-") && Robot.flight == null)
+                {
+                    // Through the player's eyes, with what they have on screen.
+                    crane.Runs = false; Me.Controls.IsFlying = false; capi.World.Player.WorldData.FreeMove = capi.World.Player.WorldData.NoClip = false; capi.Settings.Float["guiScale"] = name == "l-six" ? 1.75f : 1.375f; text.SetValue(game, true); yield return 4; foreach (var g in capi.Gui.OpenedGuis.ToArray()) if (g.GetType().Name is var nn && (nn.Contains("Chat") || nn.Contains("Discovery") || nn.Contains("Error") || nn.Contains("Map") || nn.Contains("Tutorial"))) g.TryClose();
+                    Robot.action = true; tape.Start(Path.Combine(dir, name + ".mp4"), capi.Render.FrameWidth, capi.Render.FrameHeight); lessonAt = Now; var act = Lesson(name).GetEnumerator(); while (true) { double w; try { if (!act.MoveNext()) break; w = act.Current; } catch (Exception e) { Log($"FAIL {name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()}"); break; } yield return w; }
+                    foreach (var k in new[] { "walkforward", "walkbackward", "walkleft", "walkright", "jump", "sneak" }) Key(k, false); tape.Stop(); Robot.acted = true; Log($"FILMED {name}: {tape.Told}"); while (!tape.Done) yield return .1; capi.Settings.Float["guiScale"] = 1; yield return .3; continue;
+                }
                 bool free = Robot.flight != null; if (free) { Me.Controls.IsFlying = true; capi.World.Player.WorldData.FreeMove = true; capi.World.Player.WorldData.NoClip = true; var st = Robot.stand; capi.SendChatMessage(FormattableString.Invariant($"/tp ={st.X:0.0} {st.Y:0.0} ={st.Z:0.0}")); }
                 float usual = capi.Settings.Int["fieldOfView"]; if (free) capi.Settings.Int["fieldOfView"] = (int)Robot.lens; text.SetValue(game, name is "helm" or "overview"); yield return free ? 9 : 3;             // the landscape has to be there
                 if (name == "helm" && Body() is { } ship) { var hp = Part(ship, "helm"); Look(World(ship, hp, 14, 1.4, 0)); } double turned = 0;
