@@ -70,9 +70,9 @@ namespace HullsHarbour
                     if (saved == null)
                     {
                         Build();
-                        Airship(new BlockPos(O.X + 11, Surface, O.Z, 0), roped: Ropes);
+                        Airship(new BlockPos(O.X + 11, Surface, O.Z, 0), 1.12, roped: Ropes);        // some worlds have 45 degrees in the shade: with this balloon she lifts a third more than she weighs even there
                         Boat(new BlockPos(O.X + 9, Surface, O.Z + 15, 0), 7);
-                        Supplies(); if (Ropes && guest != null) Gate(new BlockPos(O.X + 10, Surface + 3, O.Z - 19, 0), guest);
+                        Supplies(); if (Ropes && guest != null) Gate(new BlockPos(O.X + 10, Surface + 3, O.Z - 21, 0), guest);
                         sapi.WorldManager.SaveGame.StoreData("hullsharbour.y", BitConverter.GetBytes(y));
                     }
                     ready = true;
@@ -245,7 +245,8 @@ namespace HullsHarbour
             foreach (int k in new[] { -1, 4 }) Set(0, 0, k, Wall);
             for (int k = 0; k < 4; k++) { Set(0, 0, k, "ropewerks:hinge-east"); Set(-1, 0, k, Boards); Set(-2, 0, k, Iron); for (int i = 1; i <= 7; i++) Set(i, 0, k, Boards); }
             // the way up, and a floor to stand on beside the winch
-            for (int i = -4; i <= -2; i++) for (int k = 0; k <= 3; k++) Set(i, 8, k, "game:planks-aged-ud"); for (int j = 1; j <= 8; j++) Set(-2, j, 4, "game:ladder-wood-oak-east"); for (int k = 4; k <= 5; k++) for (int i = -4; i <= -2; i++) if (i < -2 || k == 5) Set(i, 8, k, "game:planks-aged-ud");
+            for (int i = -4; i <= -2; i++) for (int k = 0; k <= 3; k++) Set(i, 8, k, "game:planks-aged-ud"); for (int j = 1; j <= 8; j++) Set(-2, j, 5, "game:ladder-wood-oak-east"); for (int k = 4; k <= 6; k++) for (int i = -4; i <= -2; i++) if (i < -2 || k != 5) Set(i, 8, k, "game:planks-aged-ud");
+            for (int j = -3; j <= 7; j++) foreach (int k in new[] { 4, 6 }) Set(-2, j, k, Wall);          // a wall on both sides of the ladder, or whoever climbs it at an angle slides off
             for (int k = 3; k <= 5; k++) Set(-1, 9, k, Wall);           // battlements: nobody walks over the edge at the top of the ladder
             var w = At(-1, 9, 1); Set(-1, 9, 1, "ropewerks:winch-east"); var knot = At(7, 0, 1); Vec3d a = knot.ToVec3d().Add(.5, 1.04, .5), b = w.ToVec3d().Add(.88, .56, .5);
             var chain = atlas.AddRope(new AtlasCore.Api.RopeSpec { Kind = "ropewerks:coil-iron", Texture = "ropewerks:rope/iron", Breaks = 10 * 9810, KgPerBlock = 2.4, Thickness = .09, Chain = true, Stretch = .02 }, AtlasCore.Api.RopeEnd.ToWorld(a, knot), AtlasCore.Api.RopeEnd.ToWorld(b, w), a.DistanceTo(b) + .3, 20, new[] { a, b }); if (chain != null) chain.Note = "winch";
