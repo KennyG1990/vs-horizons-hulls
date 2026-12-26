@@ -1,38 +1,190 @@
-# Horizons & Hulls
+<div align="center">
 
-Airships you build from blocks, walk around on and fly yourself.
+# HORIZONS & HULLS
 
-**Status: release candidate 0.1.0-rc.2**, for Vintage Story 1.22.7 and Atlas Core 0.3.0-rc.3. [How an airship works](docs/design/ship-parts.md), [how to build and test it](tests/README.md), and the [north star](docs/NORTH-STAR.md).
+### In every other building game, the house stays where you put it.<br>Yours is about to take off.
 
-- **Real forces only.** Lift, weight, thrust and drag decide what flies. Hot air lifts what hot air lifts, so a balloon is big and a ship is light.
-- **Built from blocks,** launched with the capstan, and turned back into blocks when it has landed. Chests, fires, forges and doors work aboard in flight.
-- **Hulls of real wood:** an adze works logs and planks down to boards, slopes and troughs. What is left weighs, floats and leaks as what it is. A platform of whole blocks floats as well.
-- **Flown by hand:** helm, six gauges, a clockwork steersman that holds height, heading, speed or a place.
-- **Ship overview:** the ship in 3D with its centre of gravity, lift, buoyancy, takeoff weight, hook points and where ballast goes.
-- **Air and flight:** a course of 130 pages with moving pictures, in the handbook.
-- **Works alone.** With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) it can also be moored, hoist loads and hang from its balloon on real ropes.
+![An airship built from blocks, flying at sunset](docs/media/dusk.gif)
+
+**[Fly in ten minutes](#fly-in-ten-minutes)** · **[Download](#download)** · **[Build your own](#build-your-own)** · **[Controls](#controls)** · **[Help](#something-is-wrong)**
+
+</div>
+
+You built that ship. Every plank of it. You sewed the balloon, you soldered the burner, you hung the propeller on the end of its shaft. Now you pull the anchor, the flame roars, and **the ground lets go of you.**
+
+No flying mount. No teleport. No "press F to fly". This is a real airship in a game made of blocks, and it flies for the same reason a real one does: because the hot air in that bag weighs less than the air around it. Build it too heavy and it stays on the ground, and it is right.
+
+- **Build it out of blocks. Any shape you like.** Then walk around on it while it flies. Cook dinner on deck. Work at your forge. Keep your whole workshop aboard, 80 blocks above the mountains.
+- **Fly it yourself.** A helm, a throttle, a rudder and six real instruments: airspeed, artificial horizon, altitude (MSL and AGL), turn and slip, compass, climb. Too lazy? Build the clockwork steersman and let it hold your course.
+- **Bring your friends.** Everybody aboard can walk, work and look down.
+- **Every block weighs what it really weighs.** Oak is heavier than kapok. Iron is heavier than everything. Look your ship over in 3D and see its balance, its lift and what it can still carry.
+- **Not into flying? Carve a boat.** Work a log with an adze until it is hollow, push it into the water, and it floats, because that is what hollow logs do.
+- **A whole flight school inside the game.** 130 pages with moving pictures you can play with, from "what is air" to autorotation. You came for a block game. You leave knowing how wings work.
 
 | | |
 |---|---|
-| Mod ID | `horizonshulls` |
-| Pillar | Exploration & Logistics |
-| Risk | Very High |
-| Gap it claims to fill | Exploration stops at backpacks & static boats; huge 1M-block worlds lack multi-block mobile expedition craft |
-| Depends on | [Atlas Core](https://github.com/KennyG1990/vs-atlas-core) |
-| Used by | nothing |
-| Living Villages link | Coastal ports, NPC river barges, overland merchant wagon routes & harbor shipwright towns (host owns hull/path physics; Sim owns route tariffs & crew roles) |
-| What it would prove in the editor | Live moving sub-grid visualizer, center-of-mass/hull overlay, Harmony physics hot-reload, side-by-side Eject motion capture |
+| ![Flying past a mountain](docs/media/flyby.gif) | ![The six instruments at the helm](docs/media/gauges.png) |
+| ![The ship in 3D with its weight and balance](docs/media/overview.png) | ![Walking the deck in flight](docs/media/deck.png) |
 
-## Design
+Everything you see here was recorded in the running game.
 
-- [Five Ws](docs/design/five-ws.md): who it is for, what it adds, when, where and why
-- [Gameplay](docs/design/gameplay.md): what playing it feels like
-- [Outcomes](docs/design/outcomes.md): targets, benchmarks and when to stop
-- [Technical](docs/design/technical.md): engine work and unproven assumptions
-- [Impact](docs/design/impact.md): effects on the rest of the game, balance limits and links to other mods
+---
 
-One of seven mods in the [gameplay mod portfolio](https://github.com/KennyG1990/vs-atlas-core/blob/main/docs/mod-portfolio.md).
+## Fly in ten minutes
+
+Never played Vintage Story? Good. Start here. You need no experience, and nothing can go wrong in this world that matters.
+
+### 1. Get the game
+
+Buy and install **Vintage Story** from [vintagestory.at](https://www.vintagestory.at). Start it once and log in with the account you bought it with. These mods are made for version **1.22.7**.
+
+### 2. Put the mods in
+
+1. Download the four files from [Download](#download) below. **Do not unpack them.**
+2. In the game's main menu click **Mod Manager**, then **Open Mods Folder**. A folder opens.
+3. Drop the four zip files into it.
+4. Close the game and start it again. All four now stand in the Mod Manager.
+
+### 3. Make the world with the ship in it
+
+1. Main menu, **Singleplayer**, **Create New World**.
+2. Playstyle: **Creative Building**. That is a flat world where nothing hurts you and every block is free.
+3. World name: **Harbour**. The name matters. It tells the harbour file to build you a quay, an airship, a boat and a drawbridge.
+4. **Create World**, and wait until you stand on a stone quay.
+
+**To move:** the mouse looks around, `W` `A` `S` `D` walk, `Space` jumps. The left mouse button breaks things, the right one uses them.
+
+### 4. Take off
+
+1. The airship lies in front of you, alongside a wooden jetty. Walk along the jetty. In the middle are steps. Go up and step aboard.
+2. Go to the bow, the front end. The wooden drum there is the **capstan**. **Right-click it.** Everything that is built onto it has just become one ship.
+3. **Right-click it again.** That pulls up the anchor.
+4. Turn round. Behind you is the **helm**, the wheel. Stand behind it, looking forward, and **right-click it**. The instruments appear.
+5. **Hold `Space`.** The burners light. Hot air takes its time, as in real life, so give it a minute. Then the water drops away.
+6. Let go at about 15 on the altitude dial. The ship levels off and stays there by itself.
+
+**You are flying.** Tap `W` for more steam. `A` and `D` turn. The rudder only bites once air flows past it, so get some speed first.
+
+### 5. Get down again
+
+1. Tap `S` until the speed drops below 2.
+2. Hold `Shift` to sink. Watch **AGL** on the altitude dial: that is how much air is left under the ship, wherever it is closest to the ground.
+3. Let go at about 10. Then press `F` and click **Sink steadily** two or three times.
+4. When you touch down the burner goes out. Right-click the capstan to drop the anchor.
+
+Landed in the water? So did everybody. It floats.
+
+### 6. Now drop the drawbridge
+
+With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is a gate on the left end of the quay, as you look out over the water. Climb the ladder to the winch.
+
+- **Right-click the winch:** the windmill winds the bridge up. No wind today? Hold the right mouse button and crank.
+- **`Shift` and right-click:** it comes down, slowly, by its own weight.
+- **Right-click the small screw on top of the winch:** each click lets it come down faster. At the last notch nothing holds it back. You were warned.
+
+---
+
+## Download
+
+| File | What it is |
+|---|---|
+| [Atlas Core 0.3.0-rc.3](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.3) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | This mod |
+| [Harbour 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [RopeWerks 0.1.0-rc.3](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.3) | Ropes, winches and drawbridges. Not required, but you want it. |
+
+On a server all of them go into the server's `Mods` folder, and every player needs them too.
+
+These are **release candidates**: tested hard, on plain servers and in the running game, but not yet by crowds. Keep a copy of a world you love.
+
+---
+
+## Build your own
+
+### The quick way, in a creative world
+
+Press `E`. In the inventory is a tab named **Horizons & Hulls** with every part. Then build, in this order:
+
+1. **A hull** of ship planking or plywood, in the water. A floor and a rim one block high will do. The wood has to close, or water comes in.
+2. **A capstan** near the bow and **a helm** near the middle. A **rudder** at the stern.
+3. **For a sailing boat:** five blocks of ship timber as a mast, and a **sail** on top. You are done. Right-click the capstan and go.
+4. **For an airship:** a **burner** amidships, and above it a **balloon**: a hollow shell of balloon cloth, open at the bottom over the burner. Tie it down with rigging rope, or with real ropes from RopeWerks.
+5. **To push it along:** a **steam engine**, wooden axles from it to the stern, angled gears around the corners, and a **propeller** at the end.
+
+**How big a balloon?** Bigger than you think. A block of hot air lifts about 0.3 kg. A ship of two and a half tonnes wants nine thousand blocks of air. So build the ship light: kapok plywood weighs 5 kg a block, oak planking 45.
+
+**Before you launch, right-click the helm.** The ship overview shows what it weighs, what it can lift, where it balances and where a counterweight goes.
+
+### The real way, in survival
+
+Everything can be made by hand. Press `H` in the game for its handbook, type the name of a part, and it shows you the recipe. What you need, roughly in the order you will get it:
+
+| Part | Made from |
+|---|---|
+| Adze | Hoe head, rope, stick |
+| Ship planking, 8 blocks | 24 boards, 1 resin or 2 fat, with hammer and saw |
+| Plywood, 8 blocks | 6 boards, 2 resin or 4 fat, with a saw |
+| Helm | 8 boards, 6 sticks, wooden axle, 2 nails and strips, with hammer and chisel |
+| Capstan | Stone anchor, 8 boards, 6 rope, 4 sticks, wooden axle, with hammer and chisel |
+| Sail | 6 linen, 2 support beams, 2 rope |
+| Rudder | 12 boards, 3 linen, 4 nails and strips, with a hammer |
+| Balloon cloth, 64 blocks | 4 cloth, 1 flax twine, 1 fat. Dyed cloth makes a coloured balloon |
+| Burner | 4 copper plates, 2 copper rods, 4 solder bars, with hammer and soldering iron |
+| Propeller | 16 boards, wooden axle, 4 nails and strips, with hammer and chisel |
+| Steam engine | Boiler, 4 iron plates, 4 iron rods, brass plate, wooden axle, with hammer and chisel |
+| Instrument board | Brass plate, rusty gear, 8 boards, 2 brass nails and strips |
+| Clockwork steersman | 2 brass plates, 2 rusty gears, 2 copper rods, 8 boards, 2 brass nails and strips |
+
+**A plan that works:** sow flax on day one, and more than you think. Copper tools are enough for a boat, so sail first. Put the balloon on once you have iron.
+
+**Cheaper still:** make an adze, fell a tree and lay the logs in a row in shallow water. Hold the right mouse button on them with the cut set to *Hollow*, and you have a trough that floats. Put a capstan, a mast and a sail in it, and it is a boat.
+
+---
+
+## Controls
+
+| At the helm | |
+|---|---|
+| Right-click the helm | Take it, or let go |
+| `Space` / `Shift` | Climb / sink. Let go, and the ship holds its altitude |
+| `W` / `S` | More steam / less |
+| `A` / `D` | Rudder. It stays where you leave it. Both together: back to the middle |
+| `F` | Holds and trim: altitude, heading, speed, place, steady climb, MSL or AGL |
+
+| On the ship | |
+|---|---|
+| Right-click the capstan | Launch. After that: anchor up, anchor down |
+| `Shift` and right-click the capstan, landed | Turn the ship back into blocks |
+| `Shift` and right-click the helm | Ship overview, also in flight |
+
+**Reading the altitude dial.** MSL is how high you are above the sea. AGL is how much air is left between the ship and whatever is below it: land, treetops or water, measured under the whole ship and not only its middle. Next to a mountain MSL can say 80 while AGL says 2. Believe AGL. Click the dial to swap which one the needle shows.
+
+---
+
+## Something is wrong
+
+**The capstan says it is not a ship.** The parts have to touch each other, and a boat has to stand in water.
+
+**It does not lift off.** Read the line at the top of the screen. *Too heavy* means exactly that: a bigger balloon, or lighter wood. Hot days carry less than cold ones.
+
+**It leans.** Open the ship overview. It shows where the weight is and where to put ballast.
+
+**It does not turn.** The rudder needs air flowing past it. More steam.
+
+**It climbs so far and no further.** The air gets thinner. The helm tells you how high this ship can go.
+
+**No harbour in my world.** The playstyle has to be *Creative Building*, the name has to begin with *Harbour*, and it has to be a new world.
+
+**Something else.** [Tell us here](https://github.com/KennyG1990/vs-horizons-hulls/issues). Say what you did, and add the file `client-main.log` from the game's `Logs` folder.
+
+---
+
+## For the curious
+
+[How an airship works](docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.3/docs/weights.md) · [How to build and test the mod](tests/README.md) · [Where it is going](docs/NORTH-STAR.md)
+
+An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 
 ## Licence
 
-Copyright (c) 2026 Moshine. All rights reserved. Free to use, to run on servers and to build on. Not to be uploaded again or copied from without my agreement. The whole text: [LICENSE](LICENSE).
+Copyright (c) 2026 Moshine. All rights reserved. Free to use, to run on servers, to film and to build on. Not to be uploaded again or copied from without my agreement. The whole text: [LICENSE](LICENSE).

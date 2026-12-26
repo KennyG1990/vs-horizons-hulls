@@ -15,7 +15,7 @@ env = os.environ.copy()
 env.update(VSLIVE_DATA_PATH=str(run / "data"), VSLIVE_PREFS_PATH=str(run / "prefs.json"), VSLIVE_MCP_AGENTS_PATH=str(run / "agents.json"), VSLIVE_LAYOUT_PROFILE="hulls-" + tag, VSLIVE_MUTE="1", VSLIVE_HEADLESS="1", VSLIVE_SCRUB_SIGNIN="1")
 for k in ("VSLIVE_TEST_WORLD", "VSLIVE_MCP_TOKEN"): env.pop(k, None)
 for k in ("VSLIVE_DATA_PATH", "VSLIVE_PREFS_PATH", "VSLIVE_MCP_AGENTS_PATH"): os.environ[k] = env[k]
-world = "atlas-ship-test-" + tag; log = run / "data/Logs/client-main.log"; t0 = time.time()
+world = os.environ.get("WORLD", "atlas-ship-test") + "-" + tag; log = run / "data/Logs/client-main.log"; t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:4.0f}s]", *a, flush=True)
 if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLAYSTYLE="surviveandbuild")          # a survival world; the robot mod sets its seed
 if os.environ.get("SIZE"):

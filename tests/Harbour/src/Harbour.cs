@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -13,13 +14,14 @@ namespace HullsHarbour
         ICoreServerAPI sapi;
         public BlockPos O;                       // west end of the pool at ground level, on its centre line
         public int Surface => O.Y + Depth;       // the top layer of water
-        bool ready;
+        bool ready; IServerPlayer guest;
         readonly List<Action> waiting = new();
 
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Server;
         public override double ExecuteOrder() => 0.9;
-        bool Allowed => sapi.WorldManager.SaveGame?.WorldName?.StartsWith("atlas-ship-test") == true
-            || System.IO.Path.GetFileName(sapi.WorldManager.CurrentWorldName ?? "").StartsWith("atlas-ship-test");
+        /// <summary>In test worlds, and in a flat creative world that somebody named Harbour. Every other world stays as it is.</summary>
+        bool Allowed => new[] { sapi.WorldManager.SaveGame?.WorldName, System.IO.Path.GetFileName(sapi.WorldManager.CurrentWorldName ?? "") }.Any(n => n != null && (n.StartsWith("atlas-ship-test")
+            || sapi.WorldManager.SaveGame?.PlayStyle == "creativebuilding" && (n.StartsWith("harbour", StringComparison.OrdinalIgnoreCase) || n.StartsWith("harbor", StringComparison.OrdinalIgnoreCase))));
 
         public override void StartServerSide(ICoreServerAPI api)
         {
@@ -29,7 +31,7 @@ namespace HullsHarbour
                 sapi.Logger.Notification($"[harbour] {p.PlayerName.Length}-letter player in world '{sapi.WorldManager.SaveGame?.WorldName}', building: {Allowed}");
                 if (!Allowed) return;
                 bool first = p.GetModdata("hullsharbour") == null;
-                Prepare(() =>
+                guest = p; Prepare(() =>
                 {
                     var quay = new Vec3d(O.X - 1.5, Surface + 1.1, O.Z + 5);
                     p.SetSpawnPosition(new PlayerSpawnPos((int)Math.Floor(quay.X), (int)quay.Y, (int)Math.Floor(quay.Z)));
@@ -70,7 +72,7 @@ namespace HullsHarbour
                         Build();
                         Airship(new BlockPos(O.X + 11, Surface, O.Z, 0), roped: Ropes);
                         Boat(new BlockPos(O.X + 9, Surface, O.Z + 15, 0), 7);
-                        Supplies();
+                        Supplies(); if (Ropes && guest != null) Gate(new BlockPos(O.X + 10, Surface + 3, O.Z - 19, 0), guest);
                         sapi.WorldManager.SaveGame.StoreData("hullsharbour.y", BitConverter.GetBytes(y));
                     }
                     ready = true;
@@ -223,6 +225,38 @@ namespace HullsHarbour
             sapi.World.BlockAccessor.GetBlockEntity(at).MarkDirty(true);
         }
 
+        /// <summary>
+        /// A drawbridge that works: a gate over a gap, a deck on hinge beams with a tail of iron behind them, a winch on top of the gate and a windmill on the winch. A ladder leads up to it.
+        /// f is the northern one of the four hinge beams. The deck reaches seven blocks to the east.
+        /// </summary>
+        public void Gate(BlockPos f, IServerPlayer by)
+        {
+            var atlas = sapi.ObjectCache["atlasphysics.api"] as AtlasCore.Api.IAtlasPhysicsApi; var ba = sapi.World.BlockAccessor; BlockPos At(int i, int j, int k) => f.AddCopy(i, j, k);
+            void Set(int i, int j, int k, string code) { ba.SetBlock(code == null ? 0 : Id(code), At(i, j, k)); if (code != null) ba.SetBlock(0, At(i, j, k), BlockLayersAccess.Fluid); }
+            const string Wall = "game:stonebricks-granite", Boards = "game:planks-walnut-ud", Iron = "game:metalblock-new-plain-iron";
+            for (int i = -7; i <= 13; i++) for (int k = -2; k <= 5; k++) for (int j = -3; j <= 8; j++)
+            {
+                bool wide = k is < 0 or > 3, solid = i <= -1 ? j <= 0 || i == -1 && (wide || j >= 5) : i == 7 ? j <= -1 : i >= 8 && j <= 0;
+                if (!wide && i is -1 or -2 && j is <= 0 and >= -2) solid = false;            // the tail swings down in here
+                if (solid) Set(i, j, k, Wall); else if (j >= 0 && i <= 0) Set(i, j, k, null);
+            }
+            // half steps up from the quay
+            for (int s = 1; s <= 6; s++) for (int k = 0; k <= 3; k++) { for (int j = -3; j < -3 + s / 2; j++) Set(-14 + s, j + 1, k, Wall); if (s % 2 == 1) Set(-14 + s, -3 + s / 2 + 1, k, "game:plankslab-aged-down-free"); }
+            foreach (int k in new[] { -1, 4 }) Set(0, 0, k, Wall);
+            for (int k = 0; k < 4; k++) { Set(0, 0, k, "ropewerks:hinge-east"); Set(-1, 0, k, Boards); Set(-2, 0, k, Iron); for (int i = 1; i <= 7; i++) Set(i, 0, k, Boards); }
+            // the way up, and a floor to stand on beside the winch
+            for (int i = -4; i <= -2; i++) for (int k = 0; k <= 3; k++) Set(i, 8, k, "game:planks-aged-ud"); for (int j = 1; j <= 8; j++) Set(-2, j, 4, "game:ladder-wood-oak-east"); for (int k = 4; k <= 5; k++) for (int i = -4; i <= -2; i++) if (i < -2 || k == 5) Set(i, 8, k, "game:planks-aged-ud");
+            for (int k = 3; k <= 5; k++) Set(-1, 9, k, Wall);           // battlements: nobody walks over the edge at the top of the ladder
+            var w = At(-1, 9, 1); Set(-1, 9, 1, "ropewerks:winch-east"); var knot = At(7, 0, 1); Vec3d a = knot.ToVec3d().Add(.5, 1.04, .5), b = w.ToVec3d().Add(.88, .56, .5);
+            var chain = atlas.AddRope(new AtlasCore.Api.RopeSpec { Kind = "ropewerks:coil-iron", Texture = "ropewerks:rope/iron", Breaks = 10 * 9810, KgPerBlock = 2.4, Thickness = .09, Chain = true, Stretch = .02 }, AtlasCore.Api.RopeEnd.ToWorld(a, knot), AtlasCore.Api.RopeEnd.ToWorld(b, w), a.DistanceTo(b) + .3, 20, new[] { a, b }); if (chain != null) chain.Note = "winch";
+            // the windmill, its sails already on, clear of the gate
+            Set(-1, 9, -5, "game:windmillrotor-wood-north"); for (int k = -4; k <= 0; k++) Set(-1, 9, k, "game:woodenaxle-ns"); sapi.Event.RegisterCallback(_ =>
+            {
+                foreach (int k in new[] { -4, -3, -2, -1, 0, 1 }) if (ba.GetBlock(At(-1, 9, k)) is Vintagestory.GameContent.Mechanics.BlockMPBase m) foreach (var face in new[] { BlockFacing.NORTH, BlockFacing.SOUTH }) if (k < 1 || face == BlockFacing.NORTH) m.tryConnect(sapi.World, by, At(-1, 9, k), face);
+                if (ba.GetBlockEntity(At(-1, 9, -5)) is { } mill) { foreach (var part in mill.Behaviors) for (var t = part.GetType(); t != null; t = t.BaseType) if (t.GetField("sailLength", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly) is { } sails) sails.SetValue(part, 4); mill.MarkDirty(true); }
+            }, 500);
+        }
+
         void Supplies()
         {
             var at = new BlockPos(O.X - 3, Surface + 1, O.Z + 4, 0);
@@ -230,7 +264,7 @@ namespace HullsHarbour
             Fill(at, ("horizonshulls:helm-north", 4), ("horizonshulls:capstan", 4), ("horizonshulls:burner", 4), ("horizonshulls:engine-north", 4), ("horizonshulls:propeller-north", 4), ("horizonshulls:rudder-north", 4), ("game:woodenaxle-ud", 16), ("game:angledgears-s", 16),
                 ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("horizonshulls:planking-oak", 64), ("horizonshulls:planking-walnut", 64), ("horizonshulls:rigging", 64), ("game:log-placed-oak-ud", 64), ("horizonshulls:sail-furled-north", 8));
             at = at.AddCopy(0, 0, 1); sapi.World.BlockAccessor.SetBlock(Id("game:chest-west"), at);
-            Fill(at, ("horizonshulls:steersman-north", 4), ("horizonshulls:instruments-north", 4), ("horizonshulls:timber-oak", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("game:rope", 32));
+            Fill(at, ("horizonshulls:steersman-north", 4), ("horizonshulls:instruments-north", 4), ("horizonshulls:timber-oak", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("game:rope", 32), ("horizonshulls:adze-iron", 1), ("ropewerks:winch-north", 4), ("ropewerks:hinge-north", 32), ("game:windmillrotor-wood-north", 2));
             if (!Ropes) return;
             at = at.AddCopy(0, 0, 1); sapi.World.BlockAccessor.SetBlock(Id("game:chest-west"), at); if (sapi.World.BlockAccessor.GetBlockEntity(at) is not IBlockEntityContainer box) return;
             int slot = 0; foreach (var (code, blocks) in new[] { ("coil-flax", 40), ("coil-flax", 40), ("coil-flax", 20), ("coil-flax", 20), ("ladder-flax", 30), ("ladder-reed", 12), ("coil-reed", 30), ("coil-leather", 30), ("coil-iron", 30), ("coil-steel", 30) })

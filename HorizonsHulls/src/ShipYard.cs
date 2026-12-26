@@ -51,7 +51,10 @@ namespace HorizonsHulls
             net = api.Network.GetChannel("horizonshulls");
             net.SetMessageHandler<UsePart>((p, m) =>
             {
-                if (Guid.TryParse(m.Ship, out var id) && Get(id) is { } ship) Use(p, ship, new BlockPos(m.X, m.Y, m.Z, 0), m.Sneak);
+                if (Guid.TryParse(m.Ship, out var id)) { if (Get(id) is { } ship) Use(p, ship, new BlockPos(m.X, m.Y, m.Z, 0), m.Sneak); return; }
+                if (!string.IsNullOrEmpty(m.Ship)) return;
+                var at = new BlockPos(m.X, m.Y % BlockPos.DimensionBoundary, m.Z, m.Y / BlockPos.DimensionBoundary);
+                if (sapi.World.BlockAccessor.GetBlock(at) is BlockShipPart part && p.Entity != null && p.Entity.Pos.XYZ.DistanceTo(at.ToVec3d().Add(.5, .5, .5)) < p.WorldData.PickingRange + 3) UseInWorld(p, at, part, m.Sneak);
             });
             net.SetMessageHandler<HelmInput>(Steer);
             api.ObjectCache["horizonshulls.ready"] = (System.Func<BlockPos, string, string[]>)((capstan, language) => Ready(capstan, language));
@@ -84,18 +87,18 @@ namespace HorizonsHulls
         /// <summary>A click on a part, ashore or aboard.</summary>
         public void Use(IServerPlayer by, BlockPos pos, BlockShipPart part)
         {
-            if (!atlas.TryFindAboard(pos, out var body, out var cell)) UseInWorld(by, pos, part);
-            else if (Get(body.Id) is { } ship) Use(by, ship, cell, by.Entity.Controls.Sneak);
+            // Ashore the player's own game says what was clicked and whether Shift was held (UseAshore). On a server that lags, the key is up again before the click gets its turn, and the ship would be launched instead of looked over.
+            if (atlas.TryFindAboard(pos, out var body, out var cell) && Get(body.Id) is { } ship) Use(by, ship, cell, by.Entity.Controls.Sneak);
         }
 
         // ------------------------------------------------------------ parts that still stand in the world
 
-        void UseInWorld(IServerPlayer by, BlockPos pos, BlockShipPart part)
+        public void UseInWorld(IServerPlayer by, BlockPos pos, BlockShipPart part, bool sneak)
         {
             if (!sapi.World.Claims.TryAccess(by, pos, EnumBlockAccessFlags.Use)) return;
             switch (part.Part)
             {
-                case "capstan" when !by.Entity.Controls.Sneak: CastOff(by, pos, out _); break;
+                case "capstan" when !sneak: CastOff(by, pos, out _); break;
                 case "capstan": case "helm": case "instruments": Overlook.Show(by, pos); break;
                 case "steersman": Tell(by, "helm-ashore"); break;
                 case "sail":
@@ -298,7 +301,7 @@ namespace HorizonsHulls
                 HasEngine = ship.HasEngine, Throttle = (float)ship.Throttle, Turns = (float)(ship.ShaftSpeed / GameMath.TWOPI * 60), Thrust = (float)ship.Thrust / 1000, Drag = (float)ship.Drag / 1000,
                 HasSails = ship.HasSails, Sails = (float)ship.Canvas, HasRudder = ship.HasRudder, Wind = (float)ship.WindSpeed, WindAlong = (float)ship.WindAlong,
                 CanFly = ship.CanFly, Flying = ship.Flying, Celsius = (float)ship.Celsius, Flame = (float)ship.Flame,
-                Height = (float)ship.Height(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)(ship.Lift / 1000), MostLift = (float)(ship.MostLift / 1000), Warmer = (float)ship.Warmer,
+                Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)(ship.Lift / 1000), MostLift = (float)(ship.MostLift / 1000), Warmer = (float)ship.Warmer,
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (double.IsNaN(ship.HeldHeight) ? 0 : Holds.Height), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius
@@ -321,7 +324,15 @@ namespace HorizonsHulls
             var plan = new List<(BlockPos To, Block Block, byte[] Data)>();
             // A balloon on ropes comes down with its ship and keeps its place above it, as seen from the deck. It sways a little, so when it is near the place it was built at it goes back there exactly, and its ropes are as long as before.
             var all = new List<(ISubGridBody Body, int X, int Y, int Z)> { (body, 0, 0, 0) };
-            foreach (var b in ship.Balloons) { var l = body.WorldToLocal(b.LocalToWorld(new Vec3d(.5, .5, .5))); var at = new Vec3i((int)Math.Floor(l.X), (int)Math.Floor(l.Y), (int)Math.Floor(l.Z)); if (b.Tags.TryGetValue(Ship.OverTag, out var over) && over.Split(';') is { Length: 3 } o && int.TryParse(o[0], out int bx) && int.TryParse(o[1], out int up) && int.TryParse(o[2], out int bz) && l.DistanceTo(new Vec3d(bx + .5, up + .5, bz + .5)) < 3.5) at = new Vec3i(bx, up, bz); all.Add((b, at.X, at.Y, at.Z)); }
+            // When the ship lies on her side, or the balloon has come down against the hull, there is no telling its place from where it is now: then it goes back to where it was built as well.
+            bool lies = body.DirectionToWorld(new Vec3d(0, 1, 0)).Y < .966; var own = body.GetBlockPositions().Select(p => (p.X, p.Y, p.Z)).ToHashSet();
+            bool Touches(ISubGridBody bag, Vec3i to) => bag.GetBlockPositions().Any(p => { int x = p.X + to.X, y = p.Y + to.Y, z = p.Z + to.Z; return own.Contains((x, y, z)) || own.Contains((x + 1, y, z)) || own.Contains((x - 1, y, z)) || own.Contains((x, y + 1, z)) || own.Contains((x, y - 1, z)) || own.Contains((x, y, z + 1)) || own.Contains((x, y, z - 1)); });
+            foreach (var b in ship.Balloons)
+            {
+                var l = body.WorldToLocal(b.LocalToWorld(new Vec3d(.5, .5, .5))); var at = new Vec3i((int)Math.Floor(l.X), (int)Math.Floor(l.Y), (int)Math.Floor(l.Z));
+                if (b.Tags.TryGetValue(Ship.OverTag, out var over) && over.Split(';') is { Length: 3 } o && int.TryParse(o[0], out int bx) && int.TryParse(o[1], out int up) && int.TryParse(o[2], out int bz) && (lies || l.DistanceTo(new Vec3d(bx + .5, up + .5, bz + .5)) < 3.5 || Touches(b, at))) at = new Vec3i(bx, up, bz);
+                all.Add((b, at.X, at.Y, at.Z));
+            }
             BlockPos Cell(BlockPos p, int dx, int dy, int dz) { int x = p.X + dx, z = p.Z + dz; for (int i = 0; i < turns; i++) (x, z) = (-z, x); return new BlockPos(ox + x, oy + p.Y + dy, oz + z, 0); }
             Vec3d Knot(Vec3d p, int dx, int dy, int dz) { double x = p.X + dx - .5, z = p.Z + dz - .5; for (int i = 0; i < turns; i++) (x, z) = (-z, x); return new Vec3d(ox + .5 + x, oy + p.Y + dy, oz + .5 + z); }
             foreach (var (part, dx, dy, dz) in all) foreach (var p in part.GetBlockPositions())
