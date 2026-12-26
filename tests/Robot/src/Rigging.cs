@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AtlasCore.Api;
-using RealRopes;
+using RopeWerks;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -13,7 +13,7 @@ namespace HullsRobot
     {
         ISubGridBody Load(Vec3d at, params (int X, int Y, int Z, string Code)[] blocks) { var b = atlas.CreateBody("load", at); foreach (var (x, y, z, code) in blocks) b.SetBlock(x, y, z, "game:" + code); return b; }
         static (int, int, int, string)[] Raft(int nx, int nz, System.Func<int, int, string> of) => (from x in Enumerable.Range(0, nx) from z in Enumerable.Range(0, nz) select (x, 0, z, of(x, z))).ToArray();
-        RopeSpec Coil(string m, int strands = 1) { var c = (ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-" + m)); return c.SpecOf(c.Roll(20, strands)); }
+        RopeSpec Coil(string m, int strands = 1) { var c = (ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-" + m)); return c.SpecOf(c.Roll(20, strands)); }
 
         /// <summary>Ropes from one point in the world to places on a load, each as long as it is told to be, with the load where they are just tight.</summary>
         List<IRope> Hang(ISubGridBody b, Vec3d hook, BlockPos beam, Vec3d under, RopeSpec spec, params (Vec3d At, double Length)[] legs)

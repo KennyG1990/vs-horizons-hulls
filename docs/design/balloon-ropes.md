@@ -28,7 +28,7 @@ It was only the drawing, in `Bag.cs`. Collision and physics have no part in it: 
 - Works for any balloon somebody builds: long, round, lopsided, several on one ship.
 - Drawn once when the ship changes. Nothing is computed per frame except the sag, which comes from the fill signal that already exists.
 - No cost for the server.
-- These stay painted ropes. A balloon on real ropes from Real Ropes is a different thing and already behaves by its own physics.
+- These stay painted ropes. A balloon on real ropes from RopeWerks is a different thing and already behaves by its own physics.
 
 ## Done when
 

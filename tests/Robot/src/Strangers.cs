@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using AtlasCore.Api;
-using RealRopes;
+using RopeWerks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -57,7 +57,7 @@ namespace HullsRobot
         // ropes parted where somebody wants it, with the right blade, and thicker ones laid from several
         IEnumerable<double> Parting()
         {
-            Clear(); Blow(_ => new Vec3d()); var ropes = sapi.ModLoader.GetModSystem<RopeSystem>(); var deed = typeof(RopeSystem).GetMethod("Do", BindingFlags.NonPublic | BindingFlags.Instance); ItemCoil Coil(string m) => (ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-" + m)); var flax = Coil("flax").Spec;
+            Clear(); Blow(_ => new Vec3d()); var ropes = sapi.ModLoader.GetModSystem<RopeSystem>(); var deed = typeof(RopeSystem).GetMethod("Do", BindingFlags.NonPublic | BindingFlags.Instance); ItemCoil Coil(string m) => (ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-" + m)); var flax = Coil("flax").Spec;
             double Longest(IRope r) { double most = 0; for (int i = 0; i < 20; i++) most = Math.Max(most, r.PointAt((i + 1) * r.Length / 20).DistanceTo(r.PointAt(i * r.Length / 20)) * 20 / r.Length); return most; }
             // lying on the ground
             var o = At(-6, 14).ToVec3d().Add(0, 1.2, 0); var r = atlas.AddRope(flax, RopeEnd.Loose(), RopeEnd.Loose(), 30, 30, new[] { o, o.AddCopy(0, 0, 9), o.AddCopy(2, 0, 9), o.AddCopy(2, 0, -9) }); Run(6); var before = r.PointAt(11.4); var two = atlas.PartRope(r.Id, 11.4); Run(4);
@@ -71,7 +71,7 @@ namespace HullsRobot
             Somebody owner = Person("owner", 990001), other = Person("stranger", 990002); ItemStack Tool(EnumTool t) => new(sapi.World.Items.First(i => i.Code?.Domain == "game" && i.Tool == t && i.Durability > 50 && i.Code.Path.Contains("copper")));
             void Cuts(Somebody who, IRope x, double along) { var at = x.PointAt(along); who.Body.Pos.SetPos(at.X, at.Y - 1, at.Z + 1); deed.Invoke(ropes, new object[] { who.Player, new RopeDeed { Rope = x.Id.ToString("N"), What = RopeAct.Cut, Along = along } }); }
             var post = Stone(40, 3, 0); var claim = new LandClaim { OwnedByPlayerUid = "owner", LastKnownOwnerName = "owner", ProtectionLevel = 1, Areas = { new Cuboidi(post.X - 1, post.Y - 2, post.Z - 1, post.X + 1, post.Y + 2, post.Z + 1) } }; sapi.World.Claims.Add(claim); var tied = Mid(post).AddCopy(0, 0, .54);
-            r = atlas.AddRope(flax, RopeEnd.ToWorld(tied, post), RopeEnd.Loose(), 8, 8, new[] { tied, tied.AddCopy(0, 0, 7.9) }); Cuts(owner, r, 5); int bare = atlas.Ropes.Count; other.Bar[0].Itemstack = Tool(EnumTool.Knife); Cuts(other, r, 5); int strange = atlas.Ropes.Count; owner.Bar[0].Itemstack = Tool(EnumTool.Knife); int sharp = owner.Bar[0].Itemstack.Collectible.GetRemainingDurability(owner.Bar[0].Itemstack); Cuts(owner, r, 7.8); bool told = owner.Told.LastOrDefault() == "realropes-cut-end"; Cuts(owner, r, 5); int worn = sharp - owner.Bar[0].Itemstack.Collectible.GetRemainingDurability(owner.Bar[0].Itemstack);
+            r = atlas.AddRope(flax, RopeEnd.ToWorld(tied, post), RopeEnd.Loose(), 8, 8, new[] { tied, tied.AddCopy(0, 0, 7.9) }); Cuts(owner, r, 5); int bare = atlas.Ropes.Count; other.Bar[0].Itemstack = Tool(EnumTool.Knife); Cuts(other, r, 5); int strange = atlas.Ropes.Count; owner.Bar[0].Itemstack = Tool(EnumTool.Knife); int sharp = owner.Bar[0].Itemstack.Collectible.GetRemainingDurability(owner.Bar[0].Itemstack); Cuts(owner, r, 7.8); bool told = owner.Told.LastOrDefault() == "ropewerks-cut-end"; Cuts(owner, r, 5); int worn = sharp - owner.Bar[0].Itemstack.Collectible.GetRemainingDurability(owner.Bar[0].Itemstack);
             Check("a knife cuts it, bare hands do not, and nobody cuts what is tied on somebody else's land", bare == 1 && strange == 1 && told && atlas.Ropes.Count == 2 && worn == 1 && other.Told.Count == 1, $"with bare hands {bare} rope, the stranger {strange}, the owner {atlas.Ropes.Count}, too near the end: {told}, knife {worn} worn"); sapi.World.Claims.Remove(claim); Clear();
             r = atlas.AddRope(Coil("steel").Spec, RopeEnd.ToWorld(tied, post), RopeEnd.Loose(), 8, 8, new[] { tied, tied.AddCopy(0, 0, 7.9) }); Cuts(owner, r, 5); int knife = atlas.Ropes.Count; owner.Bar[0].Itemstack = Tool(EnumTool.Chisel); Cuts(owner, r, 5); int half = atlas.Ropes.Count; owner.Bar[1].Itemstack = Tool(EnumTool.Hammer); Cuts(owner, r, 5);
             Check("chain takes a chisel and a hammer", knife == 1 && half == 1 && atlas.Ropes.Count == 2, $"knife {knife}, chisel alone {half}, both {atlas.Ropes.Count} pieces"); Clear(); yield return .05;
@@ -88,7 +88,7 @@ namespace HullsRobot
         IEnumerable<double> Strangers()
         {
             Clear(); var ropes = sapi.ModLoader.GetModSystem<RopeSystem>(); var deed = typeof(RopeSystem).GetMethod("Do", BindingFlags.NonPublic | BindingFlags.Instance);
-            var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-flax")); Somebody owner = Person("owner", 990001), other = Person("stranger", 990002);
+            var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-flax")); Somebody owner = Person("owner", 990001), other = Person("stranger", 990002);
             void Does(Somebody who, IRope r, RopeAct what, bool endB) { var at = r.PointAt(endB ? r.Length : 0); who.Body.Pos.SetPos(at.X, at.Y - 1, at.Z + 1); deed.Invoke(ropes, new object[] { who.Player, new RopeDeed { Rope = r.Id.ToString("N"), What = what, EndB = endB } }); }
             void Ties(Somebody who, BlockPos p) { who.Body.Pos.SetPos(p.X + .5, p.Y - .5, p.Z + 2); ropes.Tie(who.Player, who.Slot, new BlockSelection { Position = p, Face = BlockFacing.SOUTH, HitPosition = new Vec3d(.5, .5, 1) }); }
             void Empty(params Somebody[] all) { foreach (var who in all) { who.Told.Clear(); foreach (var s in who.Bar) s.Itemstack = null; } }

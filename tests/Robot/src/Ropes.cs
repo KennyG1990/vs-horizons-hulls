@@ -13,7 +13,7 @@ namespace HullsRobot
     /// <summary>Ropes on the server, with numbers that can be worked out on paper.</summary>
     public sealed partial class Robot
     {
-        static RopeSpec Flax(double tons = 4) => new() { Kind = "realropes:coil-flax", Texture = "realropes:rope/flax", Breaks = tons * 9810, KgPerBlock = .35, Stretch = .08 };
+        static RopeSpec Flax(double tons = 4) => new() { Kind = "ropewerks:coil-flax", Texture = "ropewerks:rope/flax", Breaks = tons * 9810, KgPerBlock = .35, Stretch = .08 };
         BlockPos Stone(int x, int up, int z, string code = "game:rock-granite") { var p = At(x, z).AddCopy(0, up, 0); sapi.World.BlockAccessor.SetBlock(h.Id(code), p); return p; }
         ISubGridBody Crate(int x, int up, int z, int side)
         {
@@ -95,7 +95,7 @@ namespace HullsRobot
         // somebody steams off with the rope still tied: slack at first, then tethered, or the rope parts
         IEnumerable<double> Tethered()
         {
-            RopeSpec Of(string kind) => ((RealRopes.ItemCoil)sapi.World.GetItem(new Vintagestory.API.Common.AssetLocation("realropes:coil-" + kind))).Spec;
+            RopeSpec Of(string kind) => ((RopeWerks.ItemCoil)sapi.World.GetItem(new Vintagestory.API.Common.AssetLocation("ropewerks:coil-" + kind))).Spec;
             foreach (var (kind, ropes, steam, long1, gently, holds) in new[] { ("flax", 1, .25, 20.0, false, true), ("flax", 1, 1.0, 20.0, false, true), ("flax", 1, 1.0, 20.0, true, true), ("iron", 1, .3, 20.0, false, true), ("iron", 1, 1.0, 20.0, true, true), ("steel", 1, 1.0, 20.0, true, true), ("flax", 1, 1.0, 55.0, false, true), ("reed", 1, .25, 20.0, false, false) })
             {
                 Clear(); Blow(_ => new Vec3d()); var s = Flyer(45, h.Surface + 1, 0, 1, true); Up(s, 12); var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var spec = Of(kind); var list = new List<IRope>(); var foot = new Vec3d();
@@ -158,7 +158,9 @@ namespace HullsRobot
             ba.WalkBlocks(new BlockPos(h.O.X - 5, h.Surface, h.O.Z - 40, 0), new BlockPos(h.O.X + 125, h.Surface + 40, h.O.Z + 40, 0), (b, x, y, z) => { if (b.Code?.Domain == "horizonshulls" || b.Code?.Path.Contains("axle") == true || b.Code?.Path.Contains("angledgears") == true) back++; });
             Check("landed, both turn back into blocks and the ropes stay tied", laid && atlas.GetAllBodies().Count == 0 && atlas.Ropes.Count == ropes - 1 && atlas.Ropes.All(r => r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && Math.Abs(r.A.At.DistanceTo(r.B.At) - r.Length) < .05), $"laid up {laid}, tilt {tl:0.0}, {atlas.GetAllBodies().Count} bodies left, {atlas.Ropes.Count} ropes, {back} ship blocks near by of {left}"); yield return .05;
             if (!laid) yield break; BlockPos cap = null; ba.WalkBlocks(capAt.AsBlockPos.AddCopy(-4, -3, -4), capAt.AsBlockPos.AddCopy(4, 3, 4), (b, x, y, z) => { if (b.Code?.ToString() == "horizonshulls:capstan") cap = new BlockPos(x, y, z, 0); }); ok = cap != null && yard.CastOff(null, cap, out s); Check("and it can be launched again", ok && s.Balloons.Count == 1, $"capstan {cap}, balloons {s?.Balloons.Count}"); if (!ok) yield break;
-            s.RaiseAnchor(); Up(s, 12); double yb = s.Body.Position.Y; foreach (var r in atlas.Ropes) atlas.RemoveRope(r.Id); bag = s.Balloons[0]; double y2 = bag.Position.Y; Run(3); Check("cut all ropes and the ship falls while the balloon leaps up", s.Body.Position.Y < yb - 2 && bag.Position.Y > y2 + 4, $"ship {s.Body.Position.Y - yb:0.0}, balloon {bag.Position.Y - y2:+0.0;-0.0}"); Clear(); yield return .05;
+            s.RaiseAnchor(); double yc = s.Body.Position.Y; Up(s, 12); double yb = s.Body.Position.Y; int still = s.Balloons.Count, snapped = atlas.Ropes.Count(); Log($"  after going up {yb - yc:0.0}: balloons {still}, ropes {snapped}, bodies {atlas.GetAllBodies().Count}"); foreach (var r in atlas.Ropes) atlas.RemoveRope(r.Id);
+            if (s.Balloons.Count == 0) { Check("the balloon is still there after going up", false, $"balloons {still} before the ropes were cut, ship went up {yb - yc:0.0}, {snapped} ropes before cutting, {atlas.GetAllBodies().Count} bodies, {string.Join(", ", atlas.GetAllBodies().Select(x => $"{x.Position.X - h.O.X:0} {x.Position.Y - h.Surface:0} {x.Position.Z - h.O.Z:0} bags {x.Bags.Count} blocks {x.BlockCount}"))}"); yield break; }
+            bag = s.Balloons[0]; double y2 = bag.Position.Y; Run(3); Check("cut all ropes and the ship falls while the balloon leaps up", s.Body.Position.Y < yb - 2 && bag.Position.Y > y2 + 4, $"ship {s.Body.Position.Y - yb:0.0}, balloon {bag.Position.Y - y2:+0.0;-0.0}"); Clear(); yield return .05;
         }
         static double HeadingOf(ISubGridBody b) { var e = b.DirectionToWorld(new Vec3d(1, 0, 0)); return Math.Atan2(-e.Z, e.X) * 180 / Math.PI; }
         double Lifted(Ship s, ISubGridBody bag) { double sum = 0; foreach (var r in atlas.Ropes) { var low = s.Body.LocalToWorld(r.A.BodyId == s.Body.Id ? r.A.At : r.B.At); var top = bag.LocalToWorld(r.A.BodyId == bag.Id ? r.A.At : r.B.At); sum += r.Tension * (top.Y - low.Y) / top.DistanceTo(low); } return sum; }
@@ -191,7 +193,7 @@ namespace HullsRobot
         void Hand(IServerPlayer p, params (string Code, double Blocks)[] coils)
         {
             p.WorldData.CurrentGameMode = EnumGameMode.Survival; p.WorldData.FreeMove = p.WorldData.NoClip = false; p.BroadcastPlayerData(); var bar = p.InventoryManager.GetHotbarInventory();
-            for (int i = 0; i < 10; i++) { bar[i].Itemstack = null; if (i < coils.Length) { bar[i].Itemstack = new ItemStack(sapi.World.GetItem(new AssetLocation("realropes", coils[i].Code))); bar[i].Itemstack.Attributes.SetDouble("blocks", coils[i].Blocks); } bar[i].MarkDirty(); }
+            for (int i = 0; i < 10; i++) { bar[i].Itemstack = null; if (i < coils.Length) { bar[i].Itemstack = new ItemStack(sapi.World.GetItem(new AssetLocation("ropewerks", coils[i].Code))); bar[i].Itemstack.Attributes.SetDouble("blocks", coils[i].Blocks); } bar[i].MarkDirty(); }
         }
 
         /// <summary>A tower on the quay to climb down from, and a post beside it.</summary>

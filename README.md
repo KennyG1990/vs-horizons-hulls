@@ -9,7 +9,7 @@ Airships you build from blocks, walk around on and fly yourself.
 - **Flown by hand:** helm, six gauges, a clockwork steersman that holds height, heading, speed or a place.
 - **Ship overview:** the ship in 3D with its centre of gravity, lift, buoyancy, takeoff weight, hook points and where ballast goes.
 - **Air and flight:** a course of 130 pages with moving pictures, in the handbook.
-- **Works alone.** With [Real Ropes](https://github.com/KennyG1990/vs-ropes) it can also be moored, hoist loads and hang from its balloon on real ropes.
+- **Works alone.** With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) it can also be moored, hoist loads and hang from its balloon on real ropes.
 
 | | |
 |---|---|

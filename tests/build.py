@@ -6,7 +6,8 @@ T = Path(__file__).resolve().parent; REPO = T.parent; W = REPO / "run/test"; O =
 ATLAS = Path(os.environ.get("ATLAS_CORE", REPO.parent / "vs-atlas-core")) / "AtlasCore"
 need = json.loads((REPO / "HorizonsHulls/modinfo.json").read_text("utf-8"))["dependencies"]["atlasphysics"]
 have = json.loads((ATLAS / "modinfo.json").read_text("utf-8"))["version"]
-if need != have: sys.exit(f"error: Horizons & Hulls needs Atlas Core {need}, but {ATLAS} is {have}. Check out the right branch there or set ATLAS_CORE.")
+def age(v): n, _, pre = v.partition("-"); return [int(x) for x in n.split(".")], not pre, [int(x) if x.isdigit() else 0 for x in pre.split(".")]          # a release is newer than its candidates
+if age(have) < age(need): sys.exit(f"error: Horizons & Hulls needs Atlas Core {need} or newer, but {ATLAS} is {have}. Check out the right branch there or set ATLAS_CORE.")
 GAME = [G / "VintagestoryAPI.dll", G / "Lib/protobuf-net.dll", G / "Lib/cairo-sharp.dll", G / "Mods/VSSurvivalMod.dll"]
 HARMONY = G / "Lib/0Harmony.dll"
 def proj(name, src, refs):
@@ -16,8 +17,8 @@ def proj(name, src, refs):
     if r.returncode: sys.exit("\n".join(sorted({l.strip()[:300] for l in r.stdout.splitlines() if "error" in l})))
     return O / name / f"{name}.dll"
 atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
-ROPES = Path(os.environ.get("REAL_ROPES", REPO.parent / "vs-ropes")) / "RealRopes"          # goes along when it is there
-ropes = proj("RealRopes", ROPES / "src", GAME + [atlas]) if ROPES.exists() else None
+ROPES = Path(os.environ.get("ROPEWERKS", REPO.parent / "vs-ropewerks")) / "RopeWerks"          # goes along when it is there
+ropes = proj("RopeWerks", ROPES / "src", GAME + [atlas]) if ROPES.exists() else None
 hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
 harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
 robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"])
@@ -30,6 +31,6 @@ def pack(dest, name, root, dll):
 for kind in ("play", "robot"):
     d = W / ("mods-" + kind); shutil.rmtree(d, ignore_errors=True); d.mkdir()
     pack(d, "atlasphysics.zip", ATLAS, atlas); pack(d, "horizonshulls.zip", REPO / "HorizonsHulls", hulls); pack(d, "hullsharbour.zip", T / "Harbour", harbour)
-    if ropes: pack(d, "realropes.zip", ROPES, ropes)
+    if ropes: pack(d, "ropewerks.zip", ROPES, ropes)
     if kind == "robot": pack(d, "hullsrobot.zip", T / "Robot", robot)
 print("built")

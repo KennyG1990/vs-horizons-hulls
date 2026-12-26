@@ -9,7 +9,7 @@ using System.Threading;
 using AtlasCore.Api;
 using HorizonsHulls;
 using OpenTK.Graphics.OpenGL;
-using RealRopes;
+using RopeWerks;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -141,9 +141,9 @@ namespace HullsRobot
                 case "winches":
                 {
                     Blow(_ => new Vec3d(15, 0, 0)); const int wx = 30, wy = 11, wz = -14; for (int x = wx - 1; x <= wx + 5; x++) for (int k = 0; k <= 1; k++) Build(x, wy - 1, wz + 1 - k, "game:planks-aged-ud"); foreach (int x in new[] { wx - 1, wx + 5 }) for (int y = -3; y < wy - 1; y++) foreach (int k in new[] { 0, 1 }) Build(x, y, wz + k, "game:log-placed-oak-ud");
-                    foreach (int x in new[] { 0, 1, 2 }) Build(wx + x, wy, wz, "realropes:winch-south"); Build(wx + 3, wy, wz, "game:woodenaxle-we"); Build(wx + 4, wy, wz, "game:windmillrotor-wood-east"); yield return .5; for (int x = wx; x < wx + 3; x++) Build(x, wy - 1, wz + 1, "game:air");
+                    foreach (int x in new[] { 0, 1, 2 }) Build(wx + x, wy, wz, "ropewerks:winch-south"); Build(wx + 3, wy, wz, "game:woodenaxle-we"); Build(wx + 4, wy, wz, "game:windmillrotor-wood-east"); yield return .5; for (int x = wx; x < wx + 3; x++) Build(x, wy - 1, wz + 1, "game:air");
                     var len = typeof(BEBehaviorWindmillRotor).GetField("sailLength", (BindingFlags)62); var rotorAt = new BlockPos(h.O.X + wx + 4, h.Surface + wy, h.O.Z + wz, 0); void Sails() { if (ba.GetBlockEntity(rotorAt)?.GetBehavior<BEBehaviorWindmillRotor>() is { } r) { len.SetValue(r, 5); r.Blockentity.MarkDirty(true); } } Sails();
-                    var who = Person("miller", 990020); var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-iron")); var winch = (BlockWinch)sapi.World.GetBlock(new AssetLocation("realropes:winch-south"));
+                    var who = Person("miller", 990020); var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-iron")); var winch = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-south"));
                     for (int x = 0; x < 3; x++)
                     {
                         var sel = new BlockSelection { Position = new BlockPos(h.O.X + wx + x, h.Surface + wy, h.O.Z + wz, 0), Face = BlockFacing.SOUTH, HitPosition = new Vec3d(.5, .5, 1) }; who.Slot.Itemstack = coil.Roll(20); winch.OnBlockInteractStart(sapi.World, who.Player, sel); winch.OnBlockInteractStop(.1f, sapi.World, who.Player, sel); if ((ba.GetBlockEntity(sel.Position) as WinchEntity)?.Rope is not { } r) { Log($"FAIL no rope on winch {x}"); continue; }
