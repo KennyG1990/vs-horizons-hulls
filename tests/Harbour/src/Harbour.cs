@@ -67,7 +67,7 @@ namespace HullsHarbour
                     if (saved == null)
                     {
                         Build();
-                        Airship(new BlockPos(O.X + 11, Surface, O.Z, 0));
+                        Airship(new BlockPos(O.X + 11, Surface, O.Z, 0), roped: Ropes);
                         Boat(new BlockPos(O.X + 9, Surface, O.Z + 15, 0), 7);
                         Supplies();
                         sapi.WorldManager.SaveGame.StoreData("hullsharbour.y", BitConverter.GetBytes(y));
@@ -79,6 +79,9 @@ namespace HullsHarbour
                 }
             });
         }
+
+        /// <summary>The balloon hangs on real ropes when the rope mod is there.</summary>
+        public bool Ropes => sapi.ModLoader.IsModEnabled("realropes");
 
         void Build()
         {
@@ -147,8 +150,10 @@ namespace HullsHarbour
         /// An airship, bow to the east: a planked hull with an engine, a shaft that climbs over the stern through gears to a propeller, a rudder behind it,
         /// and a balloon in a net above. grow makes the balloon bigger or smaller, turned builds everything a quarter turn clockwise (0 to 3).
         /// </summary>
-        public int Airship(BlockPos c, double grow = 1, int turned = 0)
+        public int Airship(BlockPos c, double grow = 1, int turned = 0, bool roped = false)
         {
+            // Laid up here before, or built twice: ropes of the last one would lead nowhere.
+            var atlas = sapi.ObjectCache["atlasphysics.api"] as AtlasCore.Api.IAtlasPhysicsApi;
             var ba = sapi.World.BlockAccessor; int n = 0;
             BlockPos At(int x, int y, int z) { for (int i = 0; i < turned; i++) (x, z) = (-z, x); return c.AddCopy(x, y, z); }
             void Set(int x, int y, int z, string code)
@@ -157,7 +162,7 @@ namespace HullsHarbour
                 var q = At(x, y, z); if (ba.GetBlock(q).Id == 0) n++;
                 ba.SetBlock(Id(loc.ToString()), q); ba.SetBlock(0, q, BlockLayersAccess.Fluid);
             }
-            string Plank(int x, int y, int z) => "horizonshulls:planking-" + (y == 0 ? "walnut" : y == 1 ? "oak" : "walnut");
+            string Plank(int x, int y, int z) => y == 0 ? "horizonshulls:plywood-kapok" : "horizonshulls:wicker";          // a flat bottom that floats, and sides that weigh next to nothing
             int W(int x) => x is < -7 or > 7 ? -1 : x == 7 ? 0 : x >= 5 || x == -7 ? 1 : 2;
             for (int x = -7; x <= 7; x++) for (int z = -W(x); z <= W(x); z++)
             {
@@ -171,19 +176,30 @@ namespace HullsHarbour
             foreach (var (x, y) in new[] { (-6, 1), (-6, 2), (-6, 3), (-8, 1), (-9, 1), (-9, 2), (-9, 3) }) Set(x, y, 0, "horizonshulls:timber-oak");
             for (int x = -5; x >= -7; x--) Set(x, 4, 0, "game:woodenaxle-we");
             Set(-8, 4, 0, "horizonshulls:propeller-east"); Set(-9, 4, 0, "horizonshulls:rudder-east");
-            Set(0, 1, 0, "horizonshulls:burner"); Set(3, 1, 0, "horizonshulls:helm-east"); Set(6, 1, 0, "horizonshulls:capstan"); Set(-6, 1, 1, "game:chest-east");
+            foreach (int x in new[] { -1, 0, 1 }) Set(x, 1, 0, "horizonshulls:burner"); Set(3, 1, 0, "horizonshulls:helm-east"); Set(3, 1, -1, "horizonshulls:instruments-east"); Set(4, 1, -1, "horizonshulls:steersman-east"); Set(6, 1, 0, "horizonshulls:capstan"); Set(-6, 1, 1, "game:chest-east");
             // the balloon: hollow, open under the burner
-            const int under = 8; double half = 8.2 * grow, wide = 3.75 * grow, high = 3.2 * grow, mid = under + high - .35;
-            bool In(int x, int y, int z) { double a = (x + 0.5 - BagMiddle) / half, b = (y + .5 - mid) / high, d = z / wide; return Math.Pow(Math.Abs(a), 2.6) + b * b + d * d < 1; }
+            const int under = 8; double half = 23 * grow, wide = 10.5 * grow, high = 10.5 * grow, mid = under + high - .35;
+            bool In(int x, int y, int z) { double a = (x + 0.5 - BagMiddle) / half, b = (y + .5 - mid) / high, d = z / wide; return a * a + b * b + d * d < 1; }
             var cloth = new HashSet<(int, int, int)>(); int r = (int)(half + 3);
             for (int x = -r; x <= r; x++) for (int y = under - 1; y <= under + 2 * high + 2; y++) for (int z = -r; z <= r; z++)
-                if (In(x, y, z) && !(In(x + 1, y, z) && In(x - 1, y, z) && In(x, y + 1, z) && In(x, y - 1, z) && In(x, y, z + 1) && In(x, y, z - 1)) && !(x is 0 or 1 or -1 && z == 0 && y < mid - 1)) cloth.Add((x, y, z));
+                if (In(x, y, z) && !(In(x + 1, y, z) && In(x - 1, y, z) && In(x, y + 1, z) && In(x, y - 1, z) && In(x, y, z + 1) && In(x, y, z - 1)) && !(x * x + z * z <= 5 && y < mid - 1)) cloth.Add((x, y, z));
             foreach (var (x, y, z) in cloth)
             {
                 double a = Math.Abs(x + .5 - BagMiddle) / half;
                 Set(x, y, z, "horizonshulls:balloon-" + (a > .72 ? "red" : Math.Abs(y + .5 - mid) < .6 ? "red" : "plain"));
             }
-            foreach (int x in new[] { -5, -1, 3 }) foreach (int z in new[] { -2, 2 })
+            if (roped)
+            {
+                // Eight stays in a zigzag along each side, from the rail to the lowest cloth above: like that the balloon can neither slide forward nor aft.
+                foreach (int z in new[] { -2, 2 }) foreach (var (hull, bag) in new[] { (-5, -7), (-5, -3), (-1, -4), (-1, 2), (3, 0), (3, 5) })
+                {
+                    int y = 2; while (y < 24 && !cloth.Contains((bag, y, z))) y++;
+                    if (y == 24) continue;
+                    BlockPos low = At(hull, 1, z), top = At(bag, y, z); Vec3d a = low.ToVec3d().Add(.5, 1.03, .5), b = top.ToVec3d().Add(.5, -.03, .5);
+                    atlas.AddRope(new AtlasCore.Api.RopeSpec { Kind = "realropes:coil-flax", Texture = "realropes:rope/flax", Breaks = 4 * 9810, KgPerBlock = .35, Straight = true }, AtlasCore.Api.RopeEnd.ToWorld(a, low), AtlasCore.Api.RopeEnd.ToWorld(b, top), a.DistanceTo(b), a.DistanceTo(b), new[] { a, b });
+                }
+            }
+            else foreach (int x in new[] { -5, -1, 3 }) foreach (int z in new[] { -2, 2 })
                 for (int y = 2; y < 20 && !cloth.Contains((x, y, z)); y++) Set(x, y, z, "horizonshulls:rigging");
             Fill(At(-6, 1, 1), ("game:rope", 7));
             return n;
@@ -213,7 +229,11 @@ namespace HullsHarbour
             Fill(at, ("horizonshulls:helm-north", 4), ("horizonshulls:capstan", 4), ("horizonshulls:burner", 4), ("horizonshulls:engine-north", 4), ("horizonshulls:propeller-north", 4), ("horizonshulls:rudder-north", 4), ("game:woodenaxle-ud", 16), ("game:angledgears-s", 16),
                 ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("horizonshulls:planking-oak", 64), ("horizonshulls:planking-walnut", 64), ("horizonshulls:rigging", 64), ("game:log-placed-oak-ud", 64), ("horizonshulls:sail-furled-north", 8));
             at = at.AddCopy(0, 0, 1); sapi.World.BlockAccessor.SetBlock(Id("game:chest-west"), at);
-            Fill(at, ("horizonshulls:timber-oak", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("game:rope", 32));
+            Fill(at, ("horizonshulls:steersman-north", 4), ("horizonshulls:instruments-north", 4), ("horizonshulls:timber-oak", 64), ("horizonshulls:balloon-plain", 64), ("horizonshulls:balloon-red", 64), ("game:rope", 32));
+            if (!Ropes) return;
+            at = at.AddCopy(0, 0, 1); sapi.World.BlockAccessor.SetBlock(Id("game:chest-west"), at); if (sapi.World.BlockAccessor.GetBlockEntity(at) is not IBlockEntityContainer box) return;
+            int slot = 0; foreach (var (code, blocks) in new[] { ("coil-flax", 40), ("coil-flax", 40), ("coil-flax", 20), ("coil-flax", 20), ("ladder-flax", 30), ("ladder-reed", 12), ("coil-reed", 30), ("coil-leather", 30), ("coil-iron", 30), ("coil-steel", 30) })
+                if (sapi.World.GetItem(new AssetLocation("realropes", code)) is { } item && slot < box.Inventory.Count) { var s = new ItemStack(item); s.Attributes.SetDouble("blocks", blocks); box.Inventory[slot].Itemstack = s; box.Inventory[slot++].MarkDirty(); }
         }
     }
 }

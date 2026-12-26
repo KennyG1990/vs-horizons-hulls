@@ -44,7 +44,7 @@ namespace HullsRobot
             api.ChatCommands.Create("hands").WithArgs(api.ChatCommands.Parsers.Word("part")).HandleWith(a =>
             {
                 capi.Settings.Bool["immersiveMouseMode"] = true; capi.Input.MouseWorldInteractAnyway = true;
-                run = ((string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : (string)a[0] == "captain" ? Captain() : (string)a[0] == "mate" ? Mate() : (string)a[0] == "work" ? Work() : (string)a[0] == "door" ? Door() : (string)a[0] == "zoo" ? Zoo() : Sail()).GetEnumerator(); wait = 0;
+                run = ((string)a[0] == "craft" ? Crafts() : (string)a[0] == "crew" ? Crew() : (string)a[0] == "ropes" ? Ropes() : (string)a[0] == "rappel" ? Rappel() : (string)a[0] == "build" ? Build() : (string)a[0] == "show" ? Show() : (string)a[0] == "tour" ? Tour() : (string)a[0] == "film" ? Film() : (string)a[0] == "course" ? Course() : (string)a[0] == "captain" ? Captain() : (string)a[0] == "mate" ? Mate() : (string)a[0] == "work" ? Work() : (string)a[0] == "door" ? Door() : (string)a[0] == "look" ? LookOver() : (string)a[0] == "gauges" ? Gauges() : (string)a[0] == "sizes" ? Sizes() : (string)a[0] == "zoo" ? Zoo() : Sail()).GetEnumerator(); wait = 0;
                 return TextCommandResult.Success("ok");
             });
         }
@@ -116,11 +116,20 @@ namespace HullsRobot
             Key("walkforward", false); Key("jump", false); Key("sprint", false); yield return 0.4;
         }
         IEnumerable<double> Click(double hold = 0.12) { Mouse(true); yield return hold; Mouse(false); yield return 0.6; }
+        /// <summary>Holds the key until the steam valve stands where it should, as a hand on a lever does.</summary>
+        IEnumerable<double> Valve(double to)
+        {
+            string key = helm.Status.Throttle < to ? "walkforward" : "walkbackward"; bool more = helm.Status.Throttle < to; double t = 0;
+            Key(key, true); while ((more ? helm.Status.Throttle < to - .03 : helm.Status.Throttle > to + .03) && t < 9) { yield return .02; t += .02; }
+            Key(key, false); yield return .5;
+            if (to == 0 && Math.Abs(helm.Status.Throttle) > .001) for (int i = 0; i < 4 && Math.Abs(helm.Status.Throttle) > .001; i++) foreach (var w in Tap(helm.Status.Throttle > 0 ? "walkbackward" : "walkforward")) yield return w;
+        }
+        IEnumerable<double> Middle() { Key("walkleft", true); Key("walkright", true); yield return .2; Key("walkleft", false); Key("walkright", false); yield return .5; }
         IEnumerable<double> Tap(string key) { Key(key, true); yield return 0.12; Key(key, false); yield return 0.4; }
         /// <summary>A picture of the world alone, as after pressing F4; the ones that are about the text on screen keep it.</summary>
         IEnumerable<double> Shot(string n, bool text = false) { var f = game.GetType().GetField("ShouldRender2DOverlays"); f.SetValue(game, text); yield return .3; Log($"SHOT {n}"); yield return 1.6; f.SetValue(game, true); }
 
-        ISubGridBody Body() => atlas.GetAllBodies().OrderBy(b => b.Position.SquareDistanceTo(Me.Pos.XYZ)).FirstOrDefault();
+        ISubGridBody Body() => atlas.GetAllBodies().Where(b => !b.Tags.ContainsKey(Ship.BalloonTag)).OrderBy(b => b.Position.SquareDistanceTo(Me.Pos.XYZ)).FirstOrDefault();      // the ship, not a balloon above it
         BlockPos Part(ISubGridBody b, string name) => b.GetBlockPositions().First(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:" + name));
         Vec3d World(ISubGridBody b, BlockPos p, double x, double y, double z) => (mine.GetBody(b.Id) ?? b).LocalToWorld(new Vec3d(p.X + 0.5 + x, p.Y + y, p.Z + 0.5 + z));
         Vec3d Aboard(ISubGridBody b) => (mine.GetBody(b.Id) ?? b).WorldToLocal(Me.Pos.XYZ);
@@ -141,7 +150,7 @@ namespace HullsRobot
             Check("jumps aboard and walks to the capstan", Math.Abs(Me.Pos.Y - cap.Y) < 0.1 && Rel(4.4, .6).DistanceTo(Me.Pos.XYZ) < .8, $"feet {Me.Pos.Y - cap.Y:0.00} from deck level, {Rel(4.4, .6).DistanceTo(Me.Pos.XYZ):0.0} from the spot");
             Look(cap.ToVec3d().Add(0.5, 0.6, 0.5)); yield return 0.3; Log($"aiming at {capi.World.Player.CurrentBlockSelection?.Block?.Code}, hint '{Hud()}'"); foreach (var w in Click(0.5)) yield return w;           // a slow press must not also raise the anchor
             yield return 1.5; var b = Body();
-            Check("right-clicking the capstan launches the ship, at anchor", b != null && b.BlockCount > 300 && !capi.World.BlockAccessor.GetBlock(wheel).Code.Path.StartsWith("helm") && b.Tags.ContainsKey(Ship.AnchorTag), $"{b?.BlockCount} blocks afloat, anchor {b?.Tags.ContainsKey(Ship.AnchorTag)}"); if (b == null) yield break;
+            Check("right-clicking the capstan launches the ship, at anchor", b != null && atlas.GetAllBodies().Sum(q => q.BlockCount) > 300 && !capi.World.BlockAccessor.GetBlock(wheel).Code.Path.StartsWith("helm") && b.Tags.ContainsKey(Ship.AnchorTag), $"{b?.BlockCount} blocks afloat, anchor {b?.Tags.ContainsKey(Ship.AnchorTag)}"); if (b == null) yield break;
             var l0 = Aboard(b); yield return 4; var l1 = Aboard(b);
             Check("the player stays on deck and dry", l0.DistanceTo(l1) < 0.1 && !Me.Swimming && !Me.FeetInLiquid, $"slid {l0.DistanceTo(l1):0.00}, swimming {Me.Swimming}, feet wet {Me.FeetInLiquid}");
             var hp = Part(b, "helm"); var cp = Part(b, "capstan"); Look(World(b, hp, -9, -.6, .5)); foreach (var w in Shot("3-deck-afloat")) yield return w;
@@ -155,14 +164,15 @@ namespace HullsRobot
             while (helm.Status.Height < 9 && t < 30) { yield return .1; t += .1; } Key("jump", false); yield return 4; l1 = Aboard(b);
             Check("holding Space heats the balloon and it lifts off with the helmsman aboard", helm.Status.Flying && helm.Status.Height > 7 && rest.DistanceTo(l1) < 0.2 && helm.Status.Steering, $"{helm.Status.Height:0.0} up after {t + 3.6:0.0}s, slid {rest.DistanceTo(l1):0.00}, '{Hud()}'");
             Look(World(b, hp, 9, -2.5, 4)); foreach (var w in Shot("6-in-the-air")) yield return w;
-            var start = b.Position.Clone(); for (int i = 0; i < 4; i++) foreach (var w in Tap("walkforward")) yield return w; yield return 6; l1 = Aboard(b);
+            var start = b.Position.Clone(); foreach (var w in Valve(1)) yield return w; yield return 6; l1 = Aboard(b);
             Check("W opens the steam valve and the propeller drives it forward", helm.Status.Throttle > .9 && helm.Status.Speed > 3 && helm.Status.Thrust > 10 && rest.DistanceTo(l1) < .2, $"{helm.Status.Speed:0.0} blocks/s, flew {start.DistanceTo(b.Position):0.0}, slid {rest.DistanceTo(l1):0.00}, '{Hud()}'");
             Watch(b, hp); yield return 4; var j = Jitter(); Check("the ship stands still before the eye while it flies straight", j.Worst < 4, $"worst jump {j.Worst:0.0}, typical {j.Typical:0.0} thousandths of a block a frame, {j.Frames} frames at {j.Fps:0} a second, {helm.Status.Speed:0.0} blocks/s");
             Look(World(b, hp, -7, 2.5, 0.2)); foreach (var w in Shot("7-engine-and-propeller")) yield return w; Look(World(b, hp, 9, .5, 0));
             double h0 = Heading(b), y0 = Me.Pos.Yaw; Key("walkleft", true); yield return .5; Watch(b, hp); yield return 2.5; j = Jitter(); double wheelAt = (mine.GetBody(b.Id) ?? b).GetSignal("rudder"); foreach (var w in Shot("8-wheel-turned")) yield return w; Key("walkleft", false);
             Check("and while it turns", j.Worst < 4, $"worst jump {j.Worst:0.0}, typical {j.Typical:0.0} thousandths of a block a frame, {j.Frames} frames"); yield return 1.5; double turned = GameMath.Mod(Heading(b) - h0 + 540, 360) - 180, view = GameMath.Mod((Me.Pos.Yaw - y0) * GameMath.RAD2DEG + 540, 360) - 180; l1 = Aboard(b);
             Check("holding A turns wheel, rudder and ship to port, and the view with them", turned > 20 && Math.Abs(turned - view) < 6 && wheelAt > .5 && rest.DistanceTo(l1) < 0.2, $"ship {turned:0}, view {view:0} degrees, rudder {wheelAt * 57.3:0}, slid {rest.DistanceTo(l1):0.00}");
-            for (int i = 0; i < 4; i++) foreach (var w in Tap("walkbackward")) yield return w; double v0 = helm.Status.Speed; yield return 5;
+            Check("the rudder stays where it was left", helm.Status.Rudder > .99, $"{helm.Status.Rudder * 35:0} degrees 1.5 s after letting go"); foreach (var w in Middle()) yield return w; Check("A and D together bring it back to the middle", helm.Status.Rudder == 0, $"{helm.Status.Rudder * 35:0} degrees");
+            foreach (var w in Valve(0)) yield return w; double v0 = helm.Status.Speed; yield return 5;
             Check("S shuts the engine and it glides on, slowing down", helm.Status.Throttle == 0 && helm.Status.Speed < v0, $"{v0:0.0} then {helm.Status.Speed:0.0} blocks/s, {helm.Status.Height:0.0} up, wind {helm.Status.Wind:0.0}");
             foreach (var w in Click()) yield return w; Check("right-click lets go of the helm", !helm.Status.Steering && helm.HudText.IndexOf("lets go") < 0, $"'{Hud()}'");
             Look(World(b, hp, -5, -11, 7)); foreach (var w in Shot("9-shadow-over-the-side")) yield return w;
@@ -174,7 +184,7 @@ namespace HullsRobot
             Look(World(b, hp, 9, .5, 3)); foreach (var w in Shot("10-landed")) yield return w; foreach (var w in Click()) yield return w;
             foreach (var w in Walk(() => World(b, hp, -.9, 0, 1))) yield return w; foreach (var w in Walk(() => World(b, hp, 1.4, 0, .6))) yield return w;
             for (int i = 0; i < 40 && b.LinearVelocity.Length() > .5; i++) yield return .5;
-            Key("sneak", true); yield return 0.3; Look(World(b, cp, 0, 0.6, 0)); yield return .2; foreach (var w in Click()) yield return w; Key("sneak", false); yield return 1.5;
+            Key("sneak", true); yield return 0.3; Look(World(b, cp, 0, 0.6, 0)); yield return .2; Log($"about to click: {Me.BlockSelection?.Block?.Code} at {Me.BlockSelection?.Position}, sneaking {Me.Controls.Sneak}, holding {Me.RightHandItemSlot?.Itemstack?.Collectible?.Code}, steering {helm.Status.Steering}"); foreach (var w in Click()) yield return w; Key("sneak", false); yield return 1.5;
             var again = FindBlock("horizonshulls:capstan"); var feet = capi.World.BlockAccessor.GetBlock(Me.Pos.AsBlockPos);
             Check("sneak and click turns it back into blocks", atlas.GetAllBodies().Count == 0 && again != null && feet.SideSolid[BlockFacing.UP.Index] == false && !Me.Swimming, $"capstan at {again}, standing in {feet.Code}, {atlas.GetAllBodies().Count} ships left, moving {b.LinearVelocity.Length():0.0}, {(again == null ? 99 : Me.Pos.DistanceTo(again.ToVec3d().Add(0.5, 0, 0.5))):0.0} from the capstan");
             foreach (var w in Shot("11-blocks-again")) yield return w;
@@ -225,7 +235,7 @@ namespace HullsRobot
             bar.ActiveHotbarSlotNumber = 8; yield return 0.3; Look(cp.ToVec3d().Add(0.5, 0.6, 0.5)); yield return 0.3; foreach (var w in Click()) yield return w; yield return 1.5;
             var b = Body(); Check("a hand-built airship can be launched", b != null, $"{b?.BlockCount} blocks"); if (b == null) yield break; Look(World(b, Part(b, "capstan"), 0, .6, 0)); yield return .3; foreach (var w in Click()) yield return w;
             var h = Part(b, "helm"); foreach (var w in Walk(() => World(b, h, -.8, 0, 1))) yield return w; foreach (var w in Walk(() => World(b, h, -0.9, 0, 0.3), false, 0.25)) yield return w;
-            Look(World(b, h, 0, 0.8, 0)); yield return 0.3; foreach (var w in Click()) yield return w; var p0 = b.Position.Clone(); double h0 = Heading(b), t = 0; Key("jump", true); while (helm.Status.Height < 8 && t < 25) { yield return .1; t += .1; } Key("jump", false); foreach (var w in Tap("walkforward")) yield return w; foreach (var w in Tap("walkforward")) yield return w; yield return 6;
+            Look(World(b, h, 0, 0.8, 0)); yield return 0.3; foreach (var w in Click()) yield return w; var p0 = b.Position.Clone(); double h0 = Heading(b), t = 0; Key("jump", true); while (helm.Status.Height < 8 && t < 25) { yield return .1; t += .1; } Key("jump", false); foreach (var w in Valve(.6)) yield return w; yield return 6;
             Check("and flies, bow first", helm.Status.Flying && b.Position.Y - p0.Y > 6 && helm.Status.Speed > 2, $"{b.Position.Y - p0.Y:0.0} up after {t:0.0}s, {helm.Status.Speed:0.0} blocks/s, '{Hud()}'");
             Look(World(b, h, 9, .5, 2)); foreach (var w in Shot("13-own-airship-flying")) yield return w;
         }

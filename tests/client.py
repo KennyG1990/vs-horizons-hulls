@@ -1,5 +1,5 @@
 """Let the player robot play in the real client (headless dev editor) with the same zips the test world uses. Needs the vs-live repo beside this one. Usage: client.py sail show build"""
-import importlib.util, json, os, re, sys, time, uuid, shutil
+import importlib.util, json, os, re, subprocess, sys, time, uuid, shutil
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]; T = REPO / "run/test"; MODS = REPO.parent; ROOT = MODS / "vs-live"
 os.environ["VSLIVE_API_PORT"] = "47810"; sys.dont_write_bytecode = True
@@ -17,18 +17,25 @@ for k in ("VSLIVE_TEST_WORLD", "VSLIVE_MCP_TOKEN"): env.pop(k, None)
 for k in ("VSLIVE_DATA_PATH", "VSLIVE_PREFS_PATH", "VSLIVE_MCP_AGENTS_PATH"): os.environ[k] = env[k]
 world = "atlas-ship-test-" + tag; log = run / "data/Logs/client-main.log"; t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:4.0f}s]", *a, flush=True)
-ed = cb1.launch_editor(world, blank, env, play=True)
+if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLAYSTYLE="surviveandbuild")          # a survival world; the robot mod sets its seed
+if os.environ.get("SIZE"):
+    # a larger window, for pictures and film
+    wide, high = os.environ["SIZE"].split("x"); start = subprocess.STARTUPINFO(); start.dwFlags |= subprocess.STARTF_USESHOWWINDOW; start.wShowWindow = 4
+    ed = subprocess.Popen([str(ROOT / "bin/VsLive.Editor.exe"), "--headless", "--play", "--width", wide, "--height", high, "--api-port", str(h.G), "--world", world, "--mod", str(blank)], cwd=ROOT, env=env, startupinfo=start); h.wait(lambda: h.editor("state").get("pid") == ed.pid, 45)
+else: ed = cb1.launch_editor(world, blank, env, play=True)
 try:
     h.ready(world); say("in world")
-    for c in ("/gamemode creative", "/time set 11:00", "/weather setprecip -1"): h.api("command", {"text": c})
+    for c in ("/gamemode creative", "/time set 11:00", "/weather setprecip -1", "/weather acp 0", "/weather setw lightbreeze"): h.api("command", {"text": c})
     h.api("viewport", {"mode": "free", "cameraMode": "firstperson"}); time.sleep(4)
     seen = 0
     for part in sys.argv[1:]:
         if part == "build": h.api("command", {"text": "/robot raft"}); time.sleep(4)
         if part == "zoo": h.api("command", {"text": "/robot zoo"})
         if part in ("work", "door"): h.api("command", {"text": "/robot deck"})
+        if part in ("ropes", "rappel", "crew"): h.api("command", {"text": "/robot " + dict(ropes="tower", rappel="park", crew="crew")[part]})
         if part == "show": h.api("command", {"text": "/robot show"})
-        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + 230; done = False
+        if part == "tour": h.api("command", {"text": "/robot tour"})
+        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes") else 360 if part in ("ropes", "rappel") else 230); done = False
         while time.time() < end and not done:
             lines = [l for l in log.read_text("utf-8", "replace").splitlines() if "[hands]" in l]
             for l in lines[seen:]:
@@ -41,7 +48,12 @@ try:
         if not done: say("TIMEOUT")
     say("failures", str(h.api("failures").get("last"))[:300])
 finally:
-    cb1.stop_and_close_editor(ed.pid); say("closed", h.repo_processes("VsLive.Editor", "VsLive.Engine"))
+    try: cb1.stop_and_close_editor(ed.pid); say("closed", h.repo_processes("VsLive.Editor", "VsLive.Engine"))
+    except Exception as e:
+        # A game that hangs while it closes is a finding, and it must not stay behind and block the next run. Only the one started here is ended.
+        say("FAIL the game did not close by itself:", e)
+        ask = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*" + run.name + "*' -and $_.Name -like 'VsLive.E*' } | ForEach-Object { taskkill /F /PID $_.ProcessId }"
+        print(subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True).stdout)
     for n in ("clientsettings.json", "clientsettings.json.bkp", "clientsettings.bkp"): (run / "data" / n).unlink(missing_ok=True)   # my copies hold sign-in data
     errs = {l[20:260] for f in ("client-main.log", "server-main.log") for l in (run / "data/Logs" / f).read_text("utf-8", "replace").splitlines() if re.search(r"\[(Error|Fatal)\]|horizonshulls.*(missing|not found|could not)", l, re.I)}
     print("\n".join(sorted(errs)[:12])); print(shots)
