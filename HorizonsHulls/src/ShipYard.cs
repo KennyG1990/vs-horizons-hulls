@@ -26,7 +26,7 @@ namespace HorizonsHulls
 
         public override void Start(ICoreAPI api)
         {
-            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze));
+            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze)); api.RegisterItemClass("HorizonsHulls.Canvas", typeof(ItemCanvas));
             api.RegisterBlockClass("HorizonsHulls.ShipPart", typeof(BlockShipPart));
             api.RegisterBlockClass("HorizonsHulls.Sail", typeof(BlockSail));
             api.RegisterBlockClass("HorizonsHulls.Engine", typeof(BlockEngine));
@@ -41,6 +41,8 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.MillHead", typeof(BlockMillHead));
             api.RegisterBlockEntityBehaviorClass("HorizonsHulls.MillHead", typeof(MillHead));
             api.RegisterBlockClass("HorizonsHulls.Burner", typeof(BlockBurner));
+            api.RegisterBlockClass("HorizonsHulls.Mouth", typeof(BlockMouth));
+            api.RegisterBlockEntityClass("HorizonsHulls.Mouth", typeof(MouthEntity));
             api.RegisterBlockClass("HorizonsHulls.Rigging", typeof(BlockRigging));
             api.RegisterBlockClass("HorizonsHulls.Planking", typeof(BlockPlanking));
             api.RegisterBlockClass("HorizonsHulls.Timber", typeof(BlockTimber));

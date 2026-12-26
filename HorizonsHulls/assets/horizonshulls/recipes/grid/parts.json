@@ -618,6 +618,69 @@
   }
  },
  {
+  "ingredientPattern": "HRC,NMN,RLR",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   },
+   "M": {
+    "type": "item",
+    "code": "game:rod-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "iron",
+     "meteoriciron",
+     "steel"
+    ]
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "mouth"
+  }
+ },
+ {
   "ingredientPattern": "HBC,RMR,IAI",
   "width": 3,
   "height": 3,
@@ -1514,6 +1577,226 @@
    "type": "block",
    "code": "balloon-gray",
    "quantity": 64
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-plain"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-plain",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-red"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-red",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-blue"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-blue",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-green"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-green",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-yellow"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-yellow",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-white"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-white",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-black"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-black",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-brown"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-brown",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-orange"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-orange",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-purple"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-purple",
+   "quantity": 8
+  }
+ },
+ {
+  "ingredientPattern": "KTK",
+  "width": 3,
+  "height": 1,
+  "ingredients": {
+   "K": {
+    "type": "item",
+    "code": "game:cloth-gray"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "canvas-gray",
+   "quantity": 8
   }
  },
  {
