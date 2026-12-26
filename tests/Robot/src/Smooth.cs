@@ -33,18 +33,26 @@ namespace HullsRobot
         static readonly System.Threading.ThreadLocal<Stopwatch> own = new(() => new Stopwatch());
         static readonly Dictionary<string, long> made = new();
         static void Starts(out (long At, long Bytes) __state) => __state = (Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
-        static void Ends(System.Reflection.MethodBase __originalMethod, (long At, long Bytes) __state)
+        static void Ends(System.Reflection.MethodBase __originalMethod, object[] __args, (long At, long Bytes) __state)
         {
             if (Environment.CurrentManagedThreadId != drawing) return; long b = GC.GetAllocatedBytesForCurrentThread() - __state.Bytes; double ms = (Stopwatch.GetTimestamp() - __state.At) * 1000.0 / Stopwatch.Frequency; Frames.Ours += ms;
-            string n = __originalMethod.DeclaringType.Name; Frames.By[n] = Frames.By.GetValueOrDefault(n) + ms; made[n] = made.GetValueOrDefault(n) + b;
+            string n = __originalMethod.DeclaringType.Name; string at = n + (__args.Length > 1 && __args[1] is EnumRenderStage { } stage ? " " + stage : ""); Frames.By[at] = Frames.By.GetValueOrDefault(at) + ms; made[n] = made.GetValueOrDefault(n) + b;
         }
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         static int drawing; readonly Frames frames = new();
+        static long sent, told; static bool counting;
+        /// <summary>Counts what Atlas Core sends about positions and ropes. Only where the server runs in the same game.</summary>
+        static void Listen()
+        {
+            if (counting || Robot.Server == null) return; counting = true; var f = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "AtlasCore").GetType("AtlasCore.AtlasPhysicsModSystem").GetField("Traffic", (System.Reflection.BindingFlags)62);
+            f?.SetValue(null, new Action<object, int>((packet, n) => { using var m = new System.IO.MemoryStream(); ProtoBuf.Serializer.NonGeneric.Serialize(m, packet); System.Threading.Interlocked.Add(ref sent, m.Length); System.Threading.Interlocked.Increment(ref told); }));
+        }
         IEnumerable<double> Paced(string when, double seconds)
         {
-            made.Clear(); long all0 = GC.GetTotalAllocatedBytes(), main0 = GC.GetAllocatedBytesForCurrentThread(); frames.Seen.Clear(); Frames.Worst.Clear(); Frames.Slow.Clear(); Frames.SlowOnes = 0; frames.On = true; yield return seconds; frames.On = false; double MB(long b) => b / 1048576.0 / seconds;
+            sent = told = 0; Listen(); made.Clear(); long all0 = GC.GetTotalAllocatedBytes(), main0 = GC.GetAllocatedBytesForCurrentThread(); frames.Seen.Clear(); Frames.Worst.Clear(); Frames.Slow.Clear(); Frames.SlowOnes = 0; frames.On = true; yield return seconds; frames.On = false; double MB(long b) => b / 1048576.0 / seconds;
             Log($"LAND {when}: ship at chunk {(int)(Real?.Position.X ?? 0) / 32},{(int)(Real?.Position.Z ?? 0) / 32}, I am at {(int)capi.World.Player.Entity.Pos.X / 32},{(int)capi.World.Player.Entity.Pos.Z / 32}; {(Robot.Server == null ? "no server here" : Robot.Waiting(Robot.Server))}");
             Log($"MADE {when}: {MB(GC.GetTotalAllocatedBytes() - all0):0.0} MB a second in all, {MB(GC.GetAllocatedBytesForCurrentThread() - main0):0.0} on the drawing thread; by our own drawing {string.Join(", ", made.OrderByDescending(q => q.Value).Take(8).Select(q => $"{q.Key} {MB(q.Value):0.00}"))}");
+            Log($"SENT {when}: {sent / 1024.0 / (seconds + .001):0.0} KB a second to this player, {told / seconds:0} messages");
             Log($"OURS {when}: {Frames.SlowOnes} frames in which our own drawing took over 6 ms, in those {string.Join(", ", Frames.Slow.OrderByDescending(q => q.Value).Take(5).Select(q => $"{q.Key} {q.Value / Math.Max(1, Frames.SlowOnes):0.0}"))} ms; the longest of each {string.Join(", ", Frames.Worst.OrderByDescending(q => q.Value).Take(5).Select(q => $"{q.Key} {q.Value:0.0}"))}");
             var kinds = new Robot.Kinds { Main = GetCurrentThreadId(), On = true }; yield return 5; kinds.On = false; int sum = kinds.Seen.Values.Sum(); Log($"KINDS {when}: {string.Join(", ", kinds.Seen.OrderByDescending(q => q.Value).Take(22).Select(q => $"{q.Key} {100.0 * q.Value / Math.Max(1, sum):0}%"))}"); kinds.Dispose(); var s = frames.Seen.Skip(1).ToList(); if (s.Count < 60) yield break; var ms = s.Select(q => q.Ms).OrderBy(q => q).ToArray(); var ours = s.Select(q => q.Ours).OrderBy(q => q).ToArray(); var slow = s.Where(q => q.Ms > 30).ToList();
             Log($"PACE {when}: {s.Count / seconds:0} frames a second, half of them under {ms[ms.Length / 2]:0.0} ms, one in a hundred over {ms[(int)(ms.Length * .99)]:0.0}, slowest {ms[^1]:0}; {slow.Count} over 30 ms, in {slow.Count(q => q.Swept > 0)} of them the runtime swept (it swept in {s.Count(q => q.Swept > 0)} frames); our own drawing takes {ours[ours.Length / 2]:0.00} ms, one in a hundred over {ours[(int)(ours.Length * .99)]:0.0}, slowest {ours[^1]:0.0}, in the slow ones {(slow.Count == 0 ? 0 : slow.Average(q => q.Ours)):0.0} on average");
