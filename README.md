@@ -76,7 +76,9 @@ Landed in the water? So did everybody. It floats.
 
 ### 6. Now drop the drawbridge
 
-With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is a gate on the left end of the quay, as you look out over the water. Climb the ladder to the winch.
+With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is a gate at the left end of the quay, as you look out over the water. Go up the steps, then up the ladder behind the gate: hold `W` and you climb. On top stands the winch.
+
+![A drawbridge half way down, a windmill on its winch](docs/media/bridge.png)
 
 - **Right-click the winch:** the windmill winds the bridge up. No wind today? Hold the right mouse button and crank.
 - **`Shift` and right-click:** it comes down, slowly, by its own weight.
