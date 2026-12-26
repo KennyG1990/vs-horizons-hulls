@@ -124,6 +124,40 @@ namespace HorizonsHulls
             m.AddRenderPass(-1);
         }
 
+        /// <summary>A rope along a line of points. Its pieces share their corners, so it bends without gaps; a straight stretch costs one piece a block.</summary>
+        public static void Cord(MeshData m, System.Collections.Generic.IReadOnlyList<Vec3f> line, TextureAtlasPosition tex, float thick)
+        {
+            var at = new System.Collections.Generic.List<Vec3f>(); float bend = 0, run = 0;
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (i == 0 || i == line.Count - 1) { if (at.Count == 0 || at[^1].DistanceTo(line[i]) > .01f) at.Add(line[i]); continue; }
+                Vec3f u = line[i] - line[i - 1], v = line[i + 1] - line[i]; run += u.Length(); bend += (float)Math.Acos(GameMath.Clamp(u.Dot(v) / Math.Max(1e-6f, u.Length() * v.Length()), -1, 1));
+                if (bend > .09f || run > .9f && bend > .03f) { at.Add(line[i]); bend = run = 0; }
+            }
+            if (at.Count < 2) return; var s = new Vec3f(); var before = new Vec3f[4]; var now = new Vec3f[4]; var nb = new Vec3f[4]; var nn = new Vec3f[4]; var p = new Vec3f[4]; var n = new Vec3f[4]; float v0 = 0;
+            for (int i = 0; i < at.Count; i++)
+            {
+                var d = i == 0 ? at[1] - at[0] : i == at.Count - 1 ? at[i] - at[i - 1] : (at[i] - at[i - 1]).Normalize() + (at[i + 1] - at[i]).Normalize(); d.Normalize();
+                if (i == 0) s = Math.Abs(d.Y) > .9f ? new Vec3f(1, 0, 0) : d.Cross(new Vec3f(0, 1, 0)); s = s - d * s.Dot(d); if (s.Length() < 1e-4f) s = d.Cross(new Vec3f(0, 0, 1)); s.Normalize(); var t = s.Cross(d);
+                (now[0], now[1], now[2], now[3]) = (at[i] + (s + t) * (thick / 2), at[i] + (t - s) * (thick / 2), at[i] - (s + t) * (thick / 2), at[i] + (s - t) * (thick / 2)); (nn[0], nn[1], nn[2], nn[3]) = (s + t, t - s, (s + t) * -1, s - t);
+                if (i > 0)
+                {
+                    float len = at[i].DistanceTo(at[i - 1]); int pieces = Math.Max(1, (int)Math.Ceiling(len - .001f)); float each = len / pieces;
+                    for (int k = 0; k < pieces; k++)
+                    {
+                        if (v0 + each > 1.001f) v0 = 0; float f = k / (float)pieces, g = (k + 1) / (float)pieces, v1 = Math.Min(1, v0 + each);
+                        for (int e = 0; e < 4; e++)
+                        {
+                            int o = (e + 1) % 4; var flat = nn[e] + nn[o]; (p[0], p[1], p[2], p[3]) = (before[o] + (now[o] - before[o]) * f, before[e] + (now[e] - before[e]) * f, before[e] + (now[e] - before[e]) * g, before[o] + (now[o] - before[o]) * g); n[0] = n[1] = n[2] = n[3] = flat;
+                            Quad(m, p, n, tex, .4f, v0, .4f + thick, v1);
+                        }
+                        v0 = v1;
+                    }
+                }
+                Array.Copy(now, before, 4); Array.Copy(nn, nb, 4);
+            }
+        }
+
         /// <summary>A rope from a to b, about a finger thick, with its texture running along it.</summary>
         public static void Rope(MeshData m, Vec3f a, Vec3f b, TextureAtlasPosition tex, float thick = .07f)
         {

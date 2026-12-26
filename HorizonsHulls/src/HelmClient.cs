@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using AtlasCore.Api;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -7,16 +9,32 @@ using Vintagestory.API.MathTools;
 
 namespace HorizonsHulls
 {
-    /// <summary>Client side: right-clicking parts of a moving ship, holding the helm, and the line of text that says what you can do.</summary>
+    /// <summary>What this player likes to see. Kept in the game's own folder for mod settings.</summary>
+    public sealed class HelmSettings
+    {
+        /// <summary>0 all six dials, 1 speed and altitude only, 2 none.</summary>
+        public int Gauges;
+        /// <summary>Altitude counts from the ground below (AGL) and not from the sea (MSL).</summary>
+        public bool AboveGround;
+        public int? X, Y;
+        public bool Told;
+    }
+
+    /// <summary>Client side: right-clicking parts of a moving ship, holding the helm, and what the player sees there.</summary>
     public sealed class HelmClient : ModSystem
     {
+        const string SettingsFile = "horizonshulls-client.json";
         ICoreClientAPI capi;
         IAtlasPhysicsApi atlas;
         IClientNetworkChannel net;
         ShipHud hud;
+        GaugeBoard board;
+        HelmWindow window;
         HelmStatus status = new();
-        int rudder, climb;
-        bool wasUp, wasDown, back;
+        HelmSettings settings = new();
+        Lever wheel, valve;
+        int climb, row;
+        bool wasUp, wasDown, back, atHelm;
         bool freshPress;
 
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Client;
@@ -27,15 +45,33 @@ namespace HorizonsHulls
             capi = api;
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (atlas == null) return;
+            try { settings = api.LoadModConfig<HelmSettings>(SettingsFile) ?? settings; } catch (Exception e) { api.Logger.Warning("[horizonshulls] could not read " + SettingsFile + ": " + e.Message); }
             net = api.Network.GetChannel("horizonshulls");
             net.SetMessageHandler<HelmStatus>(m => status = m);
             api.Input.InWorldAction += OnAction;
             api.Event.MouseDown += e => { if (e.Button == EnumMouseButton.Right) freshPress = true; };
-            api.Event.RegisterGameTickListener(Tick, 50);
-            api.Event.LevelFinalize += () => hud = new ShipHud(capi);
+            api.Event.RegisterGameTickListener(Tick, 20);
+            GaugeArt.RegisterIcons(api);
+            api.Event.LevelFinalize += () =>
+            {
+                hud = new ShipHud(capi);
+                board = new GaugeBoard(capi, this);
+                window = new HelmWindow(capi, this);
+                // The key that picks a tool's mode picks the ship's holds while you have the helm. Everywhere else it does what it always did.
+                var key = capi.Input.GetHotKeyByCode("toolmodeselect");
+                var usual = key?.Handler;
+                if (key != null) capi.Input.SetHotKeyHandler("toolmodeselect", k =>
+                {
+                    if (!status.Steering) return usual?.Invoke(k) ?? false;
+                    window.Toggle();
+                    return true;
+                });
+            };
         }
 
-        string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
+        public override void Dispose() { board?.Dispose(); base.Dispose(); }
+
+        internal string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
         bool Held(string hotkey) => capi.Input.KeyboardKeyState[capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.KeyCode];
 
         /// <summary>The part of a ship that the crosshair is on.</summary>
@@ -45,6 +81,8 @@ namespace HorizonsHulls
             string code = body.GetBlockCode(cell.X, cell.Y, cell.Z);
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
+
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments" };
 
         void OnAction(EnumEntityAction action, bool on, ref EnumHandling handled)
         {
@@ -63,77 +101,160 @@ namespace HorizonsHulls
                 if (fresh) { net.SendPacket(new HelmInput { LetGo = true }); status.Steering = false; }
                 return;
             }
-            if (Aimed() is not { } hit || !hit.Code.StartsWith("horizonshulls:helm") && !hit.Code.StartsWith("horizonshulls:sail") && !hit.Code.StartsWith("horizonshulls:capstan")) return;
+            if (Aimed() is not { } hit || !usable.Any(u => hit.Code.StartsWith("horizonshulls:" + u))) return;
             handled = EnumHandling.PreventDefault;
             if (!fresh) return;
             net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
             capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
         }
 
-        string L(string key, params object[] a) => Lang.Get("horizonshulls:" + key, a);
+        internal static string L(string key, params object[] a) => Lang.Get("horizonshulls:" + key, a);
+        static string Num(double v, string f = "0.0") { string s = v.ToString(f, GlobalConstants.DefaultCultureInfo); return s.Trim('0', '.', '-') == "" ? s.TrimStart('-') : s; }
 
+        /// <summary>The numbers in words, for ships without an instrument board.</summary>
         string Dials()
         {
-            var s = status; var line = new System.Collections.Generic.List<string>();
-            string text = L(s.CanFly ? "hud-keys-air" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power")) + "\n";
-            if (s.HasEngine) line.Add(L("hud-engine", (s.Throttle * 100).ToString("0"), s.Turns.ToString("0")));
+            var s = status; var line = new List<string>();
+            string text = Keys(s) + "\n";
+            if (s.HasEngine) line.Add(L("hud-engine", Num(s.Throttle * 100, "0"), Num(s.Turns, "0")));
             else if (s.HasSails) line.Add(L("hud-sails", L(s.Sails > .75 ? "full" : s.Sails > .1 ? "half" : "furled")));
-            line.Add(L("hud-speed", s.Speed.ToString("0.0")));
-            if (s.HasEngine) line.Add(L("hud-push", s.Thrust.ToString("0"), s.Drag.ToString("0")));
-            line.Add(L("hud-wind", s.Wind.ToString("0.0"), L(s.WindAlong > .5 ? "wind-astern" : s.WindAlong < -.5 ? "wind-ahead" : "wind-abeam")));
+            if (s.HasRudder) line.Add(L("hud-rudder", RudderText(s.Rudder)));
+            line.Add(L("hud-speed", Num(s.Speed)));
+            line.Add(L("hud-wind", Num(s.Wind), L(s.WindAlong > .5 ? "wind-astern" : s.WindAlong < -.5 ? "wind-ahead" : "wind-abeam")));
             if (s.Anchored) line.Add(L("hud-anchored"));
             if (!s.HasRudder) line.Add(L("hud-norudder"));
             text += string.Join("   ·   ", line);
             if (!s.CanFly) return text;
-            text += "\n" + (s.MostLift < s.Weight ? L("hud-heavy", s.Weight.ToString("0.0"), s.MostLift.ToString("0.0"))
-                : L("hud-air", s.Weight.ToString("0.0"), s.Lift.ToString("0.0"), s.Celsius.ToString("0"), s.Height.ToString("0"), s.Climb.ToString("+0.0;-0.0;0.0")));
-            return text;
+            return text + "\n" + (s.MostLift < s.Weight ? L("hud-heavy", Num(s.Weight), Num(s.MostLift), Num(s.Outside, "0"))
+                : L("hud-air", Num(s.Weight), Num(s.Lift), Num(s.Celsius, "0"), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), s.Climb.ToString("+0.0;-0.0;0.0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), Num(Highest(s), "0"), L("unit-msl"), Num(s.Outside, "0"), Num(s.MostLift)));
+        }
+
+        /// <summary>How far above the sea the balloon can just carry the ship when it is as hot as it gets. Up there the air is thinner. Rounded to ten blocks, since the weather has a say in it too.</summary>
+        double Highest(HelmStatus s) => Body == null || s.Weight <= 0 ? 0 : Math.Round(Math.Max(0, s.KeelAt(Body) - capi.World.SeaLevel + AtlasCore.Physics.Air.Climbs(s.MostLift / s.Weight, s.Outside, 120, Body.Position.Y, capi.World.BlockAccessor.MapSizeY, s.Warmer)) / 10) * 10;
+
+        string Keys(HelmStatus s) => Together(L(s.CanFly ? "hud-keys-air" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power"), Name("toolmodeselect")));
+        /// <summary>Where the line is too long for the screen it breaks between two keys, not within one.</summary>
+        static string Together(string line) => string.Join("\u00a0\u00a0\u00a0·   ", line.Split("   ·   ").Select(part => part.Replace(' ', '\u00a0')));
+
+        internal static string RudderText(double share)
+        {
+            double d = Math.Round(share * Ship.RudderMost * GameMath.RAD2DEG);
+            return d == 0 ? L("rudder-middle") : L(d > 0 ? "rudder-port" : "rudder-starboard", Math.Abs(d));
         }
 
         public string HudText => hud?.Shown ?? "";
         public HelmStatus Status => status;
+        public GaugeBoard Board => board;
+        public HelmWindow Window => window;
+        public HelmSettings Settings => settings;
+        internal void Save() => capi.StoreModConfig(settings, SettingsFile);
+        internal ISubGridBody Body => Guid.TryParse(status.Ship, out var id) ? atlas.GetBody(id) : null;
+
+        // ------------------------------------------------------------ hands on the controls
+
+        /// <summary>
+        /// A control that stays where it is left. A tap moves it one step, holding the key moves it on slowly, and in the middle it stops for a moment
+        /// so that you can find it without looking.
+        /// </summary>
+        struct Lever
+        {
+            const double Wait = .3;
+            public double At; int way; double held;
+            public bool Move(int dir, double dt, double step, double sweep, double least)
+            {
+                if (dir == 0) { way = 0; return false; }
+                double was = At;
+                if (dir != way)
+                {
+                    (way, held) = (dir, 0);
+                    double k = At / step;
+                    At = (dir > 0 ? Math.Floor(k + .01) + 1 : Math.Ceiling(k - .01) - 1) * step;
+                }
+                else if ((held += dt) > Wait) At += dir * sweep * dt;
+                At = GameMath.Clamp(At, least, 1);
+                if (was * At < 0 || was != 0 && Math.Abs(At) < 1e-6) { At = 0; held = -.1; }
+                return At != was;
+            }
+        }
+
+        internal void Send(HelmInput m) { m.Climb = climb; m.Row = row; m.Back = back; net.SendPacket(m); }
+        internal void Amidships() { wheel.At = 0; Send(new HelmInput { SetRudder = true }); }
 
         void Tick(float dt)
         {
             if (hud == null) return;
+            bool dials = status.HasBoard && settings.Gauges < 2 && Body != null;
+            board.Want(status.Steering && dials || status.Watching && dials);
             if (status.Steering)
             {
-                int r = (Held("walkleft") ? 1 : 0) - (Held("walkright") ? 1 : 0);
-                bool up = Held("walkforward"), down = Held("walkbackward");
-                int notch = up && !wasUp ? 1 : down && !wasDown ? -1 : 0;
-                // Without an engine the last press back, with the sails already furled, puts out the oars.
-                bool b = down && !status.HasEngine && (back || (!wasDown && status.Sails < 0.01));
-                if (b && !back) notch = 0;
-                int c = !status.CanFly ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0);
-                if (r != rudder || notch != 0 || b != back || c != climb) net.SendPacket(new HelmInput { Rudder = r, Notch = notch, Back = b, Climb = c });
-                (back, climb) = (b, c);
-                (rudder, wasUp, wasDown) = (r, up, down);
-                hud.Show(Dials());
+                if (!atHelm) { atHelm = true; wheel = new Lever { At = status.Rudder }; valve = new Lever { At = status.Throttle }; Tell(); }
+                // What the clockwork moved is where the hand finds it.
+                if ((status.On & (Holds.Heading | Holds.Place)) != 0) wheel.At = status.Rudder;
+                if ((status.On & (Holds.Speed | Holds.Place)) != 0) valve.At = status.Throttle;
+                var m = new HelmInput();
+                bool left = Held("walkleft"), right = Held("walkright"), up = Held("walkforward"), down = Held("walkbackward");
+                if (left && right) { m.SetRudder = wheel.At != 0 || (status.On & (Holds.Heading | Holds.Place)) != 0; wheel.At = 0; wheel.Move(0, dt, 1, 1, -1); }
+                else m.SetRudder = wheel.Move((left ? 1 : 0) - (right ? 1 : 0), dt, 5 * GameMath.DEG2RAD / Ship.RudderMost, .5, -1);
+                m.Rudder = (float)wheel.At;
+                bool b = false;
+                if (status.HasEngine)
+                {
+                    m.SetSteam = valve.Move((up ? 1 : 0) - (down ? 1 : 0), dt, .05, .25, -.5);
+                    m.Steam = (float)valve.At;
+                }
+                else
+                {
+                    m.Sail = up && !wasUp ? 1 : down && !wasDown ? -1 : 0;
+                    // Without an engine the last press back, with the sails already furled, puts out the oars.
+                    b = down && (back || !wasDown && status.Sails < 0.01);
+                    if (b && !back) m.Sail = 0;
+                }
+                int c = !status.CanFly ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0), r = (left ? 1 : 0) - (right ? 1 : 0);
+                bool changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
+                (back, climb, row, wasUp, wasDown) = (b, c, r, up, down);
+                if (changed) Send(m);
+                hud.Show(dials ? (status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
-            rudder = 0;
-            back = false;
-            climb = 0;
-            hud.Show(Aimed() is { } hit ? Lang.Get("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) : "");
+            atHelm = back = false;
+            climb = row = 0;
+            if (window.IsOpened()) window.TryClose();
+            string hint = Aimed() is { } hit ? Lang.GetIfExists("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) ?? "" : "";
+            hud.Show(hint, false, 0);
+        }
+
+        /// <summary>One line at the very first helm: where to find what the keys and dials do. It never comes back.</summary>
+        void Tell()
+        {
+            if (settings.Told) return;
+            settings.Told = true;
+            Save();
+            capi.TriggerIngameDiscovery(this, "horizonshulls-helm", L("first-helm", Name("toolmodeselect"), Name("handbook")));
         }
     }
 
     public sealed class ShipHud : HudElement
     {
         string shown = "";
-        public ShipHud(ICoreClientAPI capi) : base(capi)
+        bool low;
+        double wide = 900;
+        public ShipHud(ICoreClientAPI capi) : base(capi) => Build();
+        void Build()
         {
-            var text = ElementBounds.Fixed(0, 0, 900, 78);
-            var box = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, -130, 900, 78);
+            var text = ElementBounds.Fixed(0, 0, wide, 78);
+            var box = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, low && wide > 800 ? -92 : -130, wide, 78);
+            SingleComposer?.Dispose();
             SingleComposer = capi.Gui.CreateCompo("horizonshulls-hud", box)
                 .AddDynamicText("", CairoFont.WhiteSmallText().WithOrientation(EnumTextOrientation.Center).WithStroke(new double[] { 0, 0, 0, 0.8 }, 2), text, "line").Compose();
         }
         public override bool Focusable => false;
         public override bool ShouldReceiveKeyboardEvents() => false;
         public override bool ShouldReceiveMouseEvents() => false;
-        public void Show(string s)
+        public void Show(string s, bool down, double taken)
         {
-            if (s == shown) return;
+            double room = GameMath.Clamp(capi.Render.FrameWidth / RuntimeEnv.GUIScale - 2 * taken - 20, 300, 900);
+            if (s == shown && down == low && Math.Abs(room - wide) < 1) return;
+            if (down != low || Math.Abs(room - wide) >= 1) { (low, wide) = (down, room); Build(); }
             shown = s;
             SingleComposer.GetDynamicText("line").SetNewText(s);
             if (s == "") TryClose(); else if (!IsOpened()) TryOpen(false);

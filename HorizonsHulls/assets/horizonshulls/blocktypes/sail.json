@@ -28,7 +28,10 @@
   {
    "name": "HorizontalOrientable",
    "properties": {
-    "dropBlockFace": "north"
+    "drop": {
+     "type": "block",
+     "code": "sail-furled-north"
+    }
    }
   }
  ],
@@ -97,7 +100,7 @@
   }
  },
  "attributes": {
-  "atlasMass": 120
+  "atlasMass": 25
  },
  "creativeinventory": {
   "general": [

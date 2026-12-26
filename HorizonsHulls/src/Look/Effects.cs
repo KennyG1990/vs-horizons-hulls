@@ -24,9 +24,10 @@ namespace HorizonsHulls
             capi = api;
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (atlas == null) return;
-            GridLooks.Extra.Clear();
+            (Live.Capi, Live.Atlas) = (api, atlas); GridLooks.Extra.Clear();
             GridLooks.Extra.Add((b => b.Code != null && b.Code.Domain == "game" && b.Code.Path.StartsWith("woodenaxle-"), new AxleLook()));
             GridLooks.Extra.Add((b => b.Code != null && b.Code.Domain == "game" && b.Code.Path.StartsWith("angledgears-"), new GearLook()));
+            GridLooks.Extra.Add((b => b is Vintagestory.GameContent.Mechanics.BlockWindmillRotor, new SailsLook()));
             api.Event.RegisterGameTickListener(Tick, 50);
         }
 
@@ -53,7 +54,7 @@ namespace HorizonsHulls
                 if (vent > .1 && body.Bags.Count > 0) Shimmer(body, vent);
                 if (fire != null && flame > .02) { Loop(body, "fire", "game:sounds/environment/fire", fire, (float)(.25 + .75 * flame), .75f + .25f * (float)flame, 24); used.Add((body.Id, "fire")); }
                 double turns = Turns(body, dt);
-                if (engine != null && turns > .3) { Loop(body, "gears", "game:sounds/effect/gears", engine, (float)Math.Min(.7, turns / 25), GameMath.Clamp((float)turns / 16, .5f, 1.6f), 28); used.Add((body.Id, "gears")); }
+                if (engine != null && turns > .3) { Loop(body, "gears", "game:sounds/effect/gears", engine, (float)Math.Min(.6, turns / 110), GameMath.Clamp((float)turns / 60, .5f, 1.6f), 28); used.Add((body.Id, "gears")); }
             }
             foreach (var k in sounds.Keys.ToList())
                 if (!used.Contains(k)) { sounds[k].FadeOutAndStop(.4f); sounds[k].Dispose(); sounds.Remove(k); }

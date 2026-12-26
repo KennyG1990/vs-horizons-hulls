@@ -2,7 +2,14 @@
 
 Airships you build from blocks, walk around on and fly yourself.
 
-**Status: the first airship flies in a test world. Not released.** [How an airship works](docs/design/ship-parts.md), [how to build and test it](tests/README.md), and the [north star](docs/NORTH-STAR.md).
+**Status: release candidate 0.1.0-rc.1**, for Vintage Story 1.22.7 and Atlas Core 0.3.0-rc.1. [How an airship works](docs/design/ship-parts.md), [how to build and test it](tests/README.md), and the [north star](docs/NORTH-STAR.md).
+
+- **Real forces only.** Lift, weight, thrust and drag decide what flies. Hot air lifts what hot air lifts, so a balloon is big and a ship is light.
+- **Built from blocks,** launched with the capstan, and turned back into blocks when it has landed. Chests, fires, forges and doors work aboard in flight.
+- **Flown by hand:** helm, six gauges, a clockwork steersman that holds height, heading, speed or a place.
+- **Ship overview:** the ship in 3D with its centre of gravity, lift, buoyancy, takeoff weight, hook points and where ballast goes.
+- **Air and flight:** a course of 130 pages with moving pictures, in the handbook.
+- **Works alone.** With [Real Ropes](https://github.com/KennyG1990/vs-ropes) it can also be moored, hoist loads and hang from its balloon on real ropes.
 
 | | |
 |---|---|
