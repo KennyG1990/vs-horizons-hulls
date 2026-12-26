@@ -21,7 +21,7 @@ namespace HullsCrafting
     /// </summary>
     public sealed class Crafting : ModSystem
     {
-        static readonly string[] Ours = { "horizonshulls", "realropes" };
+        static readonly string[] Ours = { "horizonshulls", "ropewerks" };
         const string Uid = "crafting-test";
         ICoreServerAPI api; IServerWorldAccessor World => api.World; static IServerPlayer player;
         InventoryCraftingGrid grid; List<GridRecipe> recipes; readonly Dictionary<string, List<CollectibleObject>> fits = new();
@@ -103,7 +103,7 @@ namespace HullsCrafting
         static string Say(ItemStack s) => s == null ? "nothing" : $"{s.StackSize} {s.Collectible.Code}{(s.Attributes.Count > 0 ? " " + s.Attributes.ToJsonToken() : "")}";
         static string Recipe(GridRecipe r) => $"{r.Name.Path.Split('/').Last()} > {r.Output.ResolvedItemStack.Collectible.Code}";
         /// <summary>How much rope is in it: its length times its strands.</summary>
-        static double Rope(ItemStack s) => s?.Collectible is RealRopes.ItemCoil ? RealRopes.ItemCoil.LengthOf(s) * RealRopes.ItemCoil.StrandsOf(s) * s.StackSize : 0;
+        static double Rope(ItemStack s) => s?.Collectible is RopeWerks.ItemCoil ? RopeWerks.ItemCoil.LengthOf(s) * RopeWerks.ItemCoil.StrandsOf(s) * s.StackSize : 0;
         bool Right(GridRecipe r) => Made != null && Made.Collectible == r.Output.ResolvedItemStack.Collectible && Made.StackSize == r.Output.ResolvedItemStack.StackSize;
 
         void Recipes()
@@ -169,14 +169,14 @@ namespace HullsCrafting
 
         void Coils()
         {
-            var coils = Parts.OfType<RealRopes.ItemCoil>().ToList();
+            var coils = Parts.OfType<RopeWerks.ItemCoil>().ToList();
             foreach (var c in coils)
             {
                 double Try(string name, params double[] lengths)
                 {
                     var r = recipes.FirstOrDefault(q => q.Name.Path == name && q.Output.ResolvedItemStack.Collectible == c); if (r == null) return -1; int n = 0;
-                    Lay(r, i => Fits(i)[0]); foreach (var s in Enumerable.Range(0, 9).Select(i => grid[i])) if (s.Itemstack?.Collectible is RealRopes.ItemCoil) s.Itemstack.Attributes.SetDouble("blocks", lengths[n++]);
-                    grid.OnItemSlotModified(grid[0]); return Made == null ? 0 : RealRopes.ItemCoil.LengthOf(Made) * Made.StackSize;
+                    Lay(r, i => Fits(i)[0]); foreach (var s in Enumerable.Range(0, 9).Select(i => grid[i])) if (s.Itemstack?.Collectible is RopeWerks.ItemCoil) s.Itemstack.Attributes.SetDouble("blocks", lengths[n++]);
+                    grid.OnItemSlotModified(grid[0]); return Made == null ? 0 : RopeWerks.ItemCoil.LengthOf(Made) * Made.StackSize;
                 }
                 double join = Try("join", 12, 9.5), over = Try("join", 40, 30), cut = Try("halve", 21), bit = Try("halve", .8);
                 Check($"{c.Code} can be joined and cut", join == 21.5 && over == 0 && cut == 21 && bit == 0, $"12 + 9.5 gives {join}, 40 + 30 gives {over} (60 is the most), 21 cut in half gives {cut} in all, 0.8 cut gives {bit}");
@@ -184,14 +184,14 @@ namespace HullsCrafting
                 var whole = Makes(c).First(q => q.Name.Path is not "join" and not "halve" && !q.Name.Path.StartsWith("short") && !q.Name.Path.StartsWith("lay")); double Stuff(GridRecipe q) => q.ResolvedIngredients.Where(i => i != null && !i.IsTool).Sum(i => i.Quantity);
                 if (!c.Ladder)
                 {
-                    Lay(whole, i => Fits(i)[0]); double rate = RealRopes.ItemCoil.LengthOf(Made) / Stuff(whole); var said = new List<string>(); bool right = Math.Abs(RealRopes.ItemCoil.LengthOf(Made) - 10) < 1e-6;
-                    foreach (var q in Makes(c).Where(q => q.Name.Path.StartsWith("short"))) { Lay(q, i => Fits(i)[0]); double got = Made == null ? 0 : RealRopes.ItemCoil.LengthOf(Made), stuff = Stuff(q); said.Add($"{stuff}: {got}"); right &= got > 0 && got <= stuff * rate + 1e-6 && got > stuff * rate - .11; }
+                    Lay(whole, i => Fits(i)[0]); double rate = RopeWerks.ItemCoil.LengthOf(Made) / Stuff(whole); var said = new List<string>(); bool right = Math.Abs(RopeWerks.ItemCoil.LengthOf(Made) - 10) < 1e-6;
+                    foreach (var q in Makes(c).Where(q => q.Name.Path.StartsWith("short"))) { Lay(q, i => Fits(i)[0]); double got = Made == null ? 0 : RopeWerks.ItemCoil.LengthOf(Made), stuff = Stuff(q); said.Add($"{stuff}: {got}"); right &= got > 0 && got <= stuff * rate + 1e-6 && got > stuff * rate - .11; }
                     Check($"{c.Code} can be made short from little", right && said.Count > 0, $"a coil gives {rate:0.00} blocks for each, short ones {string.Join(", ", said)}");
-                    double two = Try("lay2", 12, 12), odd = Try("lay2", 12, 10), three = Try("lay3", 7, 7, 7); Lay(recipes.FirstOrDefault(q => q.Name.Path == "lay3" && q.Output.ResolvedItemStack.Collectible == c) ?? whole, i => Fits(i)[0]); int strands = RealRopes.ItemCoil.StrandsOf(Made);
+                    double two = Try("lay2", 12, 12), odd = Try("lay2", 12, 10), three = Try("lay3", 7, 7, 7); Lay(recipes.FirstOrDefault(q => q.Name.Path == "lay3" && q.Output.ResolvedItemStack.Collectible == c) ?? whole, i => Fits(i)[0]); int strands = RopeWerks.ItemCoil.StrandsOf(Made);
                     if (c.Spec.Chain) Check($"{c.Code} cannot be laid together", two == -1, $"{two}"); else Check($"{c.Code} can be laid from two or three of the same length", two == 12 && odd == 0 && three == 7 && strands == 3, $"12 and 12 give {two}, 12 and 10 give {odd}, three of 7 give {three} of {strands} strands");
                 }
                 var make = whole;
-                Lay(make, i => Fits(i)[0]); double plain = RealRopes.ItemCoil.LengthOf(Made); Check($"{c.Code} has a length when made", plain > 0 && plain <= RealRopes.ItemCoil.Longest, $"{plain} blocks");
+                Lay(make, i => Fits(i)[0]); double plain = RopeWerks.ItemCoil.LengthOf(Made); Check($"{c.Code} has a length when made", plain > 0 && plain <= RopeWerks.ItemCoil.Longest, $"{plain} blocks");
             }
         }
 

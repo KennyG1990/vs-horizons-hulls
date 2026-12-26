@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using AtlasCore.Api;
-using RealRopes;
+using RopeWerks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -64,8 +64,8 @@ namespace HullsRobot
         /// <summary>A winch on top of the wall over the gate, its chain led down to the outer end of the deck by hand.</summary>
         IRope Chain(Bridge b, int k, string material = "iron", int strands = 1, double slack = .1)
         {
-            var ba = sapi.World.BlockAccessor; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("realropes:winch-east")); var pos = b.Foot.AddCopy(-1, 9, k); ba.SetBlock(winchBlock.Id, pos); var who = Person("gatekeeper" + k, 990010 + k); who.Body.Pos.SetPos(pos.X - 1, pos.Y, pos.Z + .5);
-            who.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-" + material))).Roll(20, strands); b.Winches.Add((pos, who)); int n = b.Winches.Count - 1; Click(b, n);
+            var ba = sapi.World.BlockAccessor; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-east")); var pos = b.Foot.AddCopy(-1, 9, k); ba.SetBlock(winchBlock.Id, pos); var who = Person("gatekeeper" + k, 990010 + k); who.Body.Pos.SetPos(pos.X - 1, pos.Y, pos.Z + .5);
+            who.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-" + material))).Roll(20, strands); b.Winches.Add((pos, who)); int n = b.Winches.Count - 1; Click(b, n);
             var r = ((WinchEntity)ba.GetBlockEntity(pos)).Rope; if (r == null) return null; var ring = new Vec3d(7.5, b.Deck.GetBlockCode(7, 0, k).Contains("slab") ? .54 : 1.04, k + .5); var knot = b.Deck.LocalToWorld(ring); var drum = r.PointAt(r.Length); double far = drum.DistanceTo(knot);
             // Led there straight and tight, as by somebody who walked over with the end in their hand.
             var end = r.B; atlas.RemoveRope(r.Id); r = atlas.AddRope(r.Spec, RopeEnd.ToBody(b.Deck.Id, ring, new BlockPos(7, 0, k, 0)), end, far + slack, r.Full, new[] { knot, drum }); r.Note = WinchEntity.Mark; b.Ropes.Add(r); ((WinchEntity)ba.GetBlockEntity(pos)).Brake(true); return r;
@@ -234,7 +234,7 @@ namespace HullsRobot
         }
         IEnumerable<double> AfterBridges()
         {
-            var said = System.Text.Encoding.UTF8.GetString(sapi.WorldManager.SaveGame.GetData("robot.bridges")).Split(' '); double N(int i) => double.Parse(said[i], System.Globalization.CultureInfo.InvariantCulture); yield return 3; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("realropes:winch-east"));
+            var said = System.Text.Encoding.UTF8.GetString(sapi.WorldManager.SaveGame.GetData("robot.bridges")).Split(' '); double N(int i) => double.Parse(said[i], System.Globalization.CultureInfo.InvariantCulture); yield return 3; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-east"));
             foreach (int k in new[] { 0, 7 })
             {
                 string name = k == 0 ? "lowered" : "raised"; if (atlas.GetBody(Guid.Parse(said[k])) is not { } deck) { Check($"the {name} bridge is there after a restart", false, $"it is gone, {atlas.GetAllBodies().Count} bodies"); continue; }
@@ -252,14 +252,14 @@ namespace HullsRobot
             int snapped = 0; Action<IRope, IRope> snap = (_, _) => snapped++; atlas.RopeBroke += snap; Clear(); Blow(_ => new Vec3d()); yield return .1; var ba = sapi.World.BlockAccessor; const string Wall = "game:stonebricks-granite"; var foot = new BlockPos(h.O.X + 40, h.Surface + 3, h.O.Z, 0); BlockPos P(int i, int j, int k) => foot.AddCopy(i, j, k); string Code(int i, int j, int k) => ba.GetBlock(P(i, j, k)).Code.ToString(); int Count(string code) { int c = 0; ba.WalkBlocks(P(-7, -3, -2), P(13, 12, 5), (q, _, _, _) => { if (q.Code?.ToString() == code) c++; }); return c; }
             void Build(string[] tail, string boards = Boards, int beams = 4)
             {
-                Banks(40, 0, tail.Length > 0, Wall); for (int k = 0; k < beams; k++) ba.SetBlock(h.Id("realropes:hinge-east"), P(0, 0, k)); foreach (int k in new[] { -1, 4 }) ba.SetBlock(h.Id(Wall), P(0, 0, k));
+                Banks(40, 0, tail.Length > 0, Wall); for (int k = 0; k < beams; k++) ba.SetBlock(h.Id("ropewerks:hinge-east"), P(0, 0, k)); foreach (int k in new[] { -1, 4 }) ba.SetBlock(h.Id(Wall), P(0, 0, k));
                 for (int i = 1; i <= 7; i++) for (int k = 0; k < 4; k++) ba.SetBlock(h.Id(boards), P(i, 0, k)); for (int i = 0; i < tail.Length; i++) for (int k = 0; k < 4; k++) ba.SetBlock(h.Id(tail[i]), P(-1 - i, 0, k));
             }
             // A winch as in the other tests, only that the free end is tied to a plank of the world.
             Bridge Rig(int k, string material = "iron")
             {
-                var b = new Bridge { Foot = foot, Y = foot.Y, Pivot = foot.ToVec3d().Add(.5, .5, 2) }; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("realropes:winch-east")); var pos = P(-1, 9, k); ba.SetBlock(winchBlock.Id, pos); var who = Person("builder" + k, 990030 + k); who.Body.Pos.SetPos(pos.X - 1, pos.Y, pos.Z + .5);
-                who.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-" + material))).Roll(20); b.Winches.Add((pos, who)); Click(b, 0); var r = ((WinchEntity)ba.GetBlockEntity(pos)).Rope; var end = r.B; var drum = r.PointAt(99); atlas.RemoveRope(r.Id); var knot = P(7, 0, k).ToVec3d().Add(.5, 1.04, .5);
+                var b = new Bridge { Foot = foot, Y = foot.Y, Pivot = foot.ToVec3d().Add(.5, .5, 2) }; winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-east")); var pos = P(-1, 9, k); ba.SetBlock(winchBlock.Id, pos); var who = Person("builder" + k, 990030 + k); who.Body.Pos.SetPos(pos.X - 1, pos.Y, pos.Z + .5);
+                who.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-" + material))).Roll(20); b.Winches.Add((pos, who)); Click(b, 0); var r = ((WinchEntity)ba.GetBlockEntity(pos)).Rope; var end = r.B; var drum = r.PointAt(99); atlas.RemoveRope(r.Id); var knot = P(7, 0, k).ToVec3d().Add(.5, 1.04, .5);
                 r = atlas.AddRope(r.Spec, RopeEnd.ToWorld(knot, P(7, 0, k)), end, knot.DistanceTo(drum) + .5, r.Full, new[] { knot, drum }); r.Note = WinchEntity.Mark; b.Ropes.Add(r); ((WinchEntity)ba.GetBlockEntity(pos)).Brake(true); return b;
             }
             bool Loose(Bridge b) { if (atlas.GetAllBodies().FirstOrDefault(q => q.Name == "bridge") is { } d) { b.Deck = d; return true; } b.Deck = null; return false; }
@@ -269,7 +269,7 @@ namespace HullsRobot
                 winchBlock.OnBlockInteractStop(9, sapi.World, b.Winches[0].By.Player, Sel(b, 0));
             }
             Build(IronTail); ba.SetBlock(h.Id("game:chest-east"), P(3, 1, 0)); h.Fill(P(3, 1, 0), ("game:ingot-copper", 7)); var bridge = Rig(1); int walls = Count(Wall), planks = Count(Boards); yield return 1.5;
-            Check("built, it is nothing but blocks", !Loose(bridge) && Code(0, 0, 0) == "realropes:hinge-east", $"{planks} planks, 4 hinge beams, {atlas.GetAllBodies().Count} bodies, chain pulls {bridge.Ropes[0].Tension / 9.81:0} kg");
+            Check("built, it is nothing but blocks", !Loose(bridge) && Code(0, 0, 0) == "ropewerks:hinge-east", $"{planks} planks, 4 hinge beams, {atlas.GetAllBodies().Count} bodies, chain pulls {bridge.Ropes[0].Tension / 9.81:0} kg");
             // who finds their own way: the game's path finder, over blocks
             EntityAgent Guest(double x) { var type = sapi.World.EntityTypes.First(t => t.Code.Path.StartsWith("villager")); var e = (EntityAgent)sapi.World.ClassRegistry.CreateEntity(type); e.Pos.SetPos(foot.X + x, foot.Y + 1.05, foot.Z + 2.5); e.PositionBeforeFalling.Set(e.Pos.X, e.Pos.Y, e.Pos.Z); e.AlwaysActive = true; sapi.World.SpawnEntity(e); if (legs == 0) legs = sapi.Event.RegisterGameTickListener(Walk, 20); crew.Add(e); var tasks = e.GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>().TaskManager; tasks.StopTasks(); foreach (var t in tasks.AllTasks.ToArray()) tasks.RemoveTask(t); return e; }
             IEnumerable<double> Go(EntityAgent e, double x, double sec) { told = "nothing"; var way = e.GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>().PathTraverser; way.NavigateTo_Async(foot.ToVec3d().Add(x, 1, 2.5), .025f, .4f, () => told = "there", () => told = "stuck", () => told = "no way"); for (double t = 0; t < sec && told == "nothing"; t += .05) yield return .05; way.Stop(); }
@@ -278,7 +278,7 @@ namespace HullsRobot
             Check("the crank pulls it loose and lifts it, counterweight and all, and leaves the walls alone", bridge.Up > 78 && Count(Wall) == walls && Count(Boards) == 0 && Code(7, 0, 1) == "game:air" && bridge.Deck.BlockCount == planks + 4 + 4 + 1, $"{bridge.Up:0} degrees up with {bridge.Deck.BlockCount} blocks and {bridge.Deck.Mass / 1000:0.0} t, {walls - Count(Wall)} blocks of wall gone, {Count(Boards)} planks left behind");
             foreach (var w in Go(man, -4.5, 4)) yield return w; Check("now there is no way across", told is "no way" or "stuck" or "nothing" && man.Pos.X - foot.X > 7, $"{told}, at {man.Pos.X - foot.X:0.0}"); Run(20); double held = bridge.Up; Run(60); Check("it stays up on the brake", Loose(bridge) && Math.Abs(bridge.Up - held) < .01 && bridge.Deck.IsSleeping, $"{bridge.Up:0.00} degrees");
             Click(bridge, 0); double t1 = clock; while (Loose(bridge) && bridge.Up > .1 && clock - t1 < 60) Run(.05); double took = clock - t1; Run(25); for (int i = 0; i < 100 && Loose(bridge); i++) yield return .1; bool fast = !Loose(bridge); var hold = Hold(ba, P(3, 1, 0));
-            Check("brake off it comes down, and is blocks again as it was", fast && Count(Wall) == walls && Count(Boards) == planks && Count(Iron) == 4 && Code(0, 0, 3) == "realropes:hinge-east" && Count("game:chest-east") == 1 && Robot.Count(hold, "game:ingot-copper") == 7 && bridge.Ropes[0].A.Tie == RopeTie.World, $"down in {took:0.0} s, {atlas.GetAllBodies().Count} bodies, {Count(Boards)} of {planks} planks, {Robot.Count(hold, "game:ingot-copper")} of 7 copper in the chest, chain tied to the {bridge.Ropes[0].A.Tie}, {(fast ? "" : Where(bridge))}");
+            Check("brake off it comes down, and is blocks again as it was", fast && Count(Wall) == walls && Count(Boards) == planks && Count(Iron) == 4 && Code(0, 0, 3) == "ropewerks:hinge-east" && Count("game:chest-east") == 1 && Robot.Count(hold, "game:ingot-copper") == 7 && bridge.Ropes[0].A.Tie == RopeTie.World, $"down in {took:0.0} s, {atlas.GetAllBodies().Count} bodies, {Count(Boards)} of {planks} planks, {Robot.Count(hold, "game:ingot-copper")} of 7 copper in the chest, chain tied to the {bridge.Ropes[0].A.Tie}, {(fast ? "" : Where(bridge))}");
             foreach (var w in Go(man, -4.5, 20)) yield return w; Check("and the villager walks home over it", told == "there" && man.Pos.X - foot.X < -3.5, $"{told}, at {man.Pos.X - foot.X:0.0}"); man.Die(EnumDespawnReason.Removed);
             if (fast) { Click(bridge, 0); foreach (var w in Hoist(bridge, 40, 60)) yield return w; Check("it comes up a second time", Loose(bridge) && bridge.Up > 39, $"{(Loose(bridge) ? $"{bridge.Up:0} degrees" : "still blocks")}, {bridge.Ropes[0].Length:0.0} blocks of chain out"); }
             // a wall that holds the axle is broken away
@@ -288,7 +288,7 @@ namespace HullsRobot
             { Build(IronTail); var list = new List<BlockPos>(); for (int i = -2; i <= 7; i++) for (int k = 0; k < 4; k++) list.Add(P(i, 0, k)); double make = 0, lay = 0; for (int i = 0; i < 5; i++) { var w = Stopwatch.StartNew(); var d = atlas.Assemble("bridge", list); make = w.Elapsed.TotalMilliseconds; d.IsAnchored = true; yield return .3; w.Restart(); bool ok = atlas.SetDown(d.Id); lay = w.Elapsed.TotalMilliseconds; if (!ok) { Log($"FAIL not set down"); break; } yield return .3; } Log($"{list.Count} blocks become a body in {make:0.0} ms and blocks again in {lay:0.0} ms"); Clear(); }
             // what is not a bridge stays what it is
             Build(NoTail, beams: 3); bridge = Rig(1); foreach (var w in Hoist(bridge, 5, 4)) yield return w; Check("a row that ends in the air does not turn", !Loose(bridge), $"chain pulled {bridge.Ropes[0].Tension / 9.81:0} kg, {atlas.GetAllBodies().Count} bodies"); Unbuild(bridge); yield return .3;
-            Build(NoTail); bridge = Rig(1); walls = Count(Wall); foreach (var w in Hoist(bridge, 5, 6)) yield return w; bool came = Loose(bridge); Check("without room below, the gatehouse floor is no counterweight, and 17 t are too much for one crank", came && bridge.Up < 1 && Count(Wall) == walls && bridge.Winches[0].By.Told.Contains("realropes-winch-too-heavy"), $"{(came ? $"{bridge.Deck.BlockCount} blocks, {bridge.Deck.Mass / 1000:0.0} t, {bridge.Up:0.0} degrees" : "still blocks")}, {walls - Count(Wall)} blocks of floor gone, told {bridge.Winches[0].By.Told.LastOrDefault()}");
+            Build(NoTail); bridge = Rig(1); walls = Count(Wall); foreach (var w in Hoist(bridge, 5, 6)) yield return w; bool came = Loose(bridge); Check("without room below, the gatehouse floor is no counterweight, and 17 t are too much for one crank", came && bridge.Up < 1 && Count(Wall) == walls && bridge.Winches[0].By.Told.Contains("ropewerks-winch-too-heavy"), $"{(came ? $"{bridge.Deck.BlockCount} blocks, {bridge.Deck.Mass / 1000:0.0} t, {bridge.Up:0.0} degrees" : "still blocks")}, {walls - Count(Wall)} blocks of floor gone, told {bridge.Winches[0].By.Told.LastOrDefault()}");
             Click(bridge, 0); Run(20); for (int i = 0; i < 100 && Loose(bridge); i++) yield return .1; Check("and let go it is blocks again", !Loose(bridge), $"{atlas.GetAllBodies().Count} bodies"); Unbuild(bridge); atlas.RopeBroke -= snap; Check("no chain broke in all of this", snapped == 0, $"{snapped}"); yield return .1;
         }
     }

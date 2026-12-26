@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using AtlasCore.Api;
 using HorizonsHulls;
-using RealRopes;
+using RopeWerks;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -28,13 +28,13 @@ namespace HullsRobot
             var helmAt = s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:helm")); views.Add(("e-from-the-deck", s.Body.LocalToWorld(new Vec3d(helmAt.X - 1.2, helmAt.Y + .1, helmAt.Z + 1.6)), bag.AddCopy(-4, -6, 0)));
             // one mill of the game's own, three winches in a row on its shaft, a stone on each chain
             const int wx = 6, wy = 8, wz = -18; for (int x = wx - 1; x <= wx + 5; x++) Set(x, wy - 1, wz + 1, "game:stonebricks-granite"); foreach (int x in new[] { wx - 1, wx + 5 }) for (int y = -3; y < wy - 1; y++) Set(x, y, wz + 1, "game:stonebricks-granite"); for (int x = wx; x < wx + 3; x++) Set(x, wy - 1, wz, "game:stonebricks-granite");
-            foreach (int x in new[] { 0, 1, 2 }) Set(wx + x, wy, wz, "realropes:winch-south"); Set(wx + 3, wy, wz, "game:woodenaxle-we"); Set(wx + 3, wy - 1, wz, "game:stonebricks-granite"); Set(wx + 4, wy, wz, "game:windmillrotor-wood-east"); yield return .5; for (int x = wx; x < wx + 3; x++) Set(x, wy - 1, wz + 1, "game:air");
+            foreach (int x in new[] { 0, 1, 2 }) Set(wx + x, wy, wz, "ropewerks:winch-south"); Set(wx + 3, wy, wz, "game:woodenaxle-we"); Set(wx + 3, wy - 1, wz, "game:stonebricks-granite"); Set(wx + 4, wy, wz, "game:windmillrotor-wood-east"); yield return .5; for (int x = wx; x < wx + 3; x++) Set(x, wy - 1, wz + 1, "game:air");
             var len = typeof(BEBehaviorWindmillRotor).GetField("sailLength", (BindingFlags)62); var rotorAt = new BlockPos(h.O.X + wx + 4, h.Surface + wy, h.O.Z + wz, 0); void Sails4() { if (ba.GetBlockEntity(rotorAt)?.GetBehavior<BEBehaviorWindmillRotor>() is { } r) { len.SetValue(r, 4); r.Blockentity.MarkDirty(true); } } Sails4();
-            var who = Person("miller", 990020); var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("realropes:coil-iron")); var winch = (BlockWinch)sapi.World.GetBlock(new AssetLocation("realropes:winch-south"));
+            var who = Person("miller", 990020); var coil = (ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-iron")); var winch = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-south"));
             foreach (int x in new[] { 0, 1, 2 }) { var sel = new BlockSelection { Position = new BlockPos(h.O.X + wx + x, h.Surface + wy, h.O.Z + wz, 0), Face = BlockFacing.SOUTH, HitPosition = new Vec3d(.5, .5, 1) }; who.Slot.Itemstack = coil.Roll(20); winch.OnBlockInteractStart(sapi.World, who.Player, sel); winch.OnBlockInteractStop(.1f, sapi.World, who.Player, sel); if ((ba.GetBlockEntity(sel.Position) as WinchEntity)?.Rope is not { } r) continue; for (double at = r.Length; at < 3 + x * 1.5; at += .4) { atlas.SetRopeLength(r.Id, at + .4, r.Full); Run(.1); } var stone = Load(r.PointAt(0).AddCopy(0, 40, 4), (0, 0, 0, "planks-oak-ud")); var ring = new Vec3d(.5, 1, .5); Place(stone, stone.Position + (r.PointAt(0).AddCopy(0, .1, 0) - stone.LocalToWorld(ring))); atlas.TieRope(r.Id, false, RopeEnd.ToBody(stone.Id, ring, new BlockPos(0, 0, 0, 0))); }
             views.Add(("f-winch-row", W(wx + 1.5, wy + 1, wz + 9), W(wx + 2.5, wy - 1, wz))); views.Add(("g-winches-close", W(wx - 1.6, wy + 1, wz + 3), W(wx + 1.5, wy, wz + .5)));
             // the mill head on a mast on the quay, a winch at its foot
-            const int hx = -4, hz = 12; Set(hx, 1, hz, "game:angledgears-wu"); Set(hx - 1, 1, hz, "game:woodenaxle-we"); Set(hx - 2, 1, hz, "realropes:winch-south"); for (int y = 2; y < 8; y++) Set(hx, y, hz, "game:woodenaxle-ud"); Set(hx, 8, hz, "horizonshulls:millhead"); yield return .5;
+            const int hx = -4, hz = 12; Set(hx, 1, hz, "game:angledgears-wu"); Set(hx - 1, 1, hz, "game:woodenaxle-we"); Set(hx - 2, 1, hz, "ropewerks:winch-south"); for (int y = 2; y < 8; y++) Set(hx, y, hz, "game:woodenaxle-ud"); Set(hx, 8, hz, "horizonshulls:millhead"); yield return .5;
             var head = ba.GetBlockEntity(new BlockPos(h.O.X + hx, h.Surface + 8, h.O.Z + hz, 0))?.GetBehavior<MillHead>(); for (int k = 0; k < 5 && head != null; k++) { who.Slot.Itemstack = new ItemStack(sapi.World.GetItem(new AssetLocation("game:sail")), 4); head.AddSails(who.Player); }
             views.Add(("h-mill-head", W(hx - 11, 7, hz + 9), W(hx, 7, hz))); views.Add(("i-mill-head-close", W(hx + 1, 11, hz + 4.5), W(hx - .3, 8.4, hz)));
             // half open drawbridge
@@ -59,7 +59,7 @@ namespace HullsRobot
             }
             // the same world without the ship in view
             var last = Robot.tour[0]; Look(last.Eye.AddCopy(0, 0, -30)); capi.Settings.Bool["noHandbookPause"] = true;
-            foreach (string page in new[] { "realropes-rigging-1", "realropes-rigging-3", "realropes-rigging-6", "horizonshulls-building" })
+            foreach (string page in new[] { "ropewerks-rigging-1", "ropewerks-rigging-3", "ropewerks-rigging-6", "horizonshulls-building" })
             {
                 capi.LinkProtocols["handbook"](new LinkTextComponent("handbook://" + page)); yield return 1.6; var book = capi.Gui.OpenedGuis.FirstOrDefault(g => g.GetType().Name.Contains("Handbook")) as GuiDialog; Check($"the handbook opens at {page}", book != null, $"open: {string.Join(",", capi.Gui.OpenedGuis.Select(q => q.GetType().Name))}"); foreach (var w in Shot("p-" + page, true)) yield return w; book?.TryClose(); yield return .5;
             }

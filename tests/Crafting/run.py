@@ -3,7 +3,7 @@ Takes the built mods from run/test/mods-robot and puts the assets of this checko
 import json, os, re, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 T = Path(__file__).resolve().parent; REPO = T.parents[1]; W = REPO / "run/craft"; BUILT = REPO / "run/test/mods-robot"; G = Path(os.environ["APPDATA"]) / "Vintagestory"; PORT = int(os.environ.get("PORT", 47990))
-SHIP = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "HorizonsHulls"; ROPES = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(os.environ.get("REAL_ROPES", REPO.parent / "vs-ropes")) / "RealRopes"; MODS = W / "mods"
+SHIP = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "HorizonsHulls"; ROPES = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(os.environ.get("ROPEWERKS", REPO.parent / "vs-ropewerks")) / "RopeWerks"; MODS = W / "mods"
 def build(ref):
     d = W / "obj"; d.mkdir(parents=True, exist_ok=True); refs = [G / f"{n}.dll" for n in ("VintagestoryAPI", "VintagestoryLib")] + [G / "Mods/VSSurvivalMod.dll", G / "Mods/VSEssentials.dll", G / "Lib/0Harmony.dll", G / "Lib/Newtonsoft.Json.dll", G / "Lib/protobuf-net.dll", ref, ref.with_name("AtlasCore.dll")]
     (d / "HullsCrafting.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AssemblyName>HullsCrafting</AssemblyName><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{T / "src"}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
@@ -35,13 +35,13 @@ def server():
     return ok, read(), s.returncode
 MODS.mkdir(parents=True, exist_ok=True)
 for f in MODS.glob("*"): f.unlink()
-shutil.copy(BUILT / "atlasphysics.zip", MODS); pack("horizonshulls.zip", SHIP); pack("realropes.zip", ROPES)
-with zipfile.ZipFile(BUILT / "realropes.zip") as z: (W / "ref").mkdir(exist_ok=True); z.extract("RealRopes.dll", W / "ref")
+shutil.copy(BUILT / "atlasphysics.zip", MODS); pack("horizonshulls.zip", SHIP); pack("ropewerks.zip", ROPES)
+with zipfile.ZipFile(BUILT / "ropewerks.zip") as z: (W / "ref").mkdir(exist_ok=True); z.extract("RopeWerks.dll", W / "ref")
 with zipfile.ZipFile(BUILT / "atlasphysics.zip") as z: z.extract("AtlasCore.dll", W / "ref")
-build(W / "ref/RealRopes.dll")
+build(W / "ref/RopeWerks.dll")
 with zipfile.ZipFile(MODS / "hullscrafting.zip", "w") as z: z.write(W / "out/HullsCrafting.dll", "HullsCrafting.dll"); z.write(T / "modinfo.json", "modinfo.json")
 ok, log, code = server(); lines = log.splitlines(); said = [l.split("[crafting] ", 1)[1] for l in lines if "[crafting] " in l]
-trouble = [l[:400] for l in lines if re.search(r"\[(Error|Fatal|Warning)\]", l)]; mine = [l for l in trouble if re.search("horizonshulls|realropes|hullscrafting|atlasphysics", l, re.I)]
+trouble = [l[:400] for l in lines if re.search(r"\[(Error|Fatal|Warning)\]", l)]; mine = [l for l in trouble if re.search("horizonshulls|ropewerks|hullscrafting|atlasphysics", l, re.I)]
 (W / ("result.txt" if len(sys.argv) == 1 else "result-other.txt")).write_text("\n".join(said + ["", f"server ended with {code}", f"warnings and errors in the log: {len(trouble)}, about our mods: {len(mine)}"] + trouble), "utf-8")
 print("\n".join(l for l in said if not l.startswith("PASS"))); print(f"finished {ok}, server ended with {code}. Warnings and errors: {len(trouble)}, about our mods: {len(mine)}"); print("\n".join(mine[:20]))
 sys.exit(0 if ok and not mine and not any(l.startswith("FAIL") for l in said) else 1)

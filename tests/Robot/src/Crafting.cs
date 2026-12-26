@@ -25,11 +25,11 @@ namespace HullsRobot
             void Open(string page) => capi.LinkProtocols["handbook"](new LinkTextComponent("handbook://" + page));
             Open("horizonshulls-building"); double t = 0; while ((Book == null || Of<bool>(Book, "loadingPagesAsync")) && t < 20) { yield return .5; t += .5; }
             if (Book == null) { Check("the handbook opens", false, $"after {t:0.0}s"); yield break; }
-            foreach (var (page, name) in new[] { ("horizonshulls-building", "c1-page-building"), ("realropes-ropes", "c2-page-ropes") })
+            foreach (var (page, name) in new[] { ("horizonshulls-building", "c1-page-building"), ("ropewerks-ropes", "c2-page-ropes") })
             {
                 Open(page); yield return .6; var at = Of<Stack<BrowseHistoryElement>>(Book, "browseHistory").FirstOrDefault()?.Page; Check($"the page {page} opens", at?.PageCode == page, $"'{at?.PageCode}'"); foreach (var w in Shot(name, true)) yield return w;
             }
-            int n = 3; string H = "block-horizonshulls:", R = "item-realropes:";
+            int n = 3; string H = "block-horizonshulls:", R = "item-ropewerks:";
             foreach (var page in new[] { H + "helm-north", H + "capstan", H + "planking-oak", H + "timber-oak", H + "sail-furled-north", H + "rudder-north", H + "rigging", H + "balloon-red", H + "burner", H + "engine-north", H + "propeller-north", H + "instruments-north", H + "steersman-north", R + "coil-reed", R + "coil-flax", R + "coil-leather", R + "coil-iron", R + "coil-steel", R + "ladder-flax" })
             {
                 Open(page); yield return .5; var at = Of<Stack<BrowseHistoryElement>>(Book, "browseHistory").FirstOrDefault()?.Page; var gui = Of<GuiComposer>(Book, "detailViewGui"); string code = page[(page.IndexOf('-') + 1)..];

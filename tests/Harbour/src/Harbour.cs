@@ -81,7 +81,7 @@ namespace HullsHarbour
         }
 
         /// <summary>The balloon hangs on real ropes when the rope mod is there.</summary>
-        public bool Ropes => sapi.ModLoader.IsModEnabled("realropes");
+        public bool Ropes => sapi.ModLoader.IsModEnabled("ropewerks");
 
         void Build()
         {
@@ -196,7 +196,7 @@ namespace HullsHarbour
                     int y = 2; while (y < 24 && !cloth.Contains((bag, y, z))) y++;
                     if (y == 24) continue;
                     BlockPos low = At(hull, 1, z), top = At(bag, y, z); Vec3d a = low.ToVec3d().Add(.5, 1.03, .5), b = top.ToVec3d().Add(.5, -.03, .5);
-                    atlas.AddRope(new AtlasCore.Api.RopeSpec { Kind = "realropes:coil-flax", Texture = "realropes:rope/flax", Breaks = 4 * 9810, KgPerBlock = .35, Straight = true }, AtlasCore.Api.RopeEnd.ToWorld(a, low), AtlasCore.Api.RopeEnd.ToWorld(b, top), a.DistanceTo(b), a.DistanceTo(b), new[] { a, b });
+                    atlas.AddRope(new AtlasCore.Api.RopeSpec { Kind = "ropewerks:coil-flax", Texture = "ropewerks:rope/flax", Breaks = 4 * 9810, KgPerBlock = .35, Straight = true }, AtlasCore.Api.RopeEnd.ToWorld(a, low), AtlasCore.Api.RopeEnd.ToWorld(b, top), a.DistanceTo(b), a.DistanceTo(b), new[] { a, b });
                 }
             }
             else foreach (int x in new[] { -5, -1, 3 }) foreach (int z in new[] { -2, 2 })
@@ -233,7 +233,7 @@ namespace HullsHarbour
             if (!Ropes) return;
             at = at.AddCopy(0, 0, 1); sapi.World.BlockAccessor.SetBlock(Id("game:chest-west"), at); if (sapi.World.BlockAccessor.GetBlockEntity(at) is not IBlockEntityContainer box) return;
             int slot = 0; foreach (var (code, blocks) in new[] { ("coil-flax", 40), ("coil-flax", 40), ("coil-flax", 20), ("coil-flax", 20), ("ladder-flax", 30), ("ladder-reed", 12), ("coil-reed", 30), ("coil-leather", 30), ("coil-iron", 30), ("coil-steel", 30) })
-                if (sapi.World.GetItem(new AssetLocation("realropes", code)) is { } item && slot < box.Inventory.Count) { var s = new ItemStack(item); s.Attributes.SetDouble("blocks", blocks); box.Inventory[slot].Itemstack = s; box.Inventory[slot++].MarkDirty(); }
+                if (sapi.World.GetItem(new AssetLocation("ropewerks", code)) is { } item && slot < box.Inventory.Count) { var s = new ItemStack(item); s.Attributes.SetDouble("blocks", blocks); box.Inventory[slot].Itemstack = s; box.Inventory[slot++].MarkDirty(); }
         }
     }
 }
