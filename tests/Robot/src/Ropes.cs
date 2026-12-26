@@ -211,7 +211,7 @@ namespace HullsRobot
         /// <summary>An airship with its balloon on ropes, parked in a breeze over the far shore, and a post under it. It climbs in still air and in the middle of the shore, so that it is over land when the breeze comes and the rope has land to lie on.</summary>
         IEnumerable<double> Park(IServerPlayer p)
         {
-            Clear(); Blow(_ => new Vec3d()); foreach (int y in new[] { 1, 2 }) Stone(110, y, 1, "game:log-placed-oak-ud"); var s = Flyer(107, h.Surface + 1, -4, 1, true); if (s == null) { Log($"FAIL no ship"); yield break; }
+            Clear(); Blow(_ => new Vec3d()); foreach (int y in new[] { 1, 2 }) Stone(110, y, 1, "game:log-placed-oak-ud"); var s = Flyer(107, h.Surface + 1, -4, 1.12, true); /* the balloon of the harbour's own ship: it is hot in this world */ if (s == null) { Log($"FAIL no ship"); yield break; }
             yield return 2; s.Climb = 1; for (int i = 0; i < 160 && s.Height(sapi.World.BlockAccessor) < 7.5; i++) yield return .5; s.Climb = 0; yield return 5; var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var at = s.Body.LocalToWorld(new Vec3d(hp.X - 1.2, hp.Y + .1, hp.Z + .5));
             // an ordinary ladder on a post amidships
             var rung = sapi.World.Blocks.First(q => q.Code?.Path.StartsWith("ladder-wood") == true && q.CollisionBoxes?.FirstOrDefault() is { } k && k.Z1 < .1 && k.Z2 < .4);
