@@ -32,3 +32,7 @@ Airships you build from blocks, walk around on and fly yourself.
 - [Impact](docs/design/impact.md): effects on the rest of the game, balance limits and links to other mods
 
 One of seven mods in the [gameplay mod portfolio](https://github.com/KennyG1990/vs-atlas-core/blob/main/docs/mod-portfolio.md).
+
+## Licence
+
+Copyright (c) 2026 Moshine. All rights reserved. Free to use, to run on servers and to build on. Not to be uploaded again or copied from without my agreement. The whole text: [LICENSE](LICENSE).
