@@ -148,7 +148,9 @@ namespace HorizonsHulls
                     }
             }
             bool airship = (balloons.Count > 0 || blocks.Any(Cloth)) && blocks.Any(p => ba.GetBlock(p).Code.Path.StartsWith("burner"));
-            return !airship && wet * 3 < keel.Count ? No("not-in-water", wet, keel.Count) : new(helm, balloons, null);
+            // Rotors that lift do as well as a balloon, and so do wings, on something with an engine.
+            bool lifted = blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && (c.Path.StartsWith("wingroot-") || c.Path is "hub-up" or "hub-down" && ba.GetBlockEntity(p) is HubEntity { Pieces.Count: > 0 })) && blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && c.Path.StartsWith("engine-"));
+            return !airship && !lifted && wet * 3 < keel.Count ? No("not-in-water", wet, keel.Count) : new(helm, balloons, null);
         }
 
         /// <summary>

@@ -10,6 +10,7 @@ using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
+using Vintagestory.API.Util;
 using Vintagestory.GameContent;
 
 namespace HorizonsHulls
@@ -95,6 +96,9 @@ namespace HorizonsHulls
             }
             return true;
         }
+
+        /// <summary>What it is for is said as long as there is nothing on it. After that it says what it has.</summary>
+        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by) { if (At(world, pos) is not { Pieces.Count: > 0 } hub) return base.GetPlacedBlockInfo(world, pos, by); var text = new StringBuilder(); hub.GetBlockInfo(by, text); return text.ToString(); }
 
         public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection sel, IPlayer by) => At(world, sel.Position) is not { } hub ? Array.Empty<WorldInteraction>()
             : hub.Pieces.Count == 0 ? new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-fit", MouseButton = EnumMouseButton.Right } }
@@ -270,9 +274,15 @@ namespace HorizonsHulls
 
         // ------------------------------------------------------------ looks, words, keeping
 
+        readonly object drawing = new();
+        /// <summary>The blades as they are drawn. Asked for by the game's own drawing of the land and by ours, each on its own thread: whoever comes second waits.</summary>
         internal MeshData Mesh(ICoreClientAPI capi)
         {
-            if (meshed == Version) return mesh; meshed = Version; mesh = null;
+            lock (drawing) { if (meshed != Version) { int now = Version; mesh = Drawn(capi); meshed = now; } return mesh; }
+        }
+        MeshData Drawn(ICoreClientAPI capi)
+        {
+            MeshData mesh = null;
             foreach (var p in Pieces)
             {
                 var block = capi.World.GetBlock(new AssetLocation(p.Code)); MeshData m = null; if (block == null) continue;
@@ -286,13 +296,20 @@ namespace HorizonsHulls
         /// <summary>The ring with its four stays, about the block of the hub. The stays run behind the blades.</summary>
         internal MeshData RingMesh(ICoreClientAPI capi)
         {
-            if (ringMeshed == Version) return ringMesh; ringMeshed = Version; ringMesh = null; if (Ring <= 0) return null; var (rx, ry) = BlockAlong.Turned(Side); int n = Math.Max(12, (int)Math.Ceiling(GameMath.TWOPI * Ring)); float wide = (float)(2 * Ring * Math.Tan(Math.PI / n)); const float d = GameMath.DEG2RAD; var middle = new Vec3f(.5f, .5f, .5f);
+            lock (drawing) { if (ringMeshed != Version) { int now = Version; ringMesh = Hooped(capi); ringMeshed = now; } return ringMesh; }
+        }
+        public override void Initialize(ICoreAPI api) { base.Initialize(api); if (api is ICoreClientAPI capi) Staves(capi); }
+        /// <summary>Drawn once, when the first hub appears: only then is it sure to happen on the game's own thread.</summary>
+        (MeshData Stave, MeshData Stay) Staves(ICoreClientAPI capi) => ObjectCacheUtil.GetOrCreate(capi, "horizonshulls-ring", () => (Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stave"), Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stay")));
+        MeshData Hooped(ICoreClientAPI capi)
+        {
+            MeshData ringMesh = null; if (Ring <= 0) return null; var (rx, ry) = BlockAlong.Turned(Side); int n = Math.Max(12, (int)Math.Ceiling(GameMath.TWOPI * Ring)); float wide = (float)(2 * Ring * Math.Tan(Math.PI / n)); const float d = GameMath.DEG2RAD; var middle = new Vec3f(.5f, .5f, .5f);
             // One stave a block wide, its inside at the middle of the block, set side by side round the hub as it looks north, and turned with it.
-            var stave = Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stave"); var stay = Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stay"); if (stave == null || stay == null) return null;
+            var (stave, stay) = Staves(capi); if (stave == null || stay == null) return null;
             void Add(MeshData m) { if (ringMesh == null) ringMesh = m; else ringMesh.AddMeshData(m); }
             for (int i = 0; i < n; i++) Add(stave.Clone().Scale(middle, wide * 1.01f, 1, 1).Translate(0, (float)Ring, 0).Rotate(middle, 0, 0, i * GameMath.TWOPI / n));
             for (int i = 0; i < 4; i++) Add(stay.Clone().Scale(new Vec3f(.5f, .5f, .5f), 1, (float)Ring, 1).Rotate(middle, 0, 0, (i + .5f) * GameMath.PIHALF));
-            return ringMesh = ringMesh.Rotate(middle, rx * d, ry * d, 0);
+            return ringMesh.Rotate(middle, rx * d, ry * d, 0);
         }
 
         public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator) { if (Api is ICoreClientAPI capi) { if (Mesh(capi) is { } m) mesher.AddMeshData(m); if (RingMesh(capi) is { } r) mesher.AddMeshData(r); } return false; }
@@ -301,7 +318,7 @@ namespace HorizonsHulls
         {
             string L(string key, params object[] a) => Lang.Get("horizonshulls:" + key, a); if (Pieces.Count == 0) { dsc.AppendLine(L("hub-empty")); return; }
             var s = Shape; dsc.AppendLine(L("hub-blades", s.Blades.Count, (s.Radius * 2).ToString("0.0"), Kg.ToString("0")));
-            foreach (var b in s.Blades) { var mid = b.Slices.OrderBy(q => Math.Abs(q.R - b.Tip * .7)).FirstOrDefault(); if (mid.Fore == null) continue; var use = mid.Fore.Pitch >= 0 ? mid.Fore : mid.Back; dsc.AppendLine(L("hub-blade", b.Arm + 1, b.Kg.ToString("0.0"), use.Chord.ToString("0.00"), (use.Thick * 100).ToString("0"), (use.Curve * 100).ToString("0"), (use.Pitch * GameMath.RAD2DEG).ToString("0"))); }
+            foreach (var b in s.Blades) { var mid = b.Slices.OrderBy(q => Math.Abs(q.R - b.Tip * .7)).FirstOrDefault(); if (mid.Fore == null) continue; var use = mid.Fore.Pitch >= 0 ? mid.Fore : mid.Back; dsc.AppendLine(L("hub-blade", b.Arm + 1, b.Kg.ToString("0.0"), use.Chord.ToString("0.00"), (use.Thick * 100).ToString("0"), (use.Curve * 100).ToString("0"), (use.Pitch * GameMath.RAD2DEG + 1e-9).ToString("0"))); }
             if (s.Blades.Select(b => b.Slices.Count == 0 ? 0 : Math.Sign(b.Slices.Average(q => q.Fore.Pitch) + .02)).Distinct().Count() > 1) dsc.AppendLine(L("hub-opposed"));
             if (Ring > 0) dsc.AppendLine(L(s.Ringed ? "hub-ring" : "hub-ring-wide", (Ring * 2).ToString("0.0"), (RingHoops * HoopKg).ToString("0")));
             double most = ShakesApartAt; dsc.AppendLine(most > 0 && most < 2000 ? L("hub-off", s.Off.ToString("0.0"), most.ToString("0")) : L("hub-even")); if (Loose > .05) dsc.AppendLine(L("hub-loose", (Loose * 100).ToString("0")));
