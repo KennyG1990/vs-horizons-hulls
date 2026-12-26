@@ -1,0 +1,44 @@
+# Harness: animals that pull
+
+
+**Goal:** an animal in harness pulls with a real force through a real rope, and feels the load.
+
+## Which animals
+
+| Animal | In the base game | Here |
+|---|---|---|
+| Elk | Can be tamed, ridden and saddled. Weighs 450 kg. | Pulls carriages from the start |
+| Wolf | Can be petted from the first bred generation and led on a rope from the second. Weighs 76 kg. | Pulls sleds from the second generation |
+| Horse | None | **For maintainer to decide:** our own horse, or horses from another mod |
+| Dog | None | **For maintainer to decide:** our own dog, or bred wolves are the dogs |
+
+What an animal can pull is a few lines of data, so an animal from another mod can be added without code.
+
+## How it works
+
+- **Harness:** leather, made like the game's own tack, worn like a saddle.
+- **Traces** are ropes from [Real Ropes](https://github.com/KennyG1990/vs-atlas-core/issues/46), tied from the harness to the vehicle. They pull and never push, go slack, and break when overloaded.
+- **A pole** between two animals pushes back, so that a carriage doesn't run into them downhill.
+- **Strength:** an animal pulls about a tenth of its weight all day and about half of it for a few seconds. A tired one slows down.
+- **The load is felt:** too heavy, and the animals lean in and stand still. On stone paths, where the game already lets you walk faster, a wheel rolls easier than in soil.
+- **Driving:** from the seat, with the keys for riding. W and S change the pace, A and D turn the animals. The vehicle follows them.
+- **Finding the way:** animals turn wide and don't enter gaps that are too narrow for what they pull.
+
+## What we have
+
+- Ropes with tension and strength. They can be tied to blocks, ships and hands, not yet to an animal.
+- A first hitch in Atlas Core from before the airships. It draws a vehicle to an animal, but the animal feels nothing. Not tested since.
+
+## Steps
+
+1. A rope can be tied to an animal, and the animal feels the pull.
+2. Harness as an item, worn and saved.
+3. Two and more animals pull together and share the load.
+4. Driving from a seat, also with two players on a slow line.
+
+## Done when
+
+- One elk moves a 400 kg block on a stone path and stands still before a 4 t one.
+- Cut one of two traces: the other animal carries on, slower.
+- Leave the world and come back: still in harness, nothing jumps.
+- Ten teams at rest cost nothing. Each team at work costs less than 0.2 ms a tick.
