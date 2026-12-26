@@ -528,51 +528,6 @@
   }
  },
  {
-  "ingredientPattern": "RR,SS",
-  "width": 2,
-  "height": 2,
-  "ingredients": {
-   "R": {
-    "type": "item",
-    "code": "game:cattailtops",
-    "quantity": 4
-   },
-   "S": {
-    "type": "item",
-    "code": "game:stick",
-    "quantity": 2
-   }
-  },
-  "output": {
-   "type": "block",
-   "code": "wicker",
-   "quantity": 4
-  }
- },
- {
-  "ingredientPattern": "RR,SS",
-  "width": 2,
-  "height": 2,
-  "ingredients": {
-   "R": {
-    "type": "item",
-    "code": "game:papyrustops",
-    "quantity": 4
-   },
-   "S": {
-    "type": "item",
-    "code": "game:stick",
-    "quantity": 2
-   }
-  },
-  "output": {
-   "type": "block",
-   "code": "wicker",
-   "quantity": 4
-  },
-  "recipeGroup": 1
- },
- {
   "ingredientPattern": "HC,BB",
   "width": 2,
   "height": 2,
@@ -1199,6 +1154,30 @@
    "type": "block",
    "code": "balloon-gray",
    "quantity": 64
+  }
+ },
+ {
+  "ingredientPattern": "TR,S_",
+  "width": 2,
+  "height": 2,
+  "ingredients": {
+   "T": {
+    "type": "item",
+    "code": "game:hoehead-*",
+    "name": "material"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "adze-{material}"
   }
  }
 ]

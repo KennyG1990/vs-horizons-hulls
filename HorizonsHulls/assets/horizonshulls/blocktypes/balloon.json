@@ -136,6 +136,7 @@
   }
  },
  "attributes": {
+  "canChisel": false,
   "atlasMass": 0.25,
   "atlasCloth": true,
   "handbook": {

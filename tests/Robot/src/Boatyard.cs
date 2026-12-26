@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using AtlasCore.Api;
 using AtlasCore.Physics;
+using HorizonsHulls;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
@@ -78,5 +79,36 @@ namespace HullsRobot
         }
         double Time(ISubGridBody b) { var sw = Stopwatch.StartNew(); Run(5); return sw.Elapsed.TotalMilliseconds / 200; }
         void Unmake(ISubGridBody b) { atlas.RemoveBody(b.Id); }
+    }
+}
+namespace HullsRobot
+{
+    /// <summary>The adze in somebody's hand: how many strokes a board takes, what is left, and whether a row of logs worked by it is a boat one can cast off.</summary>
+    public sealed partial class Robot
+    {
+        IEnumerable<double> Woodworking()
+        {
+            Clear(); Calm(); Blow(_ => new Vec3d()); yield return .1; var ba = sapi.World.BlockAccessor; var who = Person("shipwright", 990030); var adze = sapi.World.GetItem(new AssetLocation("horizonshulls:adze-steel")) as ItemAdze; if (adze == null) { Check("there is an adze", false, $""); yield break; }
+            BlockSelection On(BlockPos p, BlockFacing f, double u = .5, double v = .5) => new() { Position = p.Copy(), Face = f, HitPosition = f.Axis switch { EnumAxis.X => new Vec3d(f.Normali.X > 0 ? 1 : 0, v, u), EnumAxis.Y => new Vec3d(u, f.Normali.Y > 0 ? 1 : 0, v), _ => new Vec3d(u, v, f.Normali.Z > 0 ? 1 : 0) } };
+            // As the game does it: press, hold for so long, let go.
+            void Work(BlockPos p, BlockFacing f, Cut cut, double sec, double u = .5, double v = .5) { if (who.Slot.Itemstack?.Item != adze) who.Slot.Itemstack = new ItemStack(adze); adze.SetToolMode(who.Slot, who.Player, null, (int)cut); var s = On(p, f, u, v); if (!Woodwork.Takes(sapi, p, who.Player) || !adze.Begin(who.Body, who.Player, s)) return; for (double t = 0; t <= sec + .001; t += .01) adze.Work((float)t, who.Slot, who.Body, who.Player, s); }
+            double Left(BlockPos p) => ba.GetBlockEntity(p) is BlockEntityMicroBlock be ? be.VolumeRel : ba.GetBlock(p).Id == 0 ? 0 : 1; string Shape(BlockPos p) { var boxes = ba.GetBlock(p).GetCollisionBoxes(ba, p); return boxes == null ? "nothing" : string.Join(" ", boxes.Select(b => FormattableString.Invariant($"{b.X1 * 16:0},{b.Y1 * 16:0},{b.Z1 * 16:0}-{b.X2 * 16:0},{b.Y2 * 16:0},{b.Z2 * 16:0}"))); }
+            var o = new BlockPos(h.O.X - 14, h.Surface + 6, h.O.Z + 2, 0); int pine = h.Id("game:planks-pine-ud"), log = h.Id("game:log-placed-pine-ud"); ba.SetBlock(pine, o); yield return .2;
+            Work(o, BlockFacing.UP, Cut.Board, .17); Check("one stroke takes one layer off", Math.Abs(Left(o) - 15 / 16.0) < .001, $"{Left(o) * 16:0.0} of 16 left: {Shape(o)}");
+            Work(o, BlockFacing.UP, Cut.Board, .16 * 13 + .02); Check("a board two sixteenths thick is done in two or three seconds", Math.Abs(Left(o) - 2 / 16.0) < .001 && Shape(o) == "0,0,0-16,2,16", $"{Shape(o)}, blade {who.Slot.Itemstack?.Collectible.GetRemainingDurability(who.Slot.Itemstack)} left");
+            Work(o, BlockFacing.UP, Cut.Board, 5); Check("the last layer stays", Math.Abs(Left(o) - 1 / 16.0) < .001, $"{Shape(o)}");
+            // it goes into the bag with its shape and comes out again
+            var drop = ba.GetBlock(o).GetDrops(sapi.World, o, who.Player); var q = o.AddCopy(3, 0, 0); if (drop?.Length == 1) { ba.SetBlock(drop[0].Block.Id, q, drop[0]); } yield return .2; Check("picked up and set down it is still that board", drop?.Length == 1 && Math.Abs(Left(q) - 1 / 16.0) < .001, $"{drop?.FirstOrDefault()?.GetName()}: {Shape(q)}"); ba.SetBlock(0, q);
+            ba.SetBlock(pine, o); Work(o, BlockFacing.UP, Cut.Slope, .16 * 16 + .02, .1); double half = Left(o); Check("a slope of sixteen strokes is half a block", Math.Abs(half - .5) < .05, $"{half:0.000} left"); Work(o, BlockFacing.UP, Cut.Slope, .16 * 17, .1); Check("and goes on until nothing is left of it", Left(o) < .05, $"{Left(o):0.000} left");
+            ba.SetBlock(h.Id("game:rock-granite"), o); Work(o, BlockFacing.UP, Cut.Board, 2); Check("stone does not mind it", Left(o) == 1, $"{ba.GetBlock(o).Code}"); ba.SetBlock(0, o); yield return .1;
+            // five logs in the water, hollowed from above, with a helm and a capstan: a boat
+            var c = At(34, 0); int n = 6; for (int i = 0; i < n; i++) { var p = c.AddCopy(i, 0, 0); ba.SetBlock(log == 0 ? pine : log, p); } yield return .3; double took = 0; for (int i = 0; i < n; i++) { var p = c.AddCopy(i, 0, 0); Work(p, BlockFacing.UP, Cut.Hollow, .16 * 14 + .02); took += .16 * 14; } yield return .3;
+            Check("a row of logs is hollowed into one trough", Enumerable.Range(0, n).All(i => Left(c.AddCopy(i, 0, 0)) < .45) && !ba.GetBlock(c.AddCopy(2, 0, 0)).GetCollisionBoxes(ba, c.AddCopy(2, 0, 0)).Any(b => b.X1 < .01 && b.X2 < .2), $"{took:0} s of work, {Shape(c)} | {Shape(c.AddCopy(2, 0, 0))}");
+            var body = atlas.Assemble("trough", Enumerable.Range(0, n).Select(i => c.AddCopy(i, 0, 0)).ToList()); yield return .6; Run(12); double deep = body.Mass / n / 1000, line = body.WorldToLocal(new Vec3d(body.Position.X, h.Surface + .875, body.Position.Z)).Y; double Room() => ((SubGridBody)body).Map.Basins.Sum(b => b.Volume);
+            Check("afloat it carries itself and stays dry inside", Math.Abs(line - deep) < .05 && Room() > n * .55 && Tilt(body) < 2, $"{body.Mass:0} kg, lies {line:0.00} deep, worked out {deep:0.00}, {Room():0.00} blocks of dry room, lean {Tilt(body):0.0}");
+            // and somebody goes on carving aboard: through the floor
+            var live = atlas.LivePos(body.Id, 2, 0, 0); var at = body.GetBlockPositions().OrderBy(b => b.X).ElementAt(2); live = atlas.LivePos(body.Id, at.X, at.Y, at.Z); double thin = Left(live); if (ba.GetBlockEntity(live) is BlockEntityChisel be) { be.BeginEdit(out var vox, out var mat); for (int x = 6; x < 10; x++) for (int z = 6; z < 10; z++) for (int y = 0; y < 16; y++) vox[x, y, z] = false; be.EndEdit(vox, mat); be.RegenSelectionBoxes(sapi.World, null); be.MarkDirty(true); } yield return .5; Run(120);
+            Check("a hole in the floor lets the sea in", ((SubGridBody)body).Map.Basins.Sum(b => b.Water) > .3 && atlas.GetBody(body.Id) != null, $"floor {thin * 16:0.0} sixteenths of the block left, {((SubGridBody)body).Map.Basins.Sum(b => b.Water):0.00} blocks of water in it"); Clear(); yield return .1;
+        }
     }
 }
