@@ -23,6 +23,18 @@ namespace HullsRobot
             protected override void OnEventSourceCreated(EventSource s) { if (s.Name == "Microsoft-Windows-DotNETRuntime") EnableEvents(s, EventLevel.Verbose, (EventKeywords)1); }
             protected override void OnEventWritten(EventWrittenEventArgs e) { if (!On || e.EventName?.StartsWith("GCAllocationTick") != true) return; int i = e.PayloadNames.IndexOf("TypeName"); if (i < 0) return; string n = (Main == 0 ? "" : e.OSThreadId == Main ? "main " : "other ") + (e.Payload[i]?.ToString() ?? "?"); lock (Seen) Seen[n] = Seen.GetValueOrDefault(n) + 1; }
         }
+        /// <summary>What the whole server uses up in real time, and which pieces of land it is still waiting for: without a ship, with one, and after her.</summary>
+        IEnumerable<double> Idle()
+        {
+            object F(object o, string n) { for (var t = o.GetType(); t != null; t = t.BaseType) { if (t.GetField(n, (BindingFlags)62) is { } f) return f.GetValue(o); if (t.GetProperty(n, (BindingFlags)62) is { } q && q.GetIndexParameters().Length == 0) return q.GetValue(o); } return null; }
+            var threads = F(sapi.World, "Serverthreads") as System.Collections.IEnumerable ?? F(sapi.World, "serverThreads") as System.Collections.IEnumerable; object queue = F(sapi.World, "requestedChunkColumns") ?? threads?.Cast<object>().Select(t => F(t, "requestedChunkColumns")).FirstOrDefault(q => q != null) ?? F(F(sapi.World, "chunkThread") ?? new object(), "requestedChunkColumns");
+            string List() { if (queue is not System.Collections.IEnumerable e) return "no list found"; var all = e.Cast<object>().Where(q => q != null).ToList(); return $"{all.Count} waiting: " + string.Join(" ", all.Take(14).Select(q => $"[{F(q, "chunkX")},{F(q, "chunkZ")} pass {F(q, "CurrentIncompletePass_AsInt")} of {F(q, "untilPass")} dim {F(q, "dimension")}{(F(q, "Disposed") is true ? " done" : "")}]")); }
+            Log($"IDLE fields of the server with threads: {string.Join(" ", sapi.World.GetType().GetFields((BindingFlags)62).Where(f => f.Name.ToLowerInvariant().Contains("chunk") || f.Name.ToLowerInvariant().Contains("thread")).Select(f => f.Name).Take(40))}"); Log($"IDLE harbour at chunk {h.O.X / 32},{h.O.Z / 32}");
+            foreach (string when in new[] { "without a ship", "with a ship", "after her" })
+            {
+                Clear(); if (when == "with a ship") { var s = Flyer(45, h.Surface, 0); if (s != null) s.Body.IsAnchored = true; } yield return 3; long a = GC.GetTotalAllocatedBytes(); var me = System.Diagnostics.Process.GetCurrentProcess(); var c = me.TotalProcessorTime; var w = System.Diagnostics.Stopwatch.StartNew(); yield return 5; double sec = w.Elapsed.TotalSeconds; me.Refresh(); Log($"IDLE {when}: {(GC.GetTotalAllocatedBytes() - a) / 1048576.0 / sec:0} MB a second, {(me.TotalProcessorTime - c).TotalSeconds / sec * 100:0} % of one core; {List()}");
+            }
+        }
         IEnumerable<double> Rubbish()
         {
             var sys = sapi.ModLoader.Systems.First(m => m.GetType().Name == "AtlasPhysicsModSystem"); var tick = sys.GetType().GetMethod("OnServerTick", BindingFlags.NonPublic | BindingFlags.Instance); Clear(); Calm(); Blow(_ => new Vec3d(3, 0, 1)); yield return .1; var s = Flyer(45, h.Surface, 0); Up(s, 14); s.SetSteam(.5); Run(20, () => Keep(s)); yield return .2; const int ticks = 400;
