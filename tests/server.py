@@ -1,5 +1,5 @@
 """Run robot parts on stock 1.22.7 dedicated servers, in parallel. Build first. Usage: server.py a b c d, or no letters for all.
-Part q measures cost, so run it alone. N sets how many servers run at once (4)."""
+Parts q and ovc measure cost, so run them alone. N sets how many servers run at once (4)."""
 import json, os, re, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -36,8 +36,10 @@ def envof(data):
 def go(part, port):
     data = T / ("server-" + part); out = []; t0 = time.time()
     env = envof(data); copy(data)
-    once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 150, out)
+    once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 280, out)
     if part == "k": once(data, port, env, ["/robot aloft"], "[robot] DONE", 40, out)
+    if part == "dr5": once(data, port, env, ["/robot dr5b"], "[robot] DONE", 40, out)
+    if part == "rb": once(data, port, env, ["/robot rbb"], "[robot] DONE", 40, out)
     if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
     return f"=== {part} {time.time() - t0:.0f}s\n" + "\n".join(dict.fromkeys(out))
@@ -51,6 +53,6 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or list("abcdefghijklmnoprstuv")
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "na", "nb", "nc", "nd", "pl"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
         for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)

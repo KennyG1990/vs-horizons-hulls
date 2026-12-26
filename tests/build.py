@@ -12,13 +12,15 @@ HARMONY = G / "Lib/0Harmony.dll"
 def proj(name, src, refs):
     d = W / "obj" / name; d.mkdir(parents=True, exist_ok=True)
     (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>0.0.0.0</AssemblyVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
-    r = subprocess.run(["dotnet", "build", str(d), "-c", "Release", "-o", str(O / name), "--nologo", "-v", "q"], capture_output=True, text=True)
+    r = subprocess.run(["dotnet", "build", str(d), "-c", "Release", "-o", str(O / name), "--nologo", "-v", "q", "-p:UseSharedCompilation=false", "-nodeReuse:false"], capture_output=True, text=True)
     if r.returncode: sys.exit("\n".join(sorted({l.strip()[:300] for l in r.stdout.splitlines() if "error" in l})))
     return O / name / f"{name}.dll"
 atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
+ROPES = Path(os.environ.get("REAL_ROPES", REPO.parent / "vs-ropes")) / "RealRopes"          # goes along when it is there
+ropes = proj("RealRopes", ROPES / "src", GAME + [atlas]) if ROPES.exists() else None
 hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
 harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
-robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, HARMONY, G / "Mods/VSEssentials.dll"])
+robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"])
 def pack(dest, name, root, dll):
     with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")
@@ -28,5 +30,6 @@ def pack(dest, name, root, dll):
 for kind in ("play", "robot"):
     d = W / ("mods-" + kind); shutil.rmtree(d, ignore_errors=True); d.mkdir()
     pack(d, "atlasphysics.zip", ATLAS, atlas); pack(d, "horizonshulls.zip", REPO / "HorizonsHulls", hulls); pack(d, "hullsharbour.zip", T / "Harbour", harbour)
+    if ropes: pack(d, "realropes.zip", ROPES, ropes)
     if kind == "robot": pack(d, "hullsrobot.zip", T / "Robot", robot)
 print("built")

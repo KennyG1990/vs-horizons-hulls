@@ -1,0 +1,1 @@
+{ "type": "code", "modid": "hullscrafting", "name": "Hulls crafting check", "version": "0.0.1", "description": "Tries every recipe of the ship and rope mods. Never shipped.", "authors": ["Claude"], "side": "Server", "dependencies": { "game": "1.22.7", "horizonshulls": "", "realropes": "" } }
