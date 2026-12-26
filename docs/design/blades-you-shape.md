@@ -1,6 +1,6 @@
 # Blades and wings you shape yourself
 
-Requested on 2026-12-26: "I want people to be able to build their own airfoil, like your own wing, and then slap that thing onto whatever the fuck you want. [...] They can make a rotor or a propeller or a wing as long and wide as they want, but it should mean something." A plan. Nothing of it is built.
+Requested on 2026-12-26: "I want people to be able to build their own airfoil, like your own wing, and then slap that thing onto whatever the fuck you want. [...] They can make a rotor or a propeller or a wing as long and wide as they want, but it should mean something." Steps 1 to 4 below are built. Wings on the hull come next.
 
 **Goal:** a player works a blade out of wood, puts it on a hub, a nacelle or the hull, and it does what a blade of that shape does. No list of finished propellers. One kind of part, many uses.
 
@@ -54,6 +54,23 @@ Until 2026-12-26 the engine was worked out here with 75 kilowatts and 500 kg. Th
 ## What it may cost
 
 Nothing is worked out blade by blade in every step. The slices are measured once and give a table: lift, drag and twist for each speed and pitch. A turning hub then costs as much as a propeller today, about 0.01 milliseconds. Shaking is one force that goes round.
+
+## Built, and measured on a test server on 2026-12-26
+
+| What | Result |
+|---|---|
+| Most lift of known wing sections, measured from blocks | NACA 2412: 1.57, published 1.65. NACA 4412: 1.63, published 1.67. Flat plate: .80, published .8 |
+| A rotor of two kapok boards six blocks long | Lifts 386 kg, foretold 401 |
+| A blade 60 kg too heavy at one block | Shook with 6,600 newtons and left after 15 seconds |
+| A raft without a balloon, two engines on one shaft, two rotors | Took off with 1.7 of the 2.6 tonnes it could lift, stood within 6 centimetres for half a minute, took a gust and a crate on one corner, landed at .1 blocks a second |
+| A balloon ship a quarter too heavy for her balloon | Flew, with 1.2 tonnes on two rotors |
+| Rings round the tips | A fifth to a quarter more lift for the same steam. More for flat boards, because the stronger stream keeps them from stalling |
+
+**Nacelle and stub wing.** The shaft runs along the wing. The nacelle holds a gear of one to three and passes it on up, down and ahead. The gear always sits on the side the shaft comes from, so the two sides of a ship turn against each other by themselves.
+
+**The ring** is made of pieces of bent ash and cloth, 2 kg to the block. The hub sets it, the hub measures whether the tips still run close to it.
+
+**Level.** A pendulum in the hub keeps the disc of a lifting rotor level, up to 12 degrees. With two or more lifting shafts each has its own valve, and the low side gets more.
 
 ## Order
 

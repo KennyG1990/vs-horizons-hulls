@@ -126,6 +126,20 @@ shape("crossgear", group("base", frame), group("alongz", [box("shaftz", [6.8, 6.
       group("alongx", [box("shaftx", [0, 6.8, 6.8], [16, 9.2, 9.2], "wood"), box("wheelx1", [3.4, 4, 4], [4.6, 12, 12], "brass"), box("wheelx2", [11.4, 4, 4], [12.6, 12, 12], "brass")]), group("alongy", [box("shafty", [6.8, 0, 6.8], [9.2, 16, 9.2], "wood"), box("wheely1", [4, 3.4, 4], [12, 4.6, 12], "brass"), box("wheely2", [4, 11.4, 4], [12, 12.6, 12], "brass")]))
 shape("gearbox", group("base", case), group("slow", [box("slowshaft", [5.6, 5.6, 0], [10.4, 10.4, 3], "wood"), box("slowband", [5.3, 5.3, .5], [10.7, 10.7, 1.4], "copper")]), group("fast", [box("fastshaft", [6.8, 6.8, 13], [9.2, 9.2, 16], "wood"), box("fastband", [6.5, 6.5, 14.6], [9.5, 9.5, 15.4], "brass")]))
 
+# ---- ring round a rotor, for a hub that looks north: one stave a block wide with its inside at the middle of the block, drawn in bent ash and cloth, and one stay behind the blades. The hub sets as many as it needs side by side.
+STAVE = [box("lip", [0, 8.2, 2.6], [16, 11.2, 4.8], "wood", faces="nsud"), box("lipfront", [0, 8.8, 2], [16, 10.6, 2.6], "wood", faces="nud"), box("inside", [0, 8, 4.8], [16, 8.5, 17.6], "cloth", faces="ud"), box("outside", [0, 10.4, 4.6], [16, 10.9, 17.8], "cloth", faces="ud", rotationOrigin=[8, 10.9, 4.6], rotationX=-7),
+         box("hoop", [0, 7.8, 17], [16, 9.6, 18.6], "wood", faces="nsud"), box("rib", [7.4, 8.4, 4.8], [8.6, 10.7, 17], "dark", faces="ewud")]
+shape("ring", group("stave", STAVE), group("stay", [box("beam", [7.2, 8, 17.2], [8.8, 24, 18.6], "dark")]))
+shape("hoop", *[{"name": f"piece{i}", "from": [0, 0, 0], "to": [0, 0, 0], "faces": {}, "rotationOrigin": [8, -12, 8], "rotationZ": (i - 1) * 24, "children": [{**e, "from": [e["from"][0] * .52 + 3.8, e["from"][1] - 1, e["from"][2] - 2], "to": [e["to"][0] * .52 + 3.8, e["to"][1] - 1, e["to"][2] - 2], **({"rotationOrigin": [8, 9.9, 2.6]} if "rotationOrigin" in e else {})} for e in STAVE]} for i in range(3)])
+# ---- nacelle: gears in a smooth shell on the end of a stub wing, looking north. The shaft comes in along the wing and goes on up, down and ahead.
+def pod(name, r, z0, z1, tex): return [box(name + "a", [8 - r, 8 - r, z0], [8 + r, 8 + r, z1], tex), box(name + "b", [8 - r, 8 - r, z0 + .05], [8 + r, 8 + r, z1 - .05], tex, rotationOrigin=[8, 8, 8], rotationZ=45)]
+shape("nacelle", group("base", pod("lip", 3.4, .3, 1.6, "brass") + pod("nose", 4.8, 1.4, 4, "plain") + pod("belly", 5.7, 3.8, 13, "wood") + pod("bandA", 5.95, 4.6, 5.6, "iron") + pod("bandB", 5.95, 11.2, 12.2, "iron") + pod("tailA", 5.1, 12.8, 18, "wood") + pod("tailB", 4, 17.8, 23, "wood") + pod("tailC", 2.7, 22.8, 27.5, "wood") + pod("tip", 1.4, 27.3, 30, "brass")
+      + [box("flangeU", [4.4, 13.4, 4.4], [11.6, 14.8, 11.6], "copper"), box("flangeD", [4.4, 1.2, 4.4], [11.6, 2.6, 11.6], "copper"), box("flangeW", [.6, 4.6, 4.6], [2.4, 11.4, 11.4], "brass"), box("flangeE", [13.6, 4.6, 4.6], [15.4, 11.4, 11.4], "brass")]),
+      group("along", [box("shaft", [0, 6.8, 6.8], [16, 9.2, 9.2], "wood")]), group("up", [box("shaftu", [5.6, 14.6, 5.6], [10.4, 16, 10.4], "wood")]), group("down", [box("shaftd", [5.6, 0, 5.6], [10.4, 1.4, 10.4], "wood")]), group("ahead", [box("shafta", [5.6, 5.6, 0], [10.4, 10.4, .5], "wood")]))
+# ---- stub wing: a shaft inside a short wing two blocks deep
+WING = [(-6.4, -5.4, 6.9, 9.3, "wood"), (-5.4, -3.6, 6, 10.2, "wood"), (-3.6, 0, 5.4, 10.7, "wood"), (0, 10, 5.1, 10.9, "cloth"), (10, 15, 5.7, 10.4, "cloth"), (15, 19.6, 6.4, 9.8, "cloth"), (19.6, 23.4, 7.1, 9.2, "cloth"), (23.4, 26, 7.6, 8.7, "wood")]
+shape("stubwing", group("base", [box(f"s{i}", [0, y0, z0], [16, y1, z1], t) for i, (z0, z1, y0, y1, t) in enumerate(WING)] + [box(f"rib{x}{i}", [x, y0 - .25, z0], [x + 1, y1 + .25, z1], "dark") for x in (0, 15) for i, (z0, z1, y0, y1, t) in enumerate(WING) if t == "cloth"]), group("along", [box("shaft", [-.02, 6.8, 6.8], [16.02, 9.2, 9.2], "wood")]))
+
 shape("rigging", *([box("r", [7.45, 0, 7.45], [8.55, 16, 8.55], "rope")] + [box(f"k{y}", [7.1, y, 7.1], [8.9, y + 1.3, 8.9], "rope", rotationOrigin=[8, 0, 8], rotationY=45) for y in (2, 10)]))
 
 # ================================================================ block types
@@ -156,6 +170,9 @@ def along(code, cls, box_, scale, **k): block(code, **{**dict(variantgroups=SIX,
 along("hub", "Hub", b(.2, .2, 0, .8, .8, 1), .95, entityClass="HorizonsHulls.Hub", attributes=dict(atlasMass=25), resistance=3.5)
 block("crossgear", **{"class": "HorizonsHulls.CrossGear"}, shape=dict(base="block/crossgear"), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.06, .02, .06, .94, .98, .94), resistance=3.5, maxstacksize=4, guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=.95, origin=dict(x=.5, y=.5, z=.5)))
 along("gearbox", "Gearbox", b(.06, .06, 0, .94, .94, 1), .95, attributes=dict(atlasMass=60), resistance=3.5)
+facing("nacelle", "nacelle", 80, b(.1, .1, .02, .9, .9, 1), .7, .5, behaviors=[], resistance=3.5, maxstacksize=4, **{"class": "HorizonsHulls.Nacelle"})
+facing("stubwing", "stubwing", 18, b(0, .32, 0, 1, .68, 1), .7, .5, behaviors=[], **{"class": "HorizonsHulls.Nacelle"})
+(A / "itemtypes").mkdir(parents=True, exist_ok=True); (A / "itemtypes/hoop.json").write_text(json.dumps(dict(code="hoop", maxstacksize=64, shape=dict(base="block/hoop"), attributes=dict(atlasMass=4), creativeinventory=tabs("*"), guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=1.05, origin=dict(x=.5, y=.5, z=.5)), groundTransform=dict(scale=2.2, origin=dict(x=.5, y=.3, z=.5)), tpHandTransform=dict(translation=dict(x=-.6, y=-.4, z=-.5), scale=.5)), indent=1), "utf-8")
 facing("rudder", "rudder", 15, b(.42, 0, 0, .58, 1, 1), .5, .5, b(.35, 0, 0, .65, 1, 1), **{"class": "HorizonsHulls.Rudder"})
 block("capstan", **{"class": P}, shape=dict(base="block/capstan"), textures=dict(black=dict(base=TEX["black"])), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .9, .9), guiTransform=dict(scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
 block("millhead", **{"class": "HorizonsHulls.MillHead"}, entityClass="Generic", entityBehaviors=[dict(name="HorizonsHulls.MillHead")], shape=dict(base="block/millhead-base"), shapeInventory=dict(base="block/millhead"), textures={t: dict(base=TEX[t]) for t in ("wood", "dark", "iron", "rope", "cloth")},
@@ -216,8 +233,10 @@ R = [rec("HSC,SAS,PNP", "helm-north", S=it("stick", 2), A=AXLE, P=boards(4), N=n
      rec("HBC,RMR,IAI", "engine-north", B=bl("verticalboiler-west"), R=it("rod-*", 2, allowedVariants=IRON), M=BRASS, I=it("metalplate-*", 2, allowedVariants=IRON), A=AXLE), rec("HPC,PAP,NPN", "propeller-north", P=boards(4), A=AXLE, N=nails(2)),
      rec("HBC,PGP,PNP", "instruments-north", B=BRASS, G=it("gear-rusty"), P=boards(2), N=it("metalnailsandstrips-brass", 2)), rec("HBC,GRG,PNP", "steersman-north", B=it("metalplate-brass", 2), G=it("gear-rusty"), R=it("rod-copper", 2), P=boards(4), N=it("metalnailsandstrips-brass", 2)),
      rec("HNC,NAN,PNP", "hub-north", N=nails(2), A=AXLE, P=boards(2)), rec("HGC,GAG,NGN", "crossgear", G=bl("angledgears-s"), A=AXLE, N=nails(2)), rec("HGC,PAP,NGN", "gearbox-north", G=bl("angledgears-s"), A=AXLE, P=boards(4), N=nails(2)),
+     rec("HGC,LAL,PNP", "nacelle-north", G=bl("angledgears-s"), L=LINEN, A=AXLE, P=boards(4), N=nails(2)), rec("HLC,PAP,NLN", "stubwing-north", 2, L=LINEN, A=AXLE, P=boards(2), N=nails(1)),
      rec("HGC,LWA,PNP", "millhead", G=bl("angledgears-s"), L=LINEN, W=bl("windmillrotor-wood-north"), A=AXLE, P=boards(4), N=nails(2))]
 R += [rec("KTK,KFK", f"balloon-{c}", 64, K=it(f"cloth-{c}"), T=it("flaxtwine"), F=FAT) for c in COLOURS]
+R.append(dict(ingredientPattern="SLS,RLR", width=3, height=2, ingredients=dict(S=it("stick", 2), L=LINEN, R=ROPE), output=dict(type="item", code="hoop", quantity=4)))
 R.append(dict(ingredientPattern="TR,S_", width=2, height=2, ingredients=dict(T=it("hoehead-*", name="material"), R=ROPE, S=it("stick")), output=dict(type="item", code="adze-{material}")))
 (A / "recipes/grid").mkdir(parents=True, exist_ok=True); (A / "recipes/grid/parts.json").write_text(json.dumps(R, indent=1), "utf-8")
 # what the game's own wooden shafts and gears weigh aboard

@@ -132,7 +132,9 @@ namespace HorizonsHulls
             if (!s.HasRudder) line.Add(L("hud-norudder"));
             text += string.Join("   ·   ", line);
             if (!s.CanFly) return text;
-            return text + "\n" + (s.MostLift < s.Weight ? L("hud-heavy", Num(s.Weight), Num(s.MostLift), Num(s.Outside, "0"))
+            string rotors = s.MostRotors > 0 ? "\n" + L(s.Shakes > .3 ? "hud-shakes" : "hud-rotors", Num(s.Rotors), Num(s.MostRotors), Num(s.Shakes * 100, "0")) : "";
+            if (!s.HasBalloon) return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));
+            return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy", Num(s.Weight), Num(s.MostLift), Num(s.Outside, "0"))
                 : L("hud-air", Num(s.Weight), Num(s.Lift), Num(s.Celsius, "0"), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), s.Climb.ToString("+0.0;-0.0;0.0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), Num(Highest(s), "0"), L("unit-msl"), Num(s.Outside, "0"), Num(s.MostLift)));
         }
 

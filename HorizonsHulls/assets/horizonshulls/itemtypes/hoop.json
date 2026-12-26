@@ -1,0 +1,47 @@
+{
+ "code": "hoop",
+ "maxstacksize": 64,
+ "shape": {
+  "base": "block/hoop"
+ },
+ "attributes": {
+  "atlasMass": 4
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 1.05,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ },
+ "groundTransform": {
+  "scale": 2.2,
+  "origin": {
+   "x": 0.5,
+   "y": 0.3,
+   "z": 0.5
+  }
+ },
+ "tpHandTransform": {
+  "translation": {
+   "x": -0.6,
+   "y": -0.4,
+   "z": -0.5
+  },
+  "scale": 0.5
+ }
+}

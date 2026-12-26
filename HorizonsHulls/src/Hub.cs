@@ -15,7 +15,7 @@ using Vintagestory.GameContent;
 namespace HorizonsHulls
 {
     /// <summary>A part of a shaft that can lie or stand any way: it looks the way it was put on. Held with Shift it looks back at what it was put on.</summary>
-    public class BlockAlong : Block
+    public class BlockAlong : BlockOnShaft
     {
         public BlockFacing Side => BlockFacing.FromCode(Variant["side"]) ?? BlockFacing.UP;
         public override bool TryPlaceBlock(IWorldAccessor world, IPlayer by, ItemStack stack, BlockSelection sel, ref string failure)
@@ -25,6 +25,9 @@ namespace HorizonsHulls
         }
         public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer by, float much = 1) => new[] { OnPickBlock(world, pos) };
         public override ItemStack OnPickBlock(IWorldAccessor world, BlockPos pos) => new(world.GetBlock(CodeWithVariant("side", "north")) ?? this);
+        /// <summary>The same after quarter turns clockwise, seen from above.</summary>
+        internal static BlockFacing Swung(BlockFacing f, int turns) => f.IsVertical ? f : BlockFacing.HORIZONTALS[GameMath.Mod(f.Index + turns, 4)];
+        public override AssetLocation GetRotatedBlockCode(int angle) => CodeWithVariant("side", Swung(Side, GameMath.Mod(angle / 90, 4)).Code);
         /// <summary>From looking north to looking this way, in degrees about x, y and z.</summary>
         internal static (float X, float Y) Turned(BlockFacing f) => f.Index switch { 1 => (0, 270), 2 => (0, 180), 3 => (0, 90), 4 => (90, 0), 5 => (270, 0), _ => (0, 0) };
     }
@@ -42,13 +45,36 @@ namespace HorizonsHulls
     }
 
     /// <summary>Where shafts meet: whatever comes in from one side goes out on the other five.</summary>
-    public sealed class BlockCrossGear : Block, IGridParts
+    public sealed class BlockCrossGear : BlockOnShaft, IGridParts
     {
         bool IGridParts.ReplacesBlock => true;
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
             yield return new GridPart { Mesh = Moving.Shape(capi, this, Moving.Own("crossgear"), 0, "base")?.Translate(x, y, z) };
             foreach (var (part, f) in new[] { ("alongz", BlockFacing.SOUTH), ("alongx", BlockFacing.EAST), ("alongy", BlockFacing.UP) }) yield return Moving.Turning(Moving.Shape(capi, this, Moving.Own("crossgear"), 0, part), x, y, z, Moving.Centre, Moving.Dir(f), Moving.Angle(g, x, y, z, f));
+        }
+    }
+
+    /// <summary>
+    /// A nacelle, and the stub wing that carries it. A shaft runs through the wing into the nacelle, which passes it on up, down and ahead, three times slower. They look ahead, whichever side of the ship they are on.
+    /// </summary>
+    public sealed class BlockNacelle : BlockAlong, IGridParts
+    {
+        bool Wing => Code.Path.StartsWith("stubwing");
+        public override bool TryPlaceBlock(IWorldAccessor world, IPlayer by, ItemStack stack, BlockSelection sel, ref string failure)
+        {
+            if (!CanPlaceBlock(world, by, sel, ref failure)) return false;
+            // Put onto another one it looks the same way. Put onto the side of a ship it stands out from it, and looks as far as it can to where the player looks.
+            var on = world.BlockAccessor.GetBlock(sel.Position.AddCopy(sel.Face.Opposite)) as BlockNacelle; var look = by?.Entity?.Pos.GetViewVector() ?? new Vec3f(0, 0, -1); double Along(BlockFacing f) => f.Normali.X * look.X + f.Normali.Z * look.Z;
+            var f = on?.Side ?? BlockFacing.HORIZONTALS.Where(h => sel.Face.IsVertical || h.Axis != sel.Face.Axis).OrderByDescending(Along).First();
+            if (world.GetBlock(CodeWithVariant("side", f.Code)) is not { } b) { failure = "__ignore__"; return false; } world.BlockAccessor.SetBlock(b.Id, sel.Position, stack); return true;
+        }
+
+        bool IGridParts.ReplacesBlock => true;
+        IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
+        {
+            string own = Moving.Own(Wing ? "stubwing" : "nacelle"); var (_, ry) = Turned(Side); yield return new GridPart { Mesh = Moving.Shape(capi, this, own, ry, "base")?.Translate(x, y, z) };
+            foreach (var (part, f) in Wing ? new[] { ("along", Side.GetCW()) } : new[] { ("along", Side.GetCW()), ("up", BlockFacing.UP), ("down", BlockFacing.DOWN), ("ahead", Side) }) yield return Moving.Turning(Moving.Shape(capi, this, own, ry, part), x, y, z, Moving.Centre, Moving.Dir(f), Moving.Angle(g, x, y, z, f));
         }
     }
 
@@ -62,13 +88,18 @@ namespace HorizonsHulls
         public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer by, BlockSelection sel)
         {
             if (At(world, sel.Position) is not { } hub || !world.Claims.TryAccess(by, sel.Position, EnumBlockAccessFlags.BuildOrBreak)) return false;
-            if (by is IServerPlayer sp) { if (hub.Pieces.Count == 0) hub.Fit(sp); else if (sp.Entity.Controls.ShiftKey) hub.TakeOff(sp); else hub.Tighten(sp); }
+            if (by is IServerPlayer sp)
+            {
+                var held = sp.InventoryManager.ActiveHotbarSlot; bool shift = sp.Entity.Controls.ShiftKey;
+                if (hub.Pieces.Count == 0 && hub.Ring == 0) hub.Fit(sp); else if (shift && hub.Ring > 0) hub.Unring(sp); else if (shift) hub.TakeOff(sp); else if (hub.Ring == 0 && held?.Itemstack?.Collectible.Code.Path == "hoop") hub.Enclose(sp, held); else hub.Tighten(sp);
+            }
             return true;
         }
 
         public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection sel, IPlayer by) => At(world, sel.Position) is not { } hub ? Array.Empty<WorldInteraction>()
             : hub.Pieces.Count == 0 ? new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-fit", MouseButton = EnumMouseButton.Right } }
-            : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-tighten", MouseButton = EnumMouseButton.Right }, new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-off", MouseButton = EnumMouseButton.Right, HotKeyCode = "shift" } };
+            : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-tighten", MouseButton = EnumMouseButton.Right }, new WorldInteraction { ActionLangCode = hub.Ring > 0 ? "horizonshulls:hub-help-unring" : "horizonshulls:hub-help-off", MouseButton = EnumMouseButton.Right, HotKeyCode = "shift" } }
+                .Concat(hub.Ring > 0 || world.GetItem(new AssetLocation("horizonshulls:hoop")) is not { } hoop ? Array.Empty<WorldInteraction>() : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-ring", MouseButton = EnumMouseButton.Right, Itemstacks = new[] { new ItemStack(hoop, hub.Hoops) } } }).ToArray();
 
         bool IGridParts.ReplacesBlock => true;
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
@@ -81,10 +112,17 @@ namespace HorizonsHulls
                 var mesh = Moving.Shape(capi, this, Moving.Own("hub"), ry, null, rx); if (mesh == null) return null; mesh = mesh.Clone(); if (hub?.Mesh(capi) is { } blades) mesh.AddMeshData(blades); return mesh.Translate(x, y, z);
             };
             yield return turning;
+            // The ring round the blades stands still.
+            int ringed = -1; long asked = 0; var still = new GridPart { TwoSided = true };
+            still.Renew = () =>
+            {
+                if (ringed >= 0 && capi.ElapsedMilliseconds < asked) return null; asked = capi.ElapsedMilliseconds + 250; var hub = Live.Atlas?.LivePos(g.Body.Id, x, y, z) is { } pos ? At(capi.World, pos) : null; int now = hub?.Version ?? 0; if (now == ringed) return null; ringed = now; return (hub?.RingMesh(capi) ?? Skin.Empty(1)).Clone().Translate(x, y, z);
+            };
+            yield return still;
         }
     }
 
-    public sealed class HubEntity : BlockEntity, IWeighs
+    public sealed class HubEntity : BlockEntity, IWeighs, IRotatable
     {
         /// <summary>How far a blade may reach from the hub, how wide it may be to each side of its middle and how deep, in blocks.</summary>
         public const int Longest = 12, Wide = 2, Deep = 1;
@@ -98,8 +136,40 @@ namespace HorizonsHulls
         public int Version { get; private set; }
         /// <summary>How loose the bolts are, from 0 to 1.</summary>
         public double Loose { get; private set; }
-        public double Kg => Own + Pieces.Sum(p => p.Kg);
+        public double Kg => Own + Pieces.Sum(p => p.Kg) + (Ring > 0 ? RingHoops * HoopKg : 0);
         public BlockFacing Side => (Block as BlockAlong)?.Side ?? BlockFacing.UP;
+
+        // ------------------------------------------------------------ the ring
+
+        /// <summary>What one piece of the ring weighs, bent ash and cloth, two blocks of it.</summary>
+        public const double HoopKg = 4;
+        /// <summary>How wide the ring round the blades is, from its middle to its inside, in blocks. Nothing: there is none. And of how many pieces it is made.</summary>
+        public double Ring { get; private set; } public int RingHoops { get; private set; }
+        const double Gap = .12, Thick = .3;
+        /// <summary>How many pieces a ring round these blades takes.</summary>
+        public int Hoops => Shape is { Radius: > 0 } s ? (int)Math.Ceiling(GameMath.TWOPI * (s.Radius + Gap) / 2) : 0;
+        /// <summary>How far whatever stands or turns there reaches.</summary>
+        public double Reach => Math.Max(Shape?.Radius ?? 0, Ring > 0 ? Ring + Thick : 0);
+        /// <summary>The ring stands close round the tips, and so it helps. When the blades have become shorter, it is only in the way.</summary>
+        bool Close(IEnumerable<BladeShape> blades) => Ring > 0 && blades.Any() && blades.Max(b => b.Tip) > Ring - Gap - .3;
+
+        public bool Enclose(IServerPlayer by, ItemSlot from)
+        {
+            int need = Hoops; if (need == 0) { Tell(by, "hub-none"); return false; } double wide = Shape.Radius + Gap; bool free = by?.WorldData.CurrentGameMode == EnumGameMode.Creative; if (from != null && !free && from.StackSize < need) { Tell(by, "hub-hoops", need, from.StackSize); return false; }
+            var n = Side.Normali; if (Atlas is { } atlas && atlas.RoomToTurn(Pos, new Vec3d(.5, .5, .5), new Vec3d(n.X, n.Y, n.Z), wide + Thick) < wide + Thick - .3) { Tell(by, "hub-ring-room"); return false; }
+            if (from != null && !free) { from.TakeOut(need); from.MarkDirty(); } Ring = wide; RingHoops = need; Changed(); Sound("effect/latch"); return true;
+        }
+
+        public bool Unring(IServerPlayer by)
+        {
+            if (Ring == 0) return false; var back = new ItemStack(Api.World.GetItem(new AssetLocation("horizonshulls:hoop")), RingHoops); (Ring, RingHoops) = (0, 0); if (by == null || by.WorldData.CurrentGameMode != EnumGameMode.Creative) if (by == null || !by.InventoryManager.TryGiveItemstack(back)) Api.World.SpawnItemEntity(back, by?.Entity.Pos.XYZ ?? Pos.ToVec3d().Add(.5, .5, .5)); Changed(); Sound("effect/latch"); return true;
+        }
+
+        /// <summary>It struck something, and that is the end of it. Says where its splinters fly, seen from the hub.</summary>
+        public List<Piece> Splinter()
+        {
+            var arms = Arms(Side); var bits = Enumerable.Range(0, 6).Select(i => { double a = i * Math.PI / 3, c = Math.Cos(a) * Ring, s = Math.Sin(a) * Ring; return new Piece { Code = "horizonshulls:plywood-oak", At = new Vec3i((int)Math.Round(arms[0].X * c + arms[1].X * s), (int)Math.Round(arms[0].Y * c + arms[1].Y * s), (int)Math.Round(arms[0].Z * c + arms[1].Z * s)) }; }).ToList(); (Ring, RingHoops) = (0, 0); Changed(); Sound("block/planks"); return bits;
+        }
 
         RotorShape shape; int shaped = -1; MeshData mesh; int meshed = -1;
         /// <summary>What the blades do in the air. Worked out once for each set of blades.</summary>
@@ -126,7 +196,7 @@ namespace HorizonsHulls
                 }
                 var a = arms[g.Key]; blades.Add(BladeShape.Measure(made, (push.X, push.Y, push.Z), (a.X, a.Y, a.Z), g.Key));
             }
-            return new RotorShape(blades);
+            return new RotorShape(blades, Close(blades));
         }
 
         void Tell(IServerPlayer p, string key, params object[] args) => p?.SendIngameError("horizonshulls-" + key, Lang.GetL(p.LanguageCode, "horizonshulls:" + key, args));
@@ -215,7 +285,20 @@ namespace HorizonsHulls
             return mesh;
         }
 
-        public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator) { if (Api is ICoreClientAPI capi && Mesh(capi) is { } m) mesher.AddMeshData(m); return false; }
+        MeshData ringMesh; int ringMeshed = -1;
+        /// <summary>The ring with its four stays, about the block of the hub. The stays run behind the blades.</summary>
+        internal MeshData RingMesh(ICoreClientAPI capi)
+        {
+            if (ringMeshed == Version) return ringMesh; ringMeshed = Version; ringMesh = null; if (Ring <= 0) return null; var (rx, ry) = BlockAlong.Turned(Side); int n = Math.Max(12, (int)Math.Ceiling(GameMath.TWOPI * Ring)); float wide = (float)(2 * Ring * Math.Tan(Math.PI / n)); const float d = GameMath.DEG2RAD; var middle = new Vec3f(.5f, .5f, .5f);
+            // One stave a block wide, its inside at the middle of the block, set side by side round the hub as it looks north, and turned with it.
+            var stave = Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stave"); var stay = Moving.Shape(capi, Block, Moving.Own("ring"), 0, "stay"); if (stave == null || stay == null) return null;
+            void Add(MeshData m) { if (ringMesh == null) ringMesh = m; else ringMesh.AddMeshData(m); }
+            for (int i = 0; i < n; i++) Add(stave.Clone().Scale(middle, wide * 1.01f, 1, 1).Translate(0, (float)Ring, 0).Rotate(middle, 0, 0, i * GameMath.TWOPI / n));
+            for (int i = 0; i < 4; i++) Add(stay.Clone().Scale(new Vec3f(.5f, .5f, .5f), 1, (float)Ring, 1).Rotate(middle, 0, 0, (i + .5f) * GameMath.PIHALF));
+            return ringMesh = ringMesh.Rotate(middle, rx * d, ry * d, 0);
+        }
+
+        public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator) { if (Api is ICoreClientAPI capi) { if (Mesh(capi) is { } m) mesher.AddMeshData(m); if (RingMesh(capi) is { } r) mesher.AddMeshData(r); } return false; }
 
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
         {
@@ -223,22 +306,37 @@ namespace HorizonsHulls
             var s = Shape; dsc.AppendLine(L("hub-blades", s.Blades.Count, (s.Radius * 2).ToString("0.0"), Kg.ToString("0")));
             foreach (var b in s.Blades) { var mid = b.Slices.OrderBy(q => Math.Abs(q.R - b.Tip * .7)).FirstOrDefault(); if (mid.Fore == null) continue; var use = mid.Fore.Pitch >= 0 ? mid.Fore : mid.Back; dsc.AppendLine(L("hub-blade", b.Arm + 1, b.Kg.ToString("0.0"), use.Chord.ToString("0.00"), (use.Thick * 100).ToString("0"), (use.Curve * 100).ToString("0"), (use.Pitch * GameMath.RAD2DEG).ToString("0"))); }
             if (s.Blades.Select(b => b.Slices.Count == 0 ? 0 : Math.Sign(b.Slices.Average(q => q.Fore.Pitch) + .02)).Distinct().Count() > 1) dsc.AppendLine(L("hub-opposed"));
+            if (Ring > 0) dsc.AppendLine(L(s.Ringed ? "hub-ring" : "hub-ring-wide", (Ring * 2).ToString("0.0"), (RingHoops * HoopKg).ToString("0")));
             double most = ShakesApartAt; dsc.AppendLine(most > 0 && most < 2000 ? L("hub-off", s.Off.ToString("0.0"), most.ToString("0")) : L("hub-even")); if (Loose > .05) dsc.AppendLine(L("hub-loose", (Loose * 100).ToString("0")));
         }
 
-        public override void OnBlockBroken(IPlayer by = null) { if (Api?.Side == EnumAppSide.Server && Pieces.Count > 0) TakeOff(null, true); base.OnBlockBroken(by); }
+        public override void OnBlockBroken(IPlayer by = null) { if (Api?.Side == EnumAppSide.Server) { if (Ring > 0) Unring(null); if (Pieces.Count > 0) TakeOff(null, true); } base.OnBlockBroken(by); }
 
         public override void ToTreeAttributes(ITreeAttribute t)
         {
-            base.ToTreeAttributes(t); t.SetInt("blades", Pieces.Count); t.SetInt("version", Version); t.SetDouble("loose", Loose);
+            base.ToTreeAttributes(t); t.SetInt("blades", Pieces.Count); t.SetInt("version", Version); t.SetDouble("loose", Loose); t.SetDouble("ring", Ring); t.SetInt("hoops", RingHoops);
             for (int i = 0; i < Pieces.Count; i++) { var p = Pieces[i]; var q = new TreeAttribute(); q.SetInt("arm", p.Arm); q["at"] = new IntArrayAttribute(new[] { p.At.X, p.At.Y, p.At.Z }); q.SetString("code", p.Code); if (p.Data != null) q.SetBytes("data", p.Data); q["boxes"] = new IntArrayAttribute(p.Boxes); q.SetDouble("kg", p.Kg); t["blade" + i] = q; }
         }
 
         public override void FromTreeAttributes(ITreeAttribute t, IWorldAccessor world)
         {
-            base.FromTreeAttributes(t, world); int was = Version; Version = t.GetInt("version"); Loose = t.GetDouble("loose"); if (Version == was && Pieces.Count == t.GetInt("blades")) return; if (Version == was) shaped = meshed = -1;
+            base.FromTreeAttributes(t, world); int was = Version; Version = t.GetInt("version"); Loose = t.GetDouble("loose"); Ring = t.GetDouble("ring"); RingHoops = t.GetInt("hoops"); if (Version == was && Pieces.Count == t.GetInt("blades")) return; if (Version == was) shaped = meshed = -1;
             var all = new List<Piece>(); for (int i = 0; i < t.GetInt("blades"); i++) if (t["blade" + i] is ITreeAttribute q && (q["at"] as IntArrayAttribute)?.value is { Length: 3 } a) all.Add(new Piece { Arm = q.GetInt("arm"), At = new Vec3i(a[0], a[1], a[2]), Code = q.GetString("code"), Data = q.GetBytes("data"), Boxes = (q["boxes"] as IntArrayAttribute)?.value ?? Array.Empty<int>(), Kg = q.GetDouble("kg") });
             Pieces = all; if (Api is ICoreClientAPI) MarkDirty(true);
+        }
+
+        /// <summary>The ship was set down on another heading: the blades turn along, block by block.</summary>
+        public void OnTransformed(IWorldAccessor world, ITreeAttribute t, int degrees, Dictionary<int, AssetLocation> blocks, Dictionary<int, AssetLocation> items, EnumAxis? flip)
+        {
+            int turns = GameMath.Mod(degrees / 90, 4); if (turns == 0) return; var now = Side; var was = BlockAlong.Swung(now, -turns); var from = Arms(was); var to = Arms(now); Vec3i Swing(int x, int y, int z) { for (int k = 0; k < turns; k++) (x, z) = (-z, x); return new Vec3i(x, y, z); }
+            for (int i = 0; i < t.GetInt("blades"); i++)
+            {
+                if (t["blade" + i] is not ITreeAttribute q || (q["at"] as IntArrayAttribute)?.value is not { Length: 3 } a) continue; var at = Swing(a[0], a[1], a[2]); q["at"] = new IntArrayAttribute(new[] { at.X, at.Y, at.Z }); var arm = from[GameMath.Mod(q.GetInt("arm"), 4)]; arm = Swing(arm.X, arm.Y, arm.Z); q.SetInt("arm", Math.Max(0, Array.FindIndex(to, v => v.Equals(arm))));
+                var b = (q["boxes"] as IntArrayAttribute)?.value ?? Array.Empty<int>(); for (int k = 0; k < turns; k++) for (int j = 0; j + 5 < b.Length; j += 6) (b[j], b[j + 2], b[j + 3], b[j + 5]) = (16 - b[j + 5], b[j], 16 - b[j + 2], b[j + 3]); q["boxes"] = new IntArrayAttribute(b);
+                var code = new AssetLocation(q.GetString("code")); var block = world.GetBlock(code); if (block == null) continue; q.SetString("code", (Shafts.Turned(code, turns) ?? block.GetRotatedBlockCode(turns * 90) ?? code).ToString()); if (q.GetBytes("data") is not { } data || block.EntityClass == null || world.ClassRegistry.CreateBlockEntity(block.EntityClass) is not IRotatable be) continue;
+                var tree = new TreeAttribute(); tree.FromBytes(data); be.OnTransformed(world, tree, degrees, blocks, items, flip); q.SetBytes("data", tree.ToBytes());
+            }
+            t.SetInt("version", t.GetInt("version") + 1);
         }
     }
 }

@@ -36,8 +36,10 @@ namespace HorizonsHulls.Overview
                 if (a < -1 && b < -1) continue; var (own, far, n, end) = a >= -1 ? (r.A, r.B, a, 0.0) : (r.B, r.A, b, 1.0);
                 if (far.Tie == RopeTie.World || far.Tie == RopeTie.Body && atlas.GetBody(far.BodyId) is { IsAnchored: true }) t.Moored = true; else if (Down(r, end) is > .5 and var kg) t.Loads.Add((kg, In(own, n)));
             }
-            return new Balance(hull, ship.Bow, t, ship.Flying);
+            return new Balance(hull, ship.Bow, t, ship.Flying, ship.Carrying.Select(c => (c.Kg, Middle(c.At))).ToList());
         }
+
+        static Vec3d Middle(BlockPos p) => new(p.X + .5, p.Y + .5, p.Z + .5);
 
         /// <summary>What a rope pulls straight down with at this end, in kilograms.</summary>
         static double Down(IRope r, double end)
@@ -52,7 +54,7 @@ namespace HorizonsHulls.Overview
         {
             /// <summary>The place of its cell 0 0 0.</summary>
             public BlockPos Origin, Capstan; public BlockFacing Bow = BlockFacing.EAST;
-            public List<BlockPos> Blocks; internal Blueprint Hull; internal readonly List<(Blueprint Print, List<BlockPos> Blocks, Vec3d From)> Balloons = new(); internal readonly Tackle Tackle = new(); internal double Sea;
+            public List<BlockPos> Blocks; internal Blueprint Hull; internal readonly List<(Blueprint Print, List<BlockPos> Blocks, Vec3d From)> Balloons = new(); internal readonly Tackle Tackle = new(); internal double Sea; internal List<(double Kg, Vec3d At)> Rotors;
             public IEnumerable<BlockPos> BalloonSeeds => Balloons.Select(b => b.Blocks[0]);
             Balance done;
 
@@ -61,7 +63,7 @@ namespace HorizonsHulls.Overview
                 lock (Balloons)
                 {
                     if (done != null) return done; foreach (var (print, _, from) in Balloons) Tackle.Parts.Add(new RigPart(print.Make(), from)); Tackle.Balloons = Balloons.Count;
-                    return done = new Balance(Hull.Make(), Bow, Tackle, false);
+                    return done = new Balance(Hull.Make(), Bow, Tackle, false, Rotors);
                 }
             }
         }
@@ -72,6 +74,8 @@ namespace HorizonsHulls.Overview
             if (!atlas.TryScanBuild(seed, Reach, out var blocks, out why)) return null;
             var ba = api.World.BlockAccessor; var build = new Build { Origin = blocks[0].Copy(), Sea = api.World.SeaLevel, Blocks = blocks, Hull = new Blueprint(api.World, blocks) };
             foreach (var p in blocks) { var b = ba.GetBlock(p); if (b.Code.Domain != "horizonshulls") continue; if (b.Code.Path == "capstan") build.Capstan = p; else if (b.Code.Path.StartsWith("helm-")) build.Bow = BlockFacing.FromCode(b.Variant["side"]) ?? build.Bow; }
+            var own = blocks.ToHashSet(); var probe = new BlockPos(0); string Code(int x, int y, int z) { probe.Set(x, y, z); if (!own.Contains(probe)) return null; var b = ba.GetBlock(probe); return b.Code.Domain == "horizonshulls" || b.Code.PathStartsWith("woodenaxle") || b.Code.PathStartsWith("angledgears") ? b.Code.ToString() : null; }
+            build.Rotors = Ship.Carriers(Shafts.Find(blocks, Code), p => ba.GetBlockEntity(p) as HubEntity, Air.Density(ba.GetClimateAt(build.Origin, EnumGetClimateMode.NowValues)?.Temperature ?? 15, build.Origin.Y - build.Sea)).Select(c => (c.Kg, Middle(c.At) - build.Origin.ToVec3d())).ToList();
             var o = build.Origin.ToVec3d(); var on = new Dictionary<BlockPos, int>(); foreach (var p in blocks) on[p] = -1;
             foreach (var cloth in Follow(atlas, ba, blocks)) { foreach (var p in cloth) on[p] = build.Balloons.Count; build.Balloons.Add((new Blueprint(api.World, cloth), cloth, cloth[0].ToVec3d() - o)); }
             foreach (var r in atlas.Ropes)

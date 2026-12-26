@@ -32,6 +32,8 @@ namespace HorizonsHulls.Overview
         public readonly ISubGridBody Hull; public readonly BlockFacing Bow; public readonly Frame Frame;
         /// <summary>In kilograms. Empty: all blocks. Load: what hangs on ropes, and water that has come in.</summary>
         public double Empty, Load, LiftNow, MostLift;
+        /// <summary>What of that the rotors carry at most.</summary>
+        public double MostRotors;
         public double Weighs => Empty + Load;
         /// <summary>The middle of all weight and of all lift, with everything on ropes where it comes to rest.</summary>
         public Vec3d Weight = new(), Lift = new();
@@ -53,20 +55,23 @@ namespace HorizonsHulls.Overview
         readonly double share;
 
         /// <param name="flying">Then the air in her bags is as warm as it takes. Otherwise it lifts what it lifts right now.</param>
-        public Balance(ISubGridBody hull, BlockFacing bow, Tackle tackle, bool flying)
+        /// <param name="rotors">Every rotor that lifts: what it carries at most, and where.</param>
+        public Balance(ISubGridBody hull, BlockFacing bow, Tackle tackle, bool flying, IReadOnlyList<(double Kg, Vec3d At)> rotors = null)
         {
             (Hull, Bow, Frame, this.tackle) = (hull, bow, Frame.Of(hull), tackle); Empty = hull.Mass; int burners = Frame.Burners; var balloons = tackle.Parts.Take(tackle.Balloons).ToList();
             LiftNow = hull.Bags.Sum(g => g.LiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.LiftKg)); MostLift = hull.Bags.Sum(g => g.MostLiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.MostLiftKg));
             foreach (var b in balloons) { Empty += b.Weighs; burners += Frame.Of(b.Body).Burners; } foreach (var p in tackle.Parts.Skip(tackle.Balloons)) Load += p.Weighs; foreach (var (kg, _) in tackle.Loads) Load += kg;
-            var bilge = Paper.Bilge(hull).ToList(); foreach (var (kg, _) in bilge) Load += kg; CanFly = MostLift > 0 && burners > 0;
+            var bilge = Paper.Bilge(hull).ToList(); foreach (var (kg, _) in bilge) Load += kg; double bags = MostLift; MostRotors = Math.Max(0, rotors?.Sum(r => r.Kg) ?? 0); CanFly = bags > 0 && burners > 0 || MostRotors > 0;
 
             // In the air. All bags are equally warm, so each lifts by its size. Together they carry just what everything weighs.
-            bool warm = flying && LiftNow > .5 * Weighs; double lifts = warm ? LiftNow : MostLift; share = lifts > 0 ? Weighs / lifts : 0; double Of(IGasBag g) => warm ? g.LiftKg : g.MostLiftKg;
+            bool warm = flying && LiftNow > .5 * Weighs; double lifts = warm ? LiftNow : bags;
+            // The rotors carry what they can, next to a balloon up to four fifths, and the balloon the rest.
+            double turned = Math.Min(MostRotors, bags > 0 ? .8 * Weighs : Weighs); share = lifts > 0 ? (Weighs - turned) / lifts : 0; if (turned > 0) { foreach (var (kg, at) in rotors) hung.Add((-kg / MostRotors * turned, at)); LiftNow += flying ? turned : 0; MostLift += MostRotors; } double Of(IGasBag g) => warm ? g.LiftKg : g.MostLiftKg;
             hung.Add((hull.Mass, hull.WeightAt)); hung.AddRange(tackle.Loads); hung.AddRange(bilge); foreach (var g in hull.Bags) hung.Add((-Of(g) * share, g.LocalCentre));
             foreach (var b in balloons) { b.Lifts = b.Body.Bags.Sum(Of); b.LiftAt = Middle(b.Body.Bags); }
             if (CanFly) (Aloft, Hangs) = Rig.Rest(hung, tackle.Parts, tackle.Ropes, share);
             var down = new Vec3d(); var up = new Vec3d(); foreach (var (kg, at) in hung) if (kg > 0) down += at * kg; else up -= at * kg; foreach (var p in tackle.Parts) { down += p.Into(p.WeightAt) * p.Weighs; up += p.Into(p.LiftAt) * (p.Lifts * share); }
-            Weight = down * (1 / Weighs); if (lifts > 0) Lift = up * (1 / Weighs); (Held, HeldZ) = (Lift, Lift.Y);
+            Weight = down * (1 / Weighs); if (lifts > 0 || turned > 0) Lift = up * (1 / Weighs); (Held, HeldZ) = (Lift, Lift.Y);
             if (CanFly && Hangs && tackle.Parts.Count > 0)
             {   // A little weight moved to one side, first along x, then along z: how far she leans for it says how low she hangs.
                 double some = Weighs * .05; var (x0, z0) = Lean(Aloft); Vec3d Pushed(double x, double z) => Rig.Rest(hung.Append((some, Weight + new Vec3d(x, 0, z))).Append((-some, Weight)).ToList(), tackle.Parts, tackle.Ropes, share).Up;

@@ -55,7 +55,17 @@ namespace HorizonsHulls
             if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-")) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
             if (code.StartsWith("horizonshulls:engine-")) return new[] { BlockFacing.FromCode(last).Opposite };
             if (code == "horizonshulls:crossgear") return BlockFacing.ALLFACES;
+            // In a nacelle and its stub wing the shaft runs along the wing, across the way they look. The nacelle passes it on up, down and ahead, but not to its tail.
+            if (code.StartsWith("horizonshulls:nacelle-") || code.StartsWith("horizonshulls:stubwing-")) { var ahead = BlockFacing.FromCode(last); var a = ahead.GetCW(); return code.StartsWith("horizonshulls:stubwing-") ? new[] { a, a.Opposite } : new[] { a, a.Opposite, BlockFacing.UP, BlockFacing.DOWN, ahead }; }
             return Array.Empty<BlockFacing>();
+        }
+
+        /// <summary>How fast the shaft on this side of a block goes round, against its fast one. Gear boxes and nacelles have a slow side.</summary>
+        static double Pace(string code, BlockFacing f)
+        {
+            if (code.StartsWith("horizonshulls:gearbox-")) return f.Code == code.Substring(code.LastIndexOf('-') + 1) ? 1.0 / BlockGearbox.Ratio : 1;
+            if (code.StartsWith("horizonshulls:nacelle-")) return f.IsVertical || f.Code == code.Substring(code.LastIndexOf('-') + 1) ? 1.0 / BlockGearbox.Ratio : 1;
+            return 1;
         }
 
         static int Sense(BlockFacing f) => f.Normali.X + f.Normali.Y + f.Normali.Z;
@@ -92,18 +102,18 @@ namespace HorizonsHulls
                     string c = code(p.X, p.Y, p.Z);
                     var ends = Ends(c);
                     if (into != null && !ends.Contains(into)) continue;
-                    var spin = new Dictionary<int, double>(); var slow = c.StartsWith("horizonshulls:gearbox-") ? BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)) : null;
+                    var spin = new Dictionary<int, double>();
                     foreach (var f in ends)
                     {
                         // Two gears that mesh at a corner, and the two ends of a straight shaft, both turn opposite ways seen from outside.
                         // In a cross gear three shafts run through each other and turn alike, each about its own length: the two ends of one look opposite ways, so from outside they seem to turn opposite ways.
                         if (into != null && c == "horizonshulls:crossgear") spin[f.Index] = -s * Sense(into) * Sense(f);
-                        else spin[f.Index] = into == null ? s : f == into ? -s : slow == null ? s : f == slow ? s / BlockGearbox.Ratio : s * BlockGearbox.Ratio;
+                        else spin[f.Index] = into == null ? s : f == into ? -s : s * Pace(c, f) / Pace(c, into);
                         if (f != into) todo.Enqueue((p.AddCopy(f), f.Opposite, spin[f.Index]));
                     }
                     found.turning[(p.X, p.Y, p.Z)] = (shaft, spin);
                     if (c.StartsWith("horizonshulls:engine-")) { shaft.Engines.Add(p); shaft.Paces.Add(Math.Abs(s)); }
-                    else if (c.StartsWith("game:angledgears-") || c == "horizonshulls:crossgear" || c.StartsWith("horizonshulls:gearbox-")) shaft.Gears++;
+                    else if (c.StartsWith("game:angledgears-") || c == "horizonshulls:crossgear" || c.StartsWith("horizonshulls:gearbox-") || c.StartsWith("horizonshulls:nacelle-")) shaft.Gears++;
                     else if (c.StartsWith("horizonshulls:propeller-"))
                     {
                         var side = BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1));

@@ -60,12 +60,12 @@ namespace HorizonsHulls.Overview
         public static List<Line> Table(OverviewReport r, System.Func<string, string> name, bool air)
         {
             var t = new List<Line>(); void H(string key) => t.Add(new(L("over-" + key), Heading: true)); void A(string key, string v, bool bad = false) => t.Add(new(L("over-" + key), v, Bad: bad));
-            bool x = r.Bow is "east" or "west"; double Side(float[] b, int i) => b[i + 3] - b[i]; string Len(double v) => Num(v, Math.Abs(v - Math.Round(v)) < .3 ? "0" : "0.0"); bool bag = r.MostLift > 0; string Both(int i) => bag ? L("over-hull-and-all", Len(Side(r.Hull, i)), Len(Side(r.All, i))) : L("over-blocks-long", Len(Side(r.Hull, i)));
+            bool x = r.Bow is "east" or "west"; double Side(float[] b, int i) => b[i + 3] - b[i]; string Len(double v) => Num(v, Math.Abs(v - Math.Round(v)) < .3 ? "0" : "0.0"); bool lifted = r.MostLift > 0, bag = r.MostLift > r.MostRotors + .5; string Both(int i) => bag ? L("over-hull-and-all", Len(Side(r.Hull, i)), Len(Side(r.All, i))) : L("over-blocks-long", Len(Side(r.Hull, i)));
             H("size"); A("length", Both(x ? 0 : 2)); A("width", Both(x ? 2 : 0)); A("height", Both(1)); A("blocks", Num(r.Blocks, "#,0"));
             H("weight"); A("empty", Kg(r.Empty)); A("load", Kg(r.Load)); A("weighs", Kg(r.Weighs));
-            if (bag)
+            if (lifted)
             {
-                H("lift"); if (r.Ship != null) A("lift-now", Kg(r.LiftNow)); A("lift-most", Kg(r.MostLift));
+                H("lift"); if (r.Ship != null && bag) A("lift-now", Kg(r.LiftNow)); if (bag) A("lift-most", Kg(r.MostLift - r.MostRotors)); if (r.MostRotors > 0) A("lift-rotors", Kg(r.MostRotors));
                 if (r.CanFly) { A("takeoff", Kg(r.MostTakeoff)); A("cargo", Kg(r.Left(true)), r.Left(true) < 0); } t.Add(new(L("over-air", Num(r.Outside, "0"), Num(r.Height, "0")), ""));
             }
             H("water"); A("draught", L("over-blocks-long", Num(r.Draught))); if (r.Floats) A("freeboard", L("over-blocks-long", Num(r.Freeboard)), r.Freeboard < AtlasCore.Physics.Hydrostatics.Spare); if (r.Floats && r.Stands) A("cargo", Kg(Math.Max(0, r.Room)), r.Room <= 0);
