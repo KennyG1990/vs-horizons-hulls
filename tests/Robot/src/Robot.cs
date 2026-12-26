@@ -35,6 +35,8 @@ namespace HullsRobot
                 catch (Exception e) { sapi.Logger.Notification("[robot] FAIL exception " + e); run = null; Log($"DONE"); }
             }, 20);
             if (Environment.GetEnvironmentVariable("HULLSROBOT_PLAYER") == "server") api.Event.PlayerNowPlaying += p => { int i = 0; var bar = p.InventoryManager.GetHotbarInventory(); foreach (var (code, n) in new[] { ("rock-granite", 4), ("ingot-copper", 3) }) { bar[i].Itemstack = Stack("game:" + code, n); bar[i++].MarkDirty(); } if (sapi.World.GetItem(new AssetLocation("ropewerks:coil-flax")) is { } coil) { bar[i].Itemstack = new ItemStack(coil); bar[i].Itemstack.Attributes.SetDouble("blocks", 12); bar[i].MarkDirty(); } };
+            // Two players fly in the same light breeze every time. What the weather happens to be would throw the ship against the jetty one day and not the next.
+            if (Environment.GetEnvironmentVariable("HULLSROBOT_PLAYER") == "server") Blow(_ => new Vec3d(1.5, 0, .4));
             // The server counts the cargo all the time, wherever it is: in bags, aboard, ashore or lying about.
             if (Environment.GetEnvironmentVariable("HULLSROBOT_PLAYER") == "server") { string said = ""; api.Event.RegisterGameTickListener(_ =>
             {
