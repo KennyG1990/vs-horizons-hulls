@@ -81,9 +81,10 @@ namespace HullsRobot
         public override void Dispose() { harmony?.UnpatchAll("hullsrobot"); me = null; }
 
         /// <summary>The headless window never grabs the mouse, so the pointer has to rest on the crosshair for clicks to go where the player looks.</summary>
+        bool aside;          // out of the way of dials that explain themselves when they are pointed at
         void Centre()
         {
-            foreach (var (name, v) in new[] { ("MouseCurrentX", capi.Render.FrameWidth / 2), ("MouseCurrentY", capi.Render.FrameHeight / 2) })
+            foreach (var (name, v) in new[] { ("MouseCurrentX", aside ? 3 : capi.Render.FrameWidth / 2), ("MouseCurrentY", aside ? 3 : capi.Render.FrameHeight / 2) })
             {
                 var t = game.GetType(); var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
                 if (t.GetField(name, flags) is { } f) f.SetValue(game, v); else t.GetProperty(name, flags)?.SetValue(game, v);
