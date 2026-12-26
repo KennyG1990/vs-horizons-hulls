@@ -141,6 +141,31 @@ namespace HullsRobot
             // a calm, and something in the way
             b.IsAnchored = true; dir = new(); foreach (var t in Wait(1.5)) yield return t; double still = head.Yaw; foreach (var t in Wait(2)) yield return t; Check("in a calm it stays as it is", Math.Abs(head.Yaw - still) < 1e-6 && head.Wind < .01, $"wind {head.Wind * 100:0} %"); b.SetBlock(9, 10, 6, "horizonshulls:planking-oak"); yield return .3; Check("something in the way is noticed", head.Blocked(4) && !head.Blocked(1), $"a board two blocks beside it: four lengths blocked {head.Blocked(4)}, one length {head.Blocked(1)}"); Clear(); yield return .2;
         }
+        /// <summary>Whatever the turning sails strike shreds them, from the tips inward: a board of the ship, a rock she lies beside, something that hangs there.</summary>
+        IEnumerable<double> Shredded()
+        {
+            Gale(double.NaN); Clear(); double blow = 9; Vec3d dir = new(-1, 0, 0); Blow(_ => dir * blow); yield return .2; var ba = sapi.World.BlockAccessor; var who = Person("miller", 990014); var b = Barge(60, .4, 13); yield return 1; b.IsAnchored = true;
+            b.SetBlock(5, 5, 6, "ropewerks:winch-south"); b.SetBlock(6, 5, 6, "game:woodenaxle-we"); b.SetBlock(7, 5, 6, "game:angledgears-wu"); for (int y = 6; y < 10; y++) b.SetBlock(7, y, 6, "game:woodenaxle-ud"); b.SetBlock(7, 10, 6, "horizonshulls:millhead"); yield return 1;
+            var at = atlas.LivePos(b.Id, 7, 10, 6); var head = ba.GetBlockEntity(at)?.GetBehavior<HorizonsHulls.MillHead>(); var winch = ba.GetBlockEntity(atlas.LivePos(b.Id, 5, 5, 6)) as WinchEntity; var sail = sapi.World.GetItem(new AssetLocation("game:sail")); if (head == null) { Check("a mill head stands aboard", false, $"none"); yield break; }
+            void Sew(int n) { for (int i = 0; i < 6 && head.Sails < n; i++) { who.Slot.Itemstack = new ItemStack(sail, 4); head.Block.OnBlockInteractStart(sapi.World, who.Player, new BlockSelection { Position = at, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, .5, .5) }); } }
+            int Cloth() => sapi.World.LoadedEntities.Values.OfType<EntityItem>().Sum(e => e.Itemstack?.Collectible.Code.Path == "sail" ? e.Itemstack.StackSize : 0);
+            // a place on the circle the tips run through, so far out to the side of the hub and in the plane of the sails, on the ship's grid
+            Vec3d On(double r) { double x = Math.Cos(head.Yaw), z = Math.Sin(head.Yaw); return new Vec3d(7.5 + .75 * x - z * r, 10.5, 6.5 + .75 * z + x * r); }
+            IEnumerable<double> Wait(double sec) { for (double t = 0; t < sec; t += .25) yield return .25; }
+            Sew(4); foreach (var t in Wait(12)) yield return t; double full = winch.Power.Turns; Check("with room all round it keeps its sails", head.Sails == 4 && full > 5, $"{head.Sails} lengths, {full:0} turns a minute, wind {head.Wind * 100:0} %");
+            foreach (var (what, r) in new[] { ("a board of the ship herself", 3.0), ("a rock she lies beside", 4.0), ("a stone that hangs there", 2.0) })
+            {
+                Sew(4); foreach (var t in Wait(1.5)) yield return t; int had = head.Sails, lay = Cloth(); var p = On(r); var w = b.LocalToWorld(p); ISubGridBody stone = null; var cell = new Vec3i((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z)); var rock = new BlockPos((int)Math.Floor(w.X), (int)Math.Floor(w.Y), (int)Math.Floor(w.Z), 0);
+                if (what.Contains("board")) b.SetBlock(cell.X, cell.Y, cell.Z, "horizonshulls:planking-oak"); else if (what.Contains("rock")) ba.SetBlock(h.Id("game:rock-granite"), rock); else { stone = atlas.CreateBody("stone", w); stone.SetBlock(0, 0, 0, "game:rock-granite"); stone.IsAnchored = true; Place(stone, stone.Position + (w - stone.LocalToWorld(new Vec3d(.5, .5, .5)))); }
+                double t0 = 0; while (head.Sails == had && t0 < 5) { yield return .05; t0 += .05; } yield return .3; int left = head.Sails, got = Cloth() - lay; foreach (var t in Wait(6)) yield return t; double turns = winch.Power.Turns;
+                Check($"{what}, {r:0} blocks out, shreds the sails that reach it", had == 4 && left < r && left >= r - 2 && head.Sails == left && got == (4 - left) * 2 && t0 < 1, $"after {t0:0.00} s {left} of {had} lengths are left, {got} pieces of cloth lie about, then {turns:0} turns a minute");
+                if (stone != null) atlas.RemoveBody(stone.Id); else if (what.Contains("rock")) ba.SetBlock(0, rock); else b.SetBlock(cell.X, cell.Y, cell.Z, "game:air"); yield return .3;
+            }
+            // the game's own windmill aboard: she is carried against a cliff
+            b.SetBlock(7, 10, 6, "game:air"); for (int y = 5; y < 10; y++) b.SetBlock(7, y, 6, "game:air"); yield return .5; b.SetBlock(6, 10, 6, "game:woodenaxle-we"); b.SetBlock(7, 10, 6, "game:windmillrotor-wood-east"); yield return 1; var rotor = ba.GetBlockEntity(at)?.GetBehavior<BEBehaviorWindmillRotor>(); var len = typeof(BEBehaviorWindmillRotor).GetField("sailLength", (BindingFlags)62); if (rotor == null) { Check("the game's windmill stands aboard", false, $"{ba.GetBlock(at).Code}, {ba.GetBlockEntity(at)?.GetType().Name}"); yield break; } len.SetValue(rotor, 4); foreach (var t in Wait(4)) yield return t; int kept = rotor.SailLength;
+            var c = b.LocalToWorld(new Vec3d(7.5, 10.5, 9.5)); var cliff = new BlockPos((int)Math.Floor(c.X), (int)Math.Floor(c.Y), (int)Math.Floor(c.Z), 0); ba.SetBlock(h.Id("game:rock-granite"), cliff); foreach (var t in Wait(2.5)) yield return t; Check("the game's own windmill aboard loses its sails on a cliff as well", kept == 4 && rotor.SailLength is 1 or 2, $"{kept} lengths, a rock three blocks out leaves {rotor.SailLength}"); ba.SetBlock(0, cliff);
+            var sw = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 300; i++) atlas.RoomToTurn(at, new Vec3d(.5, .5, .5), new Vec3d(1, 0, 0), 5.4); Check("looking round costs next to nothing", sw.Elapsed.TotalMilliseconds / 300 < .3, $"{sw.Elapsed.TotalMilliseconds / 300:0.000} ms for the longest sails aboard, twice a second"); Clear(); yield return .2;
+        }
         /// <summary>The same head on a mast on land, put on by hand.</summary>
         IEnumerable<double> HeadedAshore()
         {

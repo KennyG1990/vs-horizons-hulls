@@ -72,7 +72,7 @@
  "blockdesc-burner": "Heats the air in the balloon on the same ship. Hot air is lighter than cold air, and that is all that lifts an airship.",
  "blockdesc-engine-*": "Turns the shaft that leaves it at the back, away from where you look when placing it. Lead the shaft to a propeller with wooden axles, and around corners with angled gears.",
  "blockdesc-propeller-*": "Three blocks across, so give it room. Pushes towards where you look when placing it. Connect it to a steam engine with wooden axles and angled gears.",
- "blockdesc-millhead": "Stands on top of an upright wooden axle and turns it. The vane behind it keeps the sails in the wind, whichever way the ship lies. Put sails on it as on a windmill. Needs free room on every side, as far as the sails reach.",
+ "blockdesc-millhead": "Stands on top of an upright wooden axle and turns it. The vane behind it keeps the sails in the wind, whichever way the ship lies. Put sails on it as on a windmill. Needs free room on every side, as far as the sails reach. What they strike tears them off, from the tips inward.",
  "blockdesc-plywood-*": "Boards sawn as thin as a finger and glued crosswise, one centimetre in all, on a few laths. How much it weighs depends on the wood. Keeps water out.",
  "blockdesc-sheet-*": "A sheet one millimetre thick, riveted to a light frame. Solid metal this size would weigh almost eight tonnes. Keeps water out.",
  "blockdesc-wicker": "Woven from reeds over a frame of sticks. A block of it weighs 8 kg. It lets water through, so it is no hull for a boat.",
