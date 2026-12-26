@@ -58,7 +58,8 @@ namespace HullsHarbour
             var sp = sapi.World.DefaultSpawnPosition.AsBlockPos;
             sapi.WorldManager.LoadChunkColumnPriority((sp.X - 40) / 32, (sp.Z - 60) / 32, (sp.X + PoolL + 60) / 32, (sp.Z + 60) / 32, new ChunkLoadOptions
             {
-                KeepLoaded = true,
+                // Only where nobody plays: a test server. Land that is kept by force leaves its edges unfinished, and the game's loading thread then runs in circles for as long as the game is on.
+                KeepLoaded = sapi.Server.IsDedicated,
                 OnLoaded = () =>
                 {
                     byte[] saved = sapi.WorldManager.SaveGame.GetData("hullsharbour.y");
