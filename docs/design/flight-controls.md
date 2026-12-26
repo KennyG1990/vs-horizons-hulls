@@ -1,6 +1,6 @@
 # Controls that stay put, and holds
 
-Asked for by Ken on 2026-12-24, after flying the airship. Built on 2026-12-25, except nose and heel trim. The feel is still to be tuned in flight.
+Requested on 2026-12-24, after flying the airship. Built on 2026-12-25, except nose and heel trim. The feel is still to be tuned in flight.
 
 **Goal:** set the ship up, take your hands off, walk about on deck, and it keeps doing what you set.
 

@@ -1,6 +1,6 @@
 # Beacon: find your way home
 
-Asked for by Ken on 2026-12-24: a block at the base, a block on the ship, like a VOR. A plan, nothing here is built yet. All numbers are first guesses.
+Requested on 2026-12-24: a block at the base, a block on the ship, like a VOR. A plan, nothing here is built yet. All numbers are first guesses.
 
 **Goal:** fly far, in fog or at night, and still find home without opening the map.
 

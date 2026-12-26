@@ -1,6 +1,6 @@
 # Balloons, nacelles, and propellers that lift
 
-Asked for by Ken on 2026-12-24, widened on 2026-12-25. A plan. What flies today: one airship in real air, 2.1 tonnes under a balloon of 9,200 blocks.
+Requested on 2026-12-24, widened on 2026-12-25. A plan. What flies today: one airship in real air, 2.1 tonnes under a balloon of 9,200 blocks.
 
 **Goal:** many ways to stay up, combined by the player like parts of a kit. Nothing is faked: [real air](https://github.com/KennyG1990/vs-atlas-core/issues/63) carries, holds back and pushes everything.
 

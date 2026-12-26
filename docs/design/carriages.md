@@ -1,6 +1,6 @@
 # Carriages
 
-Asked for by Ken on 2026-12-25, for later. Needs the [harness](draft-animals.md) first. A plan, nothing here is built yet. All numbers are first guesses.
+Requested on 2026-12-25, for later. Needs the [harness](draft-animals.md) first. A plan, nothing here is built yet. All numbers are first guesses.
 
 **Goal:** build a carriage or a wagon from blocks, hitch animals to it and drive it along your road with people, chests and a workshop aboard.
 

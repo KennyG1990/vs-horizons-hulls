@@ -1,6 +1,6 @@
 # Ship overview: know your ship without guessing
 
-Asked for by Ken on 2026-12-25. Built and checked on the server the same day, not looked at in the real game yet. Wanted: a 3D view of the ship to turn and move, with its weight and balance, its size, its takeoff weight, where to hook up a load, and where to put a certain amount of weight.
+Requested on 2026-12-25. Built and checked on the server the same day, not looked at in the real game yet. Wanted: a 3D view of the ship to turn and move, with its weight and balance, its size, its takeoff weight, where to hook up a load, and where to put a certain amount of weight.
 
 **Goal:** you see what your ship weighs, what carries it, how it will hang, and where the next crate goes. Before launching as well as in the air.
 
