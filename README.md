@@ -16,6 +16,8 @@ No flying mount. No teleport. No "press F to fly". This is a real airship in a g
 
 - **Build it out of blocks. Any shape you like.** Then walk around on it while it flies. Cook dinner on deck. Work at your forge. Keep your whole workshop aboard, 80 blocks above the mountains.
 - **Fly it yourself.** A helm, a throttle, a rudder and six real instruments: airspeed, artificial horizon, altitude (MSL and AGL), turn and slip, compass, climb. Too lazy? Build the clockwork steersman and let it hold your course.
+- **Carve your own wings and rotors.** There is no list of propellers to pick from. You shape a blade out of wood, sixteenth by sixteenth, and the mod measures it: how it is curved, how thick it is, at what angle it stands. Then it flies like that shape flies. Good blade, good lift. Bad blade, good luck. **Make one heavier than the other and the thing shakes itself to pieces.**
+- **Balloon, rotors, or both.** Hang nacelles on stub wings, put four rotors on them, close rings round the blades, and lift off without any balloon at all.
 - **Bring your friends.** Everybody aboard can walk, work and look down.
 - **Every block weighs what it really weighs.** Oak is heavier than kapok. Iron is heavier than everything. Look your ship over in 3D and see its balance, its lift and what it can still carry.
 - **Not into flying? Carve a boat.** Work a log with an adze until it is hollow, push it into the water, and it floats, because that is what hollow logs do.
@@ -25,6 +27,7 @@ No flying mount. No teleport. No "press F to fly". This is a real airship in a g
 |---|---|
 | ![Flying past a mountain](docs/media/flyby.gif) | ![The six instruments at the helm](docs/media/gauges.png) |
 | ![The ship in 3D with its weight and balance](docs/media/overview.png) | ![Walking the deck in flight](docs/media/deck.png) |
+| ![A deck that flies on four rotors in rings, without a balloon](docs/media/rotors.png) | ![A nacelle with a rotor on the side of an airship](docs/media/nacelle.png) |
 
 Everything you see here was recorded in the running game.
 
@@ -90,10 +93,10 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 
 | File | What it is |
 |---|---|
-| [Atlas Core 0.3.0-rc.3](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.3) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | This mod |
-| [Harbour 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
-| [RopeWerks 0.1.0-rc.3](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.3) | Ropes, winches and drawbridges. Not required, but you want it. |
+| [Atlas Core 0.3.0-rc.4](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.4) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | This mod |
+| [Harbour 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [RopeWerks 0.1.0-rc.4](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.4) | Ropes, winches and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
 
@@ -113,9 +116,29 @@ Press `E`. In the inventory is a tab named **Horizons & Hulls** with every part.
 4. **For an airship:** a **burner** amidships, and above it a **balloon**: a hollow shell of balloon cloth, open at the bottom over the burner. Tie it down with rigging rope, or with real ropes from RopeWerks.
 5. **To push it along:** a **steam engine**, wooden axles from it to the stern, angled gears around the corners, and a **propeller** at the end.
 
+6. **To carry more:** let rotors help the balloon. See below.
+
 **How big a balloon?** Bigger than you think. A block of hot air lifts about 0.3 kg. A ship of two and a half tonnes wants nine thousand blocks of air. So build the ship light: kapok plywood weighs 5 kg a block, oak planking 45.
 
 **Before you launch, right-click the helm.** The ship overview shows what it weighs, what it can lift, where it balances and where a counterweight goes.
+
+### Your first rotors
+
+A deck that takes off without a balloon. Creative world, dry land, about half an hour.
+
+1. **The deck.** Kapok plywood, nineteen blocks long and three wide. A **capstan** in the middle, and a **helm**.
+2. **The power.** Seven blocks from the middle, on the centre line, a **cross gear**. Right behind it a **steam engine** whose shaft runs into it. The same again seven blocks the other way.
+3. **The arms.** Onto both sides of each cross gear put **stub wings**, six in a row, and a **nacelle** on the end. Look along the deck while you do it. That is where they will point.
+4. **The heads.** On every nacelle a **gear box**, placed on its top so that the copper band looks up. On that a **rotor hub**, placed the same way.
+5. **One blade.** Six blocks of kapok planks in a row, out from one side of a hub. Take the chisel to the first block and leave a board of it: half a block wide, a sixteenth thick, its front edge two sixteenths higher than its back edge.
+6. **And the rest.** Take an **adze**, choose *Copy* with `F`, sneak and right-click the finished block. Now hold the right mouse button on the others until they look the same. The blade across from it: walk round to its side and do the same, and it comes out turned round. For the hubs on the other side of the deck choose *Mirror*, because those turn the other way.
+7. **Right-click each hub.** It takes the blades up and tells you what they are: how long, how thick, at what angle, and whether they are in balance.
+8. **Rings.** Right-click each hub with ring pieces in your hand. Plain flat boards need them: in the stronger stream they lift nearly twice as much. And the first bump costs you a ring and not a blade.
+9. Capstan, helm, `Space`.
+
+It does not lift? Look at the helm: *Too heavy to fly* tells you what is missing. It goes down instead of up? The blades stand the wrong way round. The front edge has to be the high one, and which one is in front depends on the way the hub turns.
+
+**Wings, fins and keels** work the same way, with a **wing root** on the side of the ship and any wing you like built out from it. They need speed. **Ribwork** is the material for them: ribs and cloth, a tenth of the weight of wood.
 
 ### The real way, in survival
 
@@ -134,6 +157,10 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 | Burner | 4 copper plates, 2 copper rods, 4 solder bars, with hammer and soldering iron |
 | Propeller | 16 boards, wooden axle, 4 nails and strips, with hammer and chisel |
 | Steam engine | Boiler, 4 iron plates, 4 iron rods, brass plate, wooden axle, with hammer and chisel |
+| Rotor hub | 4 boards, wooden axle, 8 nails and strips, with hammer and chisel |
+| Gear box, nacelle or cross gear | Angled gears, wooden axle, boards, nails and strips, with hammer and chisel |
+| Ribwork, 4 blocks | 1 linen, 12 sticks, 2 fat |
+| Ring, 4 pieces | 2 linen, 4 sticks, 2 rope. A ring thirteen blocks across takes 21 |
 | Instrument board | Brass plate, rusty gear, 8 boards, 2 brass nails and strips |
 | Clockwork steersman | 2 brass plates, 2 rusty gears, 2 copper rods, 8 boards, 2 brass nails and strips |
 
@@ -183,13 +210,13 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## What comes next
 
-**Rotors.** Shape a blade out of wood, put two or four of them on a hub, and let the engine carry half the weight. Your blade, your curve, your problem if they are not balanced. [The plan](https://github.com/KennyG1990/vs-horizons-hulls/blob/holds-and-gauges/docs/design/blades-you-shape.md)
+**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/holds-and-gauges/docs/design/blades-you-shape.md)
 
 ---
 
 ## For the curious
 
-[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.2/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.3/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.2/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.2/docs/NORTH-STAR.md)
+[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.3/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.4/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.3/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.3/docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 
