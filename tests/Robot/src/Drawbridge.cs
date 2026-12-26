@@ -142,6 +142,31 @@ namespace HullsRobot
 
         // the brake at every angle for a minute, then off
         /// <summary>The brake comes off, and the weight of the bridge pulls the chain off the drum. It has to stay tight all the way down.</summary>
+        /// <summary>A bridge whose winch has a windmill on its shaft: out of gear it comes down slowly by its own weight, in gear the mill pulls it up again. Twice, and once stopped half way.</summary>
+        IEnumerable<double> Milled()
+        {
+            Clear(); Blow(_ => new Vec3d()); Gale(.6); yield return .1; var ba = sapi.World.BlockAccessor;
+            foreach (var (what, boards, tail) in new[] { ("a light bridge with a counterweight", Halves, StoneTail), ("a heavy one with a counterweight of iron", Boards, IronTail), ("a light one without", Halves, NoTail) })
+            {
+                var b = Span(40, 0, boards, tail, up: 78); var r = Chain(b, 1); var w = b.Winches[0].At; var who = b.Winches[0].By; ba.SetBlock(h.Id("game:windmillrotor-wood-north"), w.AddCopy(0, 0, -6)); string why = ""; var axle = sapi.World.GetBlock(new AssetLocation("game:woodenaxle-ns")); bool put = true; for (int z = -5; z < 0; z++) put &= axle.TryPlaceBlock(sapi.World, who.Player, new ItemStack(axle), new BlockSelection { Position = w.AddCopy(0, 0, z), Face = BlockFacing.UP, HitPosition = new Vec3d(.5, 0, .5) }, ref why); yield return .5;
+                var len = typeof(Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor).GetField("sailLength", (System.Reflection.BindingFlags)62); var rotor = ba.GetBlockEntity(w.AddCopy(0, 0, -6))?.GetBehavior<Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor>(); void Sails() { if (rotor != null) len.SetValue(rotor, 4); } Sails(); var winch = ba.GetBlockEntity(w) as WinchEntity; ((BlockWinch)ba.GetBlock(w)).tryConnect(sapi.World, who.Player, w, WinchPower.End((BlockWinch)ba.GetBlock(w))); ((BlockWinch)ba.GetBlock(w)).tryConnect(sapi.World, who.Player, w, WinchPower.End((BlockWinch)ba.GetBlock(w)).Opposite); yield return 1;
+                Check($"{what}: the windmill is on the winch", rotor != null && winch?.Power is { Joined: true }, $"axle {put} {why}, rotor {rotor != null}, joined {winch?.Power?.Joined}"); if (winch?.Power is not { Joined: true }) { Unbuild(b); continue; }
+                void Lever(bool shift) { who.Body.Controls.Sneak = who.Body.Controls.ShiftKey = shift; Click(b, 0); who.Body.Controls.Sneak = who.Body.Controls.ShiftKey = false; }
+                // Real time here, for the mill turns with the game's own clock.
+                for (int k = 0; k < 2; k++)
+                {
+                    double t = 0, fast = 0, sag = 0, from = b.Up; Lever(true); bool loose = !winch.Braked && !winch.Winding; var log = new System.Text.StringBuilder(); while (b.Up > .5 && t < 25) { if ((int)(t * 10 + .5) % 10 == 0) log.Append($" {b.Up:0}/{r.Length:0.0}/{Sags(r):0.00}/{r.Tension / 1000:0.0}"); yield return .1; t += .1; fast = Math.Max(fast, b.Deck.AngularVelocity.Length() * 7.5); if (t > .3 && b.Up > 2) sag = Math.Max(sag, Sags(r)); } double down = t; yield return 2; double lies = r.Length; Log($"{what}: degrees/out/sag/kN every second:{log}");
+                    Check($"{what}: out of gear it comes down slowly by itself, and the chain follows it", loose && b.Up < .5 && down is > 4 and < 18 && fast < 2.6 && sag < (tail == NoTail ? .1 : 1.2), $"from {from:0} degrees in {down:0.0} s, its end never faster than {fast:0.0} blocks/s, chain {sag:0.00} off the straight line, {lies:0.0} out");
+                    // Six tons on one chain are all a winch can hold, and so all it pulls. It does not tear anything over that.
+                    if (tail == NoTail) { Click(b, 0); Click(b, 0); t = 0; while (winch.Winding && t < 30) { Sails(); yield return .5; t += .5; } Check($"{what}: too heavy for one chain, so the winch locks and nothing tears", winch.Gear == 0 && atlas.Ropes.Contains(r), $"after {t:0} s, pulls {r.Tension / 9810:0.0} t"); break; }
+                    if (k == 1) { yield return 3; Check($"{what}: and then the chain stays where it is", Math.Abs(r.Length - lies) < .3, $"{lies:0.0}, then {r.Length:0.0}"); }
+                    Click(b, 0); bool still = winch.Gear == 0; Click(b, 0); bool geared = still && winch.Gear == 1; t = 0; double turns = 0; while (winch.Winding && t < 90) { Sails(); yield return .5; t += .5; turns = Math.Max(turns, winch.Power.Turns); } Check($"{what}: in gear the mill pulls it up again, and the brake goes on by itself", geared && b.Up > 74 && winch.Gear == 0 && r.Tension < 70000, $"in {t:0} s to {b.Up:0} degrees at up to {turns:0} turns a minute, brake {winch.Braked}, bears {r.Tension / 9810:0.0} t");
+                }
+                if (tail != NoTail) { Lever(true); while (b.Up > 40) yield return .05; Lever(false); yield return 1; double at = b.Up; yield return 3; Check($"{what}: a click stops it half way", winch.Braked && Math.Abs(b.Up - at) < 4 && at > 25, $"at {at:0} degrees, still {b.Up:0} three seconds later, brake {winch.Braked}"); }
+                for (int z = -6; z < 0; z++) ba.SetBlock(0, w.AddCopy(0, 0, z)); Unbuild(b); yield return .2;
+            }
+            gale = double.NaN;
+        }
         IEnumerable<double> Creeping()
         {
             Clear(); Blow(_ => new Vec3d()); yield return .1; foreach (double up in new[] { 60.0, 79 })
@@ -170,7 +195,7 @@ namespace HullsRobot
             {
                 var b = Span(40, 0, Halves, up: up); var r = Chain(b, 1); Settle(b); Run(4); double u0 = b.Up, l0 = r.Length, off = 0; Run(60, () => off = Math.Max(off, Math.Abs(b.Up - u0))); bool slept = b.Deck.IsSleeping;
                 Check($"the brake holds it at {up:0} degrees for a minute", off < .1 && Math.Abs(r.Length - l0) < .001, $"never more than {off:0.000} degrees off, chain {r.Length - l0:0.0000} longer, bears {r.Tension / 9810:0.00} t, asleep {slept}"); yield return .05;
-                double t0 = clock, fast = 0, deep = 0, hop = 0; Click(b, 0); bool down = false; Run(25, () => { fast = Math.Max(fast, b.Deck.AngularVelocity.Length() * 7.5); deep = Math.Min(deep, b.End.Y - b.Y); if (!down && b.Up < .3) { down = true; t0 = clock - t0; } else if (down) hop = Math.Max(hop, b.Up); });
+                double t0 = clock, fast = 0, deep = 0, hop = 0; Click(b, 0); bool down = false; Run(40, () => { fast = Math.Max(fast, b.Deck.AngularVelocity.Length() * 7.5); deep = Math.Min(deep, b.End.Y - b.Y); if (!down && b.Up < .3) { down = true; t0 = clock - t0; } else if (down) hop = Math.Max(hop, b.Up); });
                 Check($"brake off at {up:0} degrees: it falls onto the far bank and stays there", down && Math.Abs(b.Up) < .2 && deep > -.05 && b.Deck.IsSleeping && atlas.Ropes.Contains(r), $"down after {t0:0.0} s, end at {fast:0.0} blocks/s, never deeper than {-deep:0.000}, hopped {hop:0.0} degrees, now {Where(b)}, chain {r.Length:0.0} out");
                 Unbuild(b); yield return .05;
             }
@@ -222,8 +247,8 @@ namespace HullsRobot
             foreach (var e in folk) e.Die(EnumDespawnReason.Removed); Unbuild(b); yield return .3;
 
             // their weight on a deck that hangs in its chain
-            b = Span(40, 0, Halves, StoneTail, up: 15); r = Chain(b, 1); Settle(b); Run(5); double before = r.Tension; bool slept = b.Deck.IsSleeping; folk.Clear(); foreach (var (code, x, z) in new[] { ("villager", 5.5, 1.0), ("villager", 6.5, 3.0), ("deer-moose-", 6.0, 2.0) }) folk.Add(Come(b.Deck, code, new Vec3d(x, .5, z))); yield return 2.5;
-            double kgm = folk.Sum(e => (e is EntityHumanoid ? 80 : e.Properties.Weight) * (e.Pos.X - b.Pivot.X)), more = (r.Tension - before) / 9810, book = kgm / b.Arm(r) / 1000; Check("two people and a moose on a hanging deck: the chain feels them", slept && Math.Abs(more - book) < book * .1 + .005, $"{before / 9810:0.000} t before, {r.Tension / 9810:0.000} t with them, {more:0.000} more, worked out {book:0.000} for {folk.Sum(e => e is EntityHumanoid ? 80 : e.Properties.Weight):0} kg");
+            b = Span(40, 0, Halves, StoneTail, up: 15); r = Chain(b, 1); Settle(b); Run(5); double before = r.Tension; bool slept = b.Deck.IsSleeping; folk.Clear(); foreach (var (code, x, z) in new[] { ("villager", 5.5, 1.0), ("villager", 6.5, 3.0), ("deer-moose-", 6.0, 2.0) }) folk.Add(Come(b.Deck, code, new Vec3d(x, .5, z))); yield return 2.5; double pulls = 0; for (int i = 0; i < 40; i++) { yield return .05; pulls += r.Tension / 40; }
+            double kgm = folk.Sum(e => (e is EntityHumanoid ? 80 : e.Properties.Weight) * (e.Pos.X - b.Pivot.X)), more = (pulls - before) / 9810, book = kgm / b.Arm(r) / 1000; Check("two people and a moose on a hanging deck: the chain feels them", slept && Math.Abs(more - book) < book * .1 + .005, $"{before / 9810:0.000} t before, {pulls / 9810:0.000} t with them, {more:0.000} more, worked out {book:0.000} for {folk.Sum(e => e is EntityHumanoid ? 80 : e.Properties.Weight):0} kg");
             foreach (var e in folk) e.Die(EnumDespawnReason.Removed); Unbuild(b); yield return .3;
             // somebody down on the ledge when it comes down on them
             b = Span(40, 0, Halves, up: 80); var under = Come(b.Deck, "villager", new Vec3d(2, 1, 2)); { var q = b.Foot.ToVec3d().Add(7.5, .02, 2); under.Pos.SetPos(q.X, q.Y, q.Z); } float hp = under.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>()?.Health ?? 0; for (int i = 0; i < 100; i++) yield return .05;

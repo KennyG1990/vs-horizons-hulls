@@ -84,6 +84,13 @@ namespace HorizonsHulls
 
         static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments" };
 
+        /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
+        public void UseAshore(BlockPos pos)
+        {
+            if (net == null || atlas != null && atlas.TryFindAboard(pos, out _, out _)) return;
+            net.SendPacket(new UsePart { X = pos.X, Y = pos.InternalY, Z = pos.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
+        }
+
         void OnAction(EnumEntityAction action, bool on, ref EnumHandling handled)
         {
             if (!on) return;

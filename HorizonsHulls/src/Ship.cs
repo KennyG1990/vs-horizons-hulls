@@ -530,6 +530,53 @@ namespace HorizonsHulls
         }
 
         /// <summary>Air between the underside and the ground or water below it, up to 200 blocks.</summary>
+        /// <summary>
+        /// Altitude above ground level, AGL: the least air left between any part of the ship, the balloon included, and the land, trees or water right below that part.
+        /// Beside a mountain that is what matters, not what lies under the middle of the ship.
+        /// </summary>
+        public double Clearance(IBlockAccessor ba)
+        {
+            double least = Height(ba);
+            foreach (var body in balloons.Prepend(Body))
+            {
+                if (!feet.TryGetValue(body.Id, out var f) || f.Version != body.BlocksVersion) feet[body.Id] = f = (body.BlocksVersion, Feet(body), Under(body));
+                foreach (var foot in f.At) least = Math.Min(least, Below(ba, body.LocalToWorld(foot)));
+                // A thin rock under the edge of the balloon as well: every other block that the ship covers, against the game's map of the land. Looking up a column there costs next to nothing.
+                foreach (var spot in f.All) { var p = body.LocalToWorld(spot); double air = p.Y - 1 - ba.GetRainMapHeightAt((int)Math.Floor(p.X), (int)Math.Floor(p.Z)); if (air > -1 && air < least) least = Math.Max(0, air); }
+            }
+            return least;
+        }
+        readonly Dictionary<Guid, (long Version, Vec3d[] At, Vec3d[] All)> feet = new();
+
+        /// <summary>The lowest block of every other column that the ship covers.</summary>
+        static Vec3d[] Under(ISubGridBody body)
+        {
+            var low = new Dictionary<(int, int), int>(); foreach (var p in body.GetBlockPositions()) if (((p.X + p.Z) & 1) == 0 && (!low.TryGetValue((p.X, p.Z), out int y) || p.Y < y)) low[(p.X, p.Z)] = p.Y;
+            return low.Select(q => new Vec3d(q.Key.Item1 + .5, q.Value, q.Key.Item2 + .5)).ToArray();
+        }
+
+        /// <summary>The lowest block in each of five by three fields that the ship covers, seen from above.</summary>
+        static Vec3d[] Feet(ISubGridBody body)
+        {
+            var cells = body.GetBlockPositions(); if (cells.Count == 0) return Array.Empty<Vec3d>(); int x0 = int.MaxValue, x1 = int.MinValue, z0 = x0, z1 = x1; foreach (var p in cells) { x0 = Math.Min(x0, p.X); x1 = Math.Max(x1, p.X); z0 = Math.Min(z0, p.Z); z1 = Math.Max(z1, p.Z); }
+            int wide = x1 - x0 + 1, deep = z1 - z0 + 1, nx = wide >= deep ? 5 : 3, nz = 8 - nx; var low = new BlockPos[nx * nz]; double mx = (x0 + x1) / 2.0, mz = (z0 + z1) / 2.0;
+            foreach (var p in cells) { int i = (p.X - x0) * nx / wide * nz + (p.Z - z0) * nz / deep; var o = low[i]; if (o == null || p.Y < o.Y || p.Y == o.Y && Math.Abs(p.X - mx) + Math.Abs(p.Z - mz) > Math.Abs(o.X - mx) + Math.Abs(o.Z - mz)) low[i] = p; }
+            return low.Where(p => p != null).Select(p => new Vec3d(p.X + .5, p.Y, p.Z + .5)).ToArray();
+        }
+
+        /// <summary>How much air there is below a spot. The first blocks it looks at one by one, so that treetops count. Further down it takes the game's own map of the land.</summary>
+        static double Below(IBlockAccessor ba, Vec3d p)
+        {
+            var bp = new BlockPos((int)Math.Floor(p.X), (int)Math.Floor(p.Y - .05), (int)Math.Floor(p.Z), 0); int top = ba.GetRainMapHeightAt(bp.X, bp.Z);
+            for (int d = 0; d < 200 && bp.Y > 0; d++, bp.Y--)
+            {
+                if (d >= 24 && bp.Y > top) { bp.Y = top; if (top <= 0) break; }
+                if (ba.GetBlock(bp, BlockLayersAccess.MostSolid).CollisionBoxes is { Length: > 0 } || ba.GetBlock(bp, BlockLayersAccess.Fluid).IsLiquid()) return Math.Max(0, p.Y - (bp.Y + 1));
+            }
+            return 200;
+        }
+
+        /// <summary>The air below the middle of the keel.</summary>
         public double Height(IBlockAccessor ba)
         {
             var com = Body.LocalCenterOfMass;

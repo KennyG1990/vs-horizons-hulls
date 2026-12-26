@@ -1,1 +1,15 @@
-{ "type": "code", "modid": "hullsharbour", "name": "Harbour test world", "version": "0.0.1", "description": "Builds a pool with a quay, a shore, a cliff and a ready-built boat, only in worlds named atlas-ship-test...", "authors": ["Ken"], "side": "Server", "dependencies": { "game": "1.22.7", "horizonshulls": "" } }
+{
+  "type": "code",
+  "modid": "hullsharbour",
+  "name": "Harbour",
+  "version": "0.1.0-rc.2",
+  "description": "A place to practise. In a new flat creative world whose name begins with Harbour it builds a quay with an airship, a boat, chests full of parts and, with RopeWerks, a drawbridge with a windmill. Every other world stays as it is.",
+  "authors": [
+    "Moshine"
+  ],
+  "side": "Server",
+  "dependencies": {
+    "game": "1.22.7",
+    "horizonshulls": "0.1.0-rc.2"
+  }
+}
