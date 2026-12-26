@@ -1,0 +1,48 @@
+{
+ "code": "ribwork",
+ "sidesolid": {
+  "all": true
+ },
+ "sideopaque": {
+  "all": true
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 1.5,
+ "maxstacksize": 64,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/cloth",
+  "hit": "game:block/cloth",
+  "walk": "game:walk/grass",
+  "break": "game:block/cloth"
+ },
+ "heldTpIdleAnimation": "holdbothhands",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "shape": {
+  "base": "game:block/basic/cube"
+ },
+ "drawtype": "Cube",
+ "textures": {
+  "all": {
+   "base": "game:block/cloth/linen/normal1"
+  }
+ },
+ "attributes": {
+  "canChisel": true,
+  "atlasDensity": 45,
+  "atlasStrength": 5
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ }
+}

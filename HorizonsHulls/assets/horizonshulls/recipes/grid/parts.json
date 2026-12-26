@@ -1112,6 +1112,81 @@
   }
  },
  {
+  "ingredientPattern": "SLS,FSF",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 4
+   },
+   "L": {
+    "type": "block",
+    "code": "game:linen-*-down"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "ribwork",
+   "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "HNC,PPP,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "wingroot-north-right"
+  }
+ },
+ {
   "ingredientPattern": "HGC,LWA,PNP",
   "width": 3,
   "height": 3,

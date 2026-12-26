@@ -12,7 +12,7 @@ namespace HorizonsHulls
     public sealed partial class Ship
     {
         /// <summary>A hub, looked up once in a while: which blades it has, how much room they have to turn, and how far the ground is.</summary>
-        sealed class Mounted { public HubEntity Hub; public BlockPos Pos; public double Room = 99, Below = 99, Next; }
+        sealed class Mounted { public HubEntity Hub; public BlockPos Pos; public double Room = 99, Own = 99, Below = 99, Next; public (Shafts, int) For; }
         readonly Dictionary<(int, int, int), Mounted> mounted = new(); double rotorClock, mostRaised, askedMost = -9;
 
         /// <summary>The steam valve of the engines that only turn lifting rotors, from 0 to 1.</summary>
@@ -28,11 +28,20 @@ namespace HorizonsHulls
         {
             var key = (at.X, at.Y, at.Z); if (!mounted.TryGetValue(key, out var m)) mounted[key] = m = new Mounted(); if (rotorClock < m.Next) return m; m.Next = rotorClock + .5;
             m.Pos = atlas.LivePos(Body.Id, at.X, at.Y, at.Z); m.Hub = m.Pos == null ? null : api?.World.BlockAccessor.GetBlockEntity(m.Pos) as HubEntity; if (m.Hub?.Shape is not { Radius: > 0 } s) return m;
-            var n = m.Hub.Side.Normali; double reach = m.Hub.Reach; m.Room = atlas.RoomToTurn(m.Pos, new Vec3d(.5, .5, .5), new Vec3d(n.X, n.Y, n.Z), reach);
+            var n = m.Hub.Side.Normali; double reach = m.Hub.Reach; var hub = Body.LocalToWorld(Middle(at));
+            // What the ship itself leaves free only changes when she or the blades do. Land and other ships are only looked for when there are any about: that is the dear part.
+            var now = (Drive, m.Hub.Version); if (m.For != now || Near(hub, reach)) { m.Room = atlas.RoomToTurn(m.Pos, new Vec3d(.5, .5, .5), new Vec3d(n.X, n.Y, n.Z), reach); m.For = now; m.Own = m.Room; } else m.Room = m.Own;
             // Two rotors in one plane may not reach into each other.
             foreach (var shaft in Drive.All) foreach (var (other, face, _) in shaft.Rotors) if (!other.Equals(at) && face.Axis == m.Hub.Side.Axis && mounted.TryGetValue((other.X, other.Y, other.Z), out var o) && o.Hub?.Shape is { Radius: > 0 })
             { double dx = other.X - at.X, dy = other.Y - at.Y, dz = other.Z - at.Z, off = Math.Abs(dx * n.X + dy * n.Y + dz * n.Z); if (off < .9) m.Room = Math.Min(m.Room, Math.Max(1, Math.Sqrt(Math.Max(0, dx * dx + dy * dy + dz * dz - off * off)) - o.Hub.Reach)); }
-            m.Below = Below(api.World.BlockAccessor, Body.LocalToWorld(Middle(at))); return m;
+            m.Below = Below(api.World.BlockAccessor, hub); return m;
+        }
+
+        /// <summary>Whether land, a tree, a roof or another ship reaches up to a rotor there.</summary>
+        bool Near(Vec3d hub, double reach)
+        {
+            var ba = api.World.BlockAccessor; int n = (int)Math.Ceiling(reach / 3); for (int i = -n; i <= n; i++) for (int k = -n; k <= n; k++) if (ba.GetRainMapHeightAt((int)(hub.X + i * reach / n), (int)(hub.Z + k * reach / n)) > hub.Y - reach * .5 - 2) return true;
+            foreach (var b in atlas.GetAllBodies()) if (b.Id != Body.Id && !balloons.Contains(b) && b.Position.DistanceTo(hub) < reach + 2 + b.BoundingRadius) return true; return false;
         }
 
         public bool HasRotors => Drive.All.Any(s => s.Lifts && s.Engines.Count > 0);
@@ -59,16 +68,21 @@ namespace HorizonsHulls
         /// <summary>The same for this ship as it is.</summary>
         public IReadOnlyList<(BlockPos At, double Kg)> Carrying => Carriers(Drive, at => Hub(at).Hub, Body.AirDensity).ToList();
 
+        readonly Dictionary<(int, int, int), (double Kept, double Share)> lays = new();
         /// <summary>
-        /// With two or more shafts of lifting rotors the low side gets more steam and the high side less, as in every craft on four rotors. That keeps her level with a load on one side. Says by what share.
+        /// Every hub that lifts sets its own blades. The low side gets the full push, the high side less, as in every craft on several rotors. That keeps her level with a load on one side, or with one rotor that lifts less than the others.
         /// </summary>
-        double Level(Shafts.Shaft shaft, double dt)
+        void Level(double dt)
         {
-            if (!Flying || Drive.All.Count(s => s.Lifts && s.Engines.Count > 0) < 2) { leaned.Remove(shaft.Key); return 0; }
-            var at = new Vec3d(); foreach (var r in shaft.Rotors) at += Middle(r.At) * (1.0 / shaft.Rotors.Count); var c = Body.LocalCenterOfMass; var arm = Body.DirectionToWorld(new Vec3d(at.X - c.X, 0, at.Z - c.Z)); double far = Math.Sqrt(arm.X * arm.X + arm.Z * arm.Z); if (far < 1) return 0;
-            var up = Body.DirectionToWorld(new Vec3d(0, 1, 0)); var w = Body.AngularVelocity; double low = (arm.X * up.X + arm.Z * up.Z) / far, rises = (w.Z * arm.X - w.X * arm.Z) / far; leaned.TryGetValue(shaft.Key, out double kept); leaned[shaft.Key] = kept = GameMath.Clamp(kept + low * dt * .06, -.4, .4); return GameMath.Clamp(.35 * low - .7 * rises + kept, -.5, .5);
+            var all = Drive.All.Where(s => s.Lifts && s.Engines.Count > 0).SelectMany(s => s.Rotors).ToList(); if (!Flying || all.Count < 2) { lays.Clear(); return; }
+            var c = Body.LocalCenterOfMass; var up = Body.DirectionToWorld(new Vec3d(0, 1, 0)); var w = Body.AngularVelocity; double most = -9; var asks = new double[all.Count];
+            for (int i = 0; i < all.Count; i++)
+            {
+                var at = all[i].At; var key = (at.X, at.Y, at.Z); lays.TryGetValue(key, out var had); var arm = Body.DirectionToWorld(new Vec3d(at.X + .5 - c.X, 0, at.Z + .5 - c.Z)); double far = Math.Sqrt(arm.X * arm.X + arm.Z * arm.Z), low = 0, rises = 0; if (far > 1) { low = (arm.X * up.X + arm.Z * up.Z) / far; rises = (w.Z * arm.X - w.X * arm.Z) / far; }
+                double kept = GameMath.Clamp(had.Kept + low * dt * .15, -.4, .4); lays[key] = (kept, had.Share); most = Math.Max(most, asks[i] = .8 * low - 1.2 * rises + kept);
+            }
+            for (int i = 0; i < all.Count; i++) { var at = all[i].At; var key = (at.X, at.Y, at.Z); lays[key] = (lays[key].Kept, GameMath.Clamp(1 + asks[i] - most, .3, 1)); }
         }
-        readonly Dictionary<string, double> leaned = new();
 
         /// <summary>One hub for one moment.</summary>
         void Turn(BlockPos at, BlockFacing side, double hand, double w, double angle, double dt, IBlockAccessor ba, List<(Vec3d At, Vec3d Aft, double Speed)> wash, ref double load, ref double swung)
@@ -88,7 +102,7 @@ namespace HorizonsHulls
                 // Moving along, the side of the disc that meets the air lifts first and the disc leans back: that brakes the drift.
                 double tip = Math.Max(5, Math.Abs(wr) * s.Radius); push = new Vec3d(push.X - .4 * (u.X - through * push.X) / tip, push.Y - .4 * (u.Y - through * push.Y) / tip, push.Z - .4 * (u.Z - through * push.Z) / tip); push.Normalize();
                 // Down on the ground the hub lays the blades flat, or they would go on pulling for as long as they turn, and tip her over.
-                thrust *= grip; torque *= .15 + .85 * grip;
+                double bite = grip * (lays.TryGetValue((at.X, at.Y, at.Z), out var own) ? own.Share : 1); thrust *= bite; torque *= .15 + .85 * bite;
             }
             // Close above the ground the stream cannot get away, and the same turns carry more (Cheeseman and Bennett).
             if (push.Y > .8 && thrust > 0 && m.Below < 2 * s.Radius) { double near = s.Radius / (4 * Math.Max(s.Radius / 2, m.Below)); thrust /= 1 - near * near; }
@@ -104,7 +118,7 @@ namespace HorizonsHulls
             if (pulls > 20) { double a = angle * hand, c = Math.Cos(a), n = Math.Sin(a), x = (s.OffX * c - s.OffY * n) * wr * wr, y = (s.OffX * n + s.OffY * c) * wr * wr; Body.AddForce(Body.DirectionToWorld(new Vec3d(arms[0].X * x + arms[1].X * y, arms[0].Y * x + arms[1].Y * y, arms[0].Z * x + arms[1].Z * y)), hub); }
             if (Math.Abs(wr) < 1) return;
             // Whatever reaches further than there is room strikes something, and splinters.
-            if (m.Hub.Ring > 0 && m.Room < m.Hub.Reach - .3) { Lost.Add((m.Hub, m.Hub.Splinter(), hub, null)); m.Next = rotorClock + .5; return; }          // the ring takes the first blow
+            if (m.Hub.Ring > 0 && m.Room < m.Hub.Reach - .3) { Lost.Add((m.Hub, m.Hub.Splinter(), hub, null)); m.Room = 99; m.Next = rotorClock + .5; return; }          // the ring takes the first blow
             if (m.Room < s.Radius - .3) { foreach (int arm in m.Hub.Pieces.Select(p => p.Arm).Distinct().ToList()) { var gone = m.Hub.Cut(arm, m.Room); if (gone.Count > 0) Lost.Add((m.Hub, gone, hub, null)); } m.Next = 0; return; }
             if (m.Hub.Strain(wr, thrust, dt) is not { } off) return;
             var out0 = arms[off]; double turned = angle * hand, co = Math.Cos(turned), si = Math.Sin(turned); var next = arms[(off + 1) % 4]; var way = Body.DirectionToWorld(new Vec3d(out0.X * co + next.X * si, out0.Y * co + next.Y * si, out0.Z * co + next.Z * si)); var blade = s.Blades.First(b => b.Arm == off); double mid = blade.Moment / Math.Max(.1, blade.Kg);
@@ -128,7 +142,7 @@ namespace HorizonsHulls
             Body.Wake(); double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want; if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -1.2; }
             else { if (rise != 0) hold = double.NaN; else if (double.IsNaN(hold)) { hold = y + vy * 1.5; double air = Height(ba); if (air < 1.5 && asked > 0) hold = y + 3 - air; else if (air < .5 && asked < 0) { SetFlying(false); return; } } want = rise != 0 ? rise : GameMath.Clamp((hold - y) * .4, -1.2, 1.2); }
             // Down through its own stream a rotor loses its grip, so near the ground it comes down slowly.
-            if (want < -.6 && Height(ba) < 6) want = -.6; double lacks = GameMath.Clamp((want - vy) * .9, -1.5, 1.5); eased = GameMath.Clamp(eased + (want - vy) * dt * .15, -1.5, 1.5); double need = Mass * (1 + (lacks + eased) / G);
+            if (want < -.6 && Height(ba) < 6) want = -.6; double lacks = GameMath.Clamp((want - vy) * .9, -1.5, 1.5); eased = GameMath.Clamp(eased + (want - vy) * dt * .15, -1.5, 1.5); double need = Mass * (1 + (lacks + eased) / G) - Winged;
             double valve = Math.Pow(GameMath.Clamp(need / Math.Max(1, most), 0, 1.3), 1.5) + 1.5 * (need - Raised) / Math.Max(1, most); Raise += GameMath.Clamp(GameMath.Clamp(valve, 0, 1) - Raise, -dt / .6, dt / .6);
             bool ground = Body.OnGround || Body.SubmergedBlocks > 2; landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0; if (landing > .6) { SetFlying(false); Trim = 0; }
         }

@@ -208,7 +208,7 @@ namespace HullsHarbour
             return n;
         }
         /// <summary>Where the balloon has to hang so that its lift is right above the weight of the hull.</summary>
-        public const double BagMiddle = -.6;
+        public static double BagMiddle = -1;
 
         public void Fill(BlockPos at, params (string Code, int Count)[] items)
         {
