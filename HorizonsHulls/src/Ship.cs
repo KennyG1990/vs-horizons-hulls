@@ -13,7 +13,7 @@ namespace HorizonsHulls
     /// The machinery of a ship. It never sets a speed or a height: engines turn shafts, propellers push air, burners heat the air in the bag, sails and rudders
     /// deflect the wind, an anchor pulls on its rope. Weight, lift, buoyancy and drag are Atlas Core's. What the ship then does follows from all of them together.
     /// </summary>
-    public sealed class Ship
+    public sealed partial class Ship
     {
         /// <summary>On a balloon that is a body of its own and carries a ship on ropes.</summary>
         public const string BalloonTag = "horizonshulls.balloon";
@@ -21,7 +21,7 @@ namespace HorizonsHulls
         public const string OverTag = "horizonshulls.over";
         public const string BowTag = "horizonshulls.bow", FlyingTag = "horizonshulls.flying", AnchorTag = "horizonshulls.anchor", SetTag = "horizonshulls.set";
         const double G = 9.81;
-        const double EnginePower = 75e3, EngineTorque = 1200, Flywheel = 8, Fastest = 115;      // a light steam engine as good as they were ever built: one like it flew an aeroplane in 1933. Up to a thousand turns a minute
+        const double EnginePower = 112e3, EngineTorque = 1200, Flywheel = 8, Fastest = 115;      // the steam engine that flew an aeroplane in 1933: 150 horsepower, 218 kg with boiler and condensers, some 250 with water and pumps. Up to a thousand turns a minute
         const double Opening = .05;                                                  // the flap at the top of the bag lets a twentieth of the hot air out every second
         const double BurnerPower = 3e6;                                              // like a real balloon burner with both valves open
         const double PropellerSize = 3, PropellerInertia = 26;
@@ -145,11 +145,13 @@ namespace HorizonsHulls
         public static Ship From(ISubGridBody body, IAtlasPhysicsApi atlas) =>
             body.Tags.TryGetValue(BowTag, out var code) && BlockFacing.FromCode(code) is { } bow ? new Ship(body, bow, atlas) : null;
 
-        public bool HasEngine => Drive.All.Any(s => s.Propellers.Count > 0);
+        public bool HasEngine => Drive.All.Any(s => s.Propellers.Count > 0 || s.Rotors.Any(r => r.Side.IsHorizontal));
         public bool HasRudder => rudders.Count > 0;
         public bool HasSails => sails.Count > 0;
         public double Canvas => sails.Count == 0 ? 0 : sails.Average(s => s.Share);
-        public bool CanFly => burners.Count > 0 && Bags.Count > 0;
+        /// <summary>It has a balloon and something to heat it with.</summary>
+        public bool Balloon => burners.Count > 0 && Bags.Count > 0;
+        public bool CanFly => Balloon || HasRotors;
         public bool Anchored => anchor != null;
         /// <summary>Length of the anchor rope that is out, in blocks.</summary>
         public double AnchorRope => anchor?.Rope ?? 0;
@@ -231,8 +233,10 @@ namespace HorizonsHulls
 
         // ------------------------------------------------------------ one step of 25 milliseconds
 
+        ICoreServerAPI api;
         public void Work(double dt, ICoreServerAPI api)
         {
+            this.api = api; rotorClock += dt; Carry(dt);
             Look();
             LookUp(dt);
             var fwd = Forward;
@@ -280,10 +284,10 @@ namespace HorizonsHulls
         void Heat(double dt, IBlockAccessor ba)
         {
             Flame = Vent = 0;
-            if (!CanFly) { if (Flying) SetFlying(false); return; }
+            if (!Balloon) { if (HasRotors) Hover(dt, ba); else if (Flying) SetFlying(false); return; }
             if (!Flying) Aloft(dt);
             double rise = Climb != 0 ? 0 : Trim;                                       // a steady climb or sink that somebody set
-            TooHeavy = (Climb > 0 || rise > 0) && MostLift < Mass * 1.01;
+            TooHeavy = (Climb > 0 || rise > 0) && MostLift + MostRaised < Mass * 1.01;
             if (!Flying && (Climb > 0 || rise > 0) && !TooHeavy) SetFlying(true);
 
             double degrees; double warms = Bags.Sum(b => b.JoulesPerDegree), leaks = Bags.Sum(b => b.LossWatts), per = Math.Max(.1, Bags.Sum(b => b.LiftPerDegreeKg));
@@ -292,7 +296,7 @@ namespace HorizonsHulls
                 Body.Wake();
                 // A balloon answers late: many tonnes of air have to get going, and warming it takes much longer than letting it out. So the governor asks for a speed that grows with the way still to go,
                 // looks at the speed it will have once the flame or the flap has taken today's push away again, and works out which warmth makes up the difference. What pulls on the ship and is not aboard, a load on a rope or people, it feels.
-                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift - Mass) * G + drag;     // measured at the keel: the middle of the weight moves with every crate
+                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised - Mass) * G + drag;     // measured at the keel: the middle of the weight moves with every crate
                 if (Math.Abs(vy) > .3) resist += (Math.Abs(drag) / (vy * vy) - resist) * Math.Min(1, 2 * dt);
                 felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -Mass * G, Mass * G) - felt) * Math.Min(1, dt); lastClimb = vy;
                 if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -2; }
@@ -311,7 +315,7 @@ namespace HorizonsHulls
                 double up = Math.Max(1e-4, (BurnerPower * burners.Count - leaks) / warms * per * G / moves), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / moves);      // how quickly the push can grow, either way
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? up : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? up : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -.02, .02);
-                double lift = Mass + ((push + bias) * moves + resist * want * Math.Abs(want) - felt) / G;
+                double lift = Mass - Raised + ((push + bias) * moves + resist * want * Math.Abs(want) - felt) / G;
                 degrees = (lift - Lift) / per;
                 bool ground = Body.OnGround || Body.SubmergedBlocks > 2;
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;
@@ -369,14 +373,15 @@ namespace HorizonsHulls
         {
             var wash = new List<(Vec3d, Vec3d, double)>();
             steam += GameMath.Clamp(Throttle - steam, -.6 * dt, .6 * dt);
-            Thrust = 0;
+            Thrust = Raised = Shakes = 0;
             const double D = PropellerSize;
             foreach (var shaft in Drive.All)
             {
                 shafts.TryGetValue(shaft.Key, out var s);
-                double w = s.Speed, load = 0, turns = w / GameMath.TWOPI * D;          // tip travel per turn times turns, blocks per second
+                double w = s.Speed, load = 0, swung = 0;
                 foreach (var (at, side, hand) in shaft.Propellers)
                 {
+                    double pace = Math.Abs(hand), turns = w * pace / GameMath.TWOPI * D;          // tip travel per turn times turns, blocks per second
                     var hub = Body.LocalToWorld(Middle(at)); var ahead = Body.DirectionToWorld(new Vec3d(side.Normali.X, side.Normali.Y, side.Normali.Z));
                     bool wet = UnderWater(hub, ba); double rho = wet ? 1000 : Body.AirDensity;
                     var u = Body.VelocityAt(hub) - (wet ? new Vec3d() : Body.Wind);
@@ -384,19 +389,20 @@ namespace HorizonsHulls
                     // Thrust and torque of a real two- to three-bladed propeller: less thrust the faster it already moves through the air.
                     double thrust = .13 * rho * D * D * Math.Abs(turns) * (turns - inflow / 1.25);
                     double torque = .085 * rho * D * D * D / GameMath.TWOPI * (turns * Math.Abs(turns) - inflow * Math.Abs(inflow) / (1.35 * 1.35) * (turns >= 0 ? 1 : -1));
-                    load += torque;
+                    load += torque * pace; swung += PropellerInertia * pace * pace;
                     if (Math.Abs(thrust) > 5)
                     {
                         Body.AddForce(ahead * thrust, hub);
-                        Body.AddTorque(ahead * (-hand * torque));                     // whatever turns the air one way is itself pushed the other way
+                        Body.AddTorque(ahead * (-Math.Sign(hand) * torque));                     // whatever turns the air one way is itself pushed the other way
                         Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z);
                         double push = inflow * Math.Abs(inflow) + 2 * thrust / (rho * Math.PI * D * D / 4), stream = Math.Sign(push) * Math.Sqrt(Math.Abs(push)) - inflow;
                         wash.Add((hub, ahead * -1, stream));
                     }
                 }
-                double engines = 0;
-                foreach (var _ in shaft.Engines) engines += steam * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w)));
-                double rub = (steam == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + PropellerInertia * shaft.Propellers.Count;
+                foreach (var r in shaft.Rotors) Turn(r.At, r.Side, r.Hand, w, s.Angle, dt, ba, wash, ref load, ref swung);
+                double engines = 0, valve = shaft.Lifts ? Raise : steam;
+                foreach (double pace in shaft.Paces) engines += valve * pace * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w) * pace));
+                double rub = (valve == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + swung;
                 w += (engines - load) / inertia * dt;
                 double slow = rub / inertia * dt;
                 w = Math.Abs(w) <= slow ? 0 : w - Math.Sign(w) * slow;

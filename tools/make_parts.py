@@ -115,6 +115,17 @@ shape("millhead-base", *HEADBASE); shape("millhead-cap", *CAP)
 shape("millhead", *HEADBASE, *CAP, box("hub", [12.2, 6, 6], [15.2, 10, 10], "iron"), *[box(f"arm{i}", [13, 8, 7.2], [14.4, 22, 8.8], "wood", rotationOrigin=[8, 8, 8], rotationX=90 * i) for i in range(4)], *[box(f"cloth{i}", [13.5, 11, 8.8], [13.9, 21.4, 12.4], "cloth", rotationOrigin=[8, 8, 8], rotationX=90 * i) for i in range(4)])
 
 # ---- rope
+# ---- hub: a drum with four sockets on a shaft, looking north. Its blades are whatever somebody builds onto it.
+hub = [box("shaft", [6.4, 6.4, 0], [9.6, 9.6, 16], "wood"), box("drumA", [3.6, 3.6, 4.4], [12.4, 12.4, 11.6], "dark"), box("drumB", [3.6, 3.6, 4.5], [12.4, 12.4, 11.5], "dark", rotationOrigin=[8, 8, 8], rotationZ=45), box("bandA", [3.3, 3.3, 5.4], [12.7, 12.7, 6.6], "iron"), box("bandB", [3.3, 3.3, 9.4], [12.7, 12.7, 10.6], "iron"), box("cap", [5.4, 5.4, 2.6], [10.6, 10.6, 4.4], "brass"), box("nut", [6.6, 6.6, 1.6], [9.4, 9.4, 2.6], "brass")]
+for i in range(4): hub.append({"name": f"socket{i}", "from": [0, 0, 0], "to": [0, 0, 0], "faces": {}, "rotationOrigin": [8, 8, 8], "rotationZ": 90 * i, "children": [box("cheekA", [4.6, 12.4, 5.2], [5.8, 16.6, 10.8], "iron"), box("cheekB", [10.2, 12.4, 5.2], [11.4, 16.6, 10.8], "iron"), box("boltA", [4.2, 13.2, 7.4], [11.8, 14.4, 8.6], "brass"), box("boltB", [4.2, 15, 7.4], [11.8, 16.2, 8.6], "brass")]})
+shape("hub", group("turn", hub))
+# ---- gear box: the slow shaft comes out to the north, thick and banded with copper, the fast one to the south
+case = [box("caseA", [1.5, 1.5, 3], [14.5, 14.5, 13], "dark"), box("rimA", [1, 1, 3.6], [15, 15, 5], "iron"), box("rimB", [1, 1, 11], [15, 15, 12.4], "iron"), box("collar", [4.6, 4.6, 1.8], [11.4, 11.4, 3], "copper"), box("plate", [5.6, 5.6, 13], [10.4, 10.4, 14], "brass"), box("foot", [3, 0, 5], [13, 1.5, 11], "wood")]
+frame = [box(f"post{x}{z}", [x, 1.2, z], [x + 1.8, 14.8, z + 1.8], "dark") for x in (1.2, 13) for z in (1.2, 13)] + [box(f"plate{y}", [1, y, 1], [15, y + 1.2, 15], "iron") for y in (0.4, 14.4)]
+shape("crossgear", group("base", frame), group("alongz", [box("shaftz", [6.8, 6.8, 0], [9.2, 9.2, 16], "wood"), box("wheelz1", [4, 4, 3.4], [12, 12, 4.6], "brass"), box("wheelz2", [4, 4, 11.4], [12, 12, 12.6], "brass")]),
+      group("alongx", [box("shaftx", [0, 6.8, 6.8], [16, 9.2, 9.2], "wood"), box("wheelx1", [3.4, 4, 4], [4.6, 12, 12], "brass"), box("wheelx2", [11.4, 4, 4], [12.6, 12, 12], "brass")]), group("alongy", [box("shafty", [6.8, 0, 6.8], [9.2, 16, 9.2], "wood"), box("wheely1", [4, 3.4, 4], [12, 4.6, 12], "brass"), box("wheely2", [4, 11.4, 4], [12, 12.6, 12], "brass")]))
+shape("gearbox", group("base", case), group("slow", [box("slowshaft", [5.6, 5.6, 0], [10.4, 10.4, 3], "wood"), box("slowband", [5.3, 5.3, .5], [10.7, 10.7, 1.4], "copper")]), group("fast", [box("fastshaft", [6.8, 6.8, 13], [9.2, 9.2, 16], "wood"), box("fastband", [6.5, 6.5, 14.6], [9.5, 9.5, 15.4], "brass")]))
+
 shape("rigging", *([box("r", [7.45, 0, 7.45], [8.55, 16, 8.55], "rope")] + [box(f"k{y}", [7.1, y, 7.1], [8.9, y + 1.3, 8.9], "rope", rotationOrigin=[8, 0, 8], rotationY=45) for y in (2, 10)]))
 
 # ================================================================ block types
@@ -138,8 +149,13 @@ for f in (A / "blocktypes").glob("*.json"): f.unlink()
 facing("helm", "helm", 25, b(.15, 0, .15, .85, 1.2, .85), .95, .6, **{"class": P})
 facing("steersman", "steersman", 25, b(.17, 0, .2, .83, 1.2, .85), .95, .55, **{"class": P})
 facing("instruments", "instruments", 10, b(.02, 0, .25, .98, 1.1, .8), 1.0, .5, **{"class": P})
-facing("engine", "engine", 500, b(.08, 0, 0, .92, 1.55, 1), .62, 1.1, blockmaterial="Metal", sounds=METAL, resistance=5, **{"class": "HorizonsHulls.Engine"})
+facing("engine", "engine", 250, b(.08, 0, 0, .92, 1.55, 1), .62, 1.1, blockmaterial="Metal", sounds=METAL, resistance=5, **{"class": "HorizonsHulls.Engine"})
 facing("propeller", "propeller", 35, b(.3, .3, 0, .7, .7, 1), .52, .5, b(.1, .1, .2, .9, .9, .8), **{"class": "HorizonsHulls.Propeller"})
+SIX = [dict(code="side", states=["north", "east", "south", "west", "up", "down"])]; LIE = dict(north={}, east=dict(rotateY=270), south=dict(rotateY=180), west=dict(rotateY=90), up=dict(rotateX=90), down=dict(rotateX=270))
+def along(code, cls, box_, scale, **k): block(code, **{**dict(variantgroups=SIX, shapeByType={f"*-{s}": dict(base="block/" + code, **r) for s, r in LIE.items()}, creativeinventory=tabs("*-north"), collisionSelectionBoxByType={f"*-{s}": {**box_, **r} for s, r in LIE.items()}, guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=scale, origin=dict(x=.5, y=.5, z=.5)), maxstacksize=4), "class": "HorizonsHulls." + cls, **k})
+along("hub", "Hub", b(.2, .2, 0, .8, .8, 1), .95, entityClass="HorizonsHulls.Hub", attributes=dict(atlasMass=25), resistance=3.5)
+block("crossgear", **{"class": "HorizonsHulls.CrossGear"}, shape=dict(base="block/crossgear"), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.06, .02, .06, .94, .98, .94), resistance=3.5, maxstacksize=4, guiTransform=dict(rotation=dict(x=-22.6, y=30, z=0), scale=.95, origin=dict(x=.5, y=.5, z=.5)))
+along("gearbox", "Gearbox", b(.06, .06, 0, .94, .94, 1), .95, attributes=dict(atlasMass=60), resistance=3.5)
 facing("rudder", "rudder", 15, b(.42, 0, 0, .58, 1, 1), .5, .5, b(.35, 0, 0, .65, 1, 1), **{"class": "HorizonsHulls.Rudder"})
 block("capstan", **{"class": P}, shape=dict(base="block/capstan"), textures=dict(black=dict(base=TEX["black"])), attributes=dict(atlasMass=60), creativeinventory=tabs("*"), collisionSelectionBox=b(.1, 0, .1, .9, .9, .9), guiTransform=dict(scale=1.1, origin=dict(x=.5, y=.5, z=.5)))
 block("millhead", **{"class": "HorizonsHulls.MillHead"}, entityClass="Generic", entityBehaviors=[dict(name="HorizonsHulls.MillHead")], shape=dict(base="block/millhead-base"), shapeInventory=dict(base="block/millhead"), textures={t: dict(base=TEX[t]) for t in ("wood", "dark", "iron", "rope", "cloth")},
@@ -199,6 +215,7 @@ R = [rec("HSC,SAS,PNP", "helm-north", S=it("stick", 2), A=AXLE, P=boards(4), N=n
      rec("HPT,PDP,SPS", "burner", P=it("metalplate-copper"), T=it("solderingiron", isTool=True, toolDurabilityCost=3), D=it("rod-copper", 2), S=it("solderbar-*", 2, allowedVariants=["tin", "silver"])),
      rec("HBC,RMR,IAI", "engine-north", B=bl("verticalboiler-west"), R=it("rod-*", 2, allowedVariants=IRON), M=BRASS, I=it("metalplate-*", 2, allowedVariants=IRON), A=AXLE), rec("HPC,PAP,NPN", "propeller-north", P=boards(4), A=AXLE, N=nails(2)),
      rec("HBC,PGP,PNP", "instruments-north", B=BRASS, G=it("gear-rusty"), P=boards(2), N=it("metalnailsandstrips-brass", 2)), rec("HBC,GRG,PNP", "steersman-north", B=it("metalplate-brass", 2), G=it("gear-rusty"), R=it("rod-copper", 2), P=boards(4), N=it("metalnailsandstrips-brass", 2)),
+     rec("HNC,NAN,PNP", "hub-north", N=nails(2), A=AXLE, P=boards(2)), rec("HGC,GAG,NGN", "crossgear", G=bl("angledgears-s"), A=AXLE, N=nails(2)), rec("HGC,PAP,NGN", "gearbox-north", G=bl("angledgears-s"), A=AXLE, P=boards(4), N=nails(2)),
      rec("HGC,LWA,PNP", "millhead", G=bl("angledgears-s"), L=LINEN, W=bl("windmillrotor-wood-north"), A=AXLE, P=boards(4), N=nails(2))]
 R += [rec("KTK,KFK", f"balloon-{c}", 64, K=it(f"cloth-{c}"), T=it("flaxtwine"), F=FAT) for c in COLOURS]
 R.append(dict(ingredientPattern="TR,S_", width=2, height=2, ingredients=dict(T=it("hoehead-*", name="material"), R=ROPE, S=it("stick")), output=dict(type="item", code="adze-{material}")))

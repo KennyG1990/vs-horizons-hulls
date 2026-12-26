@@ -827,6 +827,171 @@
   }
  },
  {
+  "ingredientPattern": "HNC,NAN,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "hub-north"
+  }
+ },
+ {
+  "ingredientPattern": "HGC,GAG,NGN",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "G": {
+    "type": "block",
+    "code": "game:angledgears-s"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "crossgear"
+  }
+ },
+ {
+  "ingredientPattern": "HGC,PAP,NGN",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "G": {
+    "type": "block",
+    "code": "game:angledgears-s"
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "gearbox-north"
+  }
+ },
+ {
   "ingredientPattern": "HGC,LWA,PNP",
   "width": 3,
   "height": 3,
