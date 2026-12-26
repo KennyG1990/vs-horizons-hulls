@@ -163,9 +163,9 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## Something is wrong
 
-**The capstan says it is not a ship.** The parts have to touch each other, and a boat has to stand in water.
+**The capstan does not launch it.** It tells you why: no helm yet, or the hull is not in the water. All the parts have to touch each other. A boat has to stand in water, and only something with a balloon and a burner starts from land.
 
-**It does not lift off.** Read the line at the top of the screen. *Too heavy* means exactly that: a bigger balloon, or lighter wood. Hot days carry less than cold ones.
+**It does not lift off.** *Too heavy to fly* means exactly that: a bigger balloon, or lighter wood. The hotter it is outside, the less a balloon carries. A ship that soars at 0 °C can be stuck to the ground at 40.
 
 **It leans.** Open the ship overview. It shows where the weight is and where to put ballast.
 
@@ -176,6 +176,12 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 **No harbour in my world.** The playstyle has to be *Creative Building*, the name has to begin with *Harbour*, and it has to be a new world.
 
 **Something else.** [Tell us here](https://github.com/KennyG1990/vs-horizons-hulls/issues). Say what you did, and add the file `client-main.log` from the game's `Logs` folder.
+
+---
+
+## What comes next
+
+**Rotors.** Shape a blade out of wood, put two or four of them on a hub, and let the engine carry half the weight. Your blade, your curve, your problem if they are not balanced. [The plan](https://github.com/KennyG1990/vs-horizons-hulls/blob/holds-and-gauges/docs/design/blades-you-shape.md)
 
 ---
 
