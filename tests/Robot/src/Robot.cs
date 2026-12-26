@@ -82,7 +82,8 @@ namespace HullsRobot
         void Room()
         {
             if (roomy) return; roomy = true; var ba = sapi.World.BlockAccessor; void Empty(int x0, int x1, int y0, int y1, int z) { for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int k = -z; k <= z; k++) { var p = new BlockPos(h.O.X + x, h.Surface + y, h.O.Z + k, 0); var b = ba.GetBlock(p); if (b.Id != 0 && b.Code.Domain != "game" || b.Code?.Path is { } q && (q.StartsWith("woodenaxle") || q.StartsWith("angledgears") || q.StartsWith("chest"))) ba.SetBlock(0, p); } }
-            Empty(2, 21, 0, 7, 3); Empty(-14, 37, 7, 32, 13);
+            Empty(2, 21, 0, 7, 3); Empty(-18, 41, 7, 36, 15);          // the balloon of the ship that lies in the harbour, to its very ends
+
         }
         static bool roomy;
         /// <summary>The balloon is warm already and just does not lift the ship yet, unless a test wants to see it heat up from cold.</summary>

@@ -27,6 +27,7 @@ No flying mount. No teleport. No "press F to fly". This is a real airship in a g
 |---|---|
 | ![Flying past a mountain](docs/media/flyby.gif) | ![The six instruments at the helm](docs/media/gauges.png) |
 | ![The ship in 3D with its weight and balance](docs/media/overview.png) | ![Walking the deck in flight](docs/media/deck.png) |
+| ![A deck that flies on four rotors in rings, without a balloon](docs/media/rotors.png) | ![A nacelle with a rotor on the side of an airship](docs/media/nacelle.png) |
 
 Everything you see here was recorded in the running game.
 
@@ -92,9 +93,9 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 
 | File | What it is |
 |---|---|
-| [Atlas Core 0.3.0-rc.3](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.3) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | This mod |
-| [Harbour 0.1.0-rc.2](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.2) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [Atlas Core 0.3.0-rc.4](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.4) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | This mod |
+| [Harbour 0.1.0-rc.3](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.3) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
 | [RopeWerks 0.1.0-rc.3](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.3) | Ropes, winches and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
@@ -215,7 +216,7 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## For the curious
 
-[How an airship works](docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.3/docs/weights.md) · [How to build and test the mod](tests/README.md) · [Where it is going](docs/NORTH-STAR.md)
+[How an airship works](docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.4/docs/weights.md) · [How to build and test the mod](tests/README.md) · [Where it is going](docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 
