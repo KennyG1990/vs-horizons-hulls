@@ -95,7 +95,7 @@ namespace HorizonsHulls
         /// <summary>A small one takes a quarter of a minute, a very large one more than a minute.</summary>
         public double Takes => GameMath.Clamp(Cloth / 35.0, 15, 80);
 
-        SewnBag made; (int, bool, bool) madeFor; long ticks; IDisposable shown; double sinks, linger; int version, seen = -1; bool wasFull;
+        SewnBag made; (int, bool, bool) madeFor; long ticks; IDisposable shown; double sinks, linger, stands; bool told; BlockPos lastOne; int version, seen = -1; bool wasFull;
         IAtlasPhysicsApi Atlas => Api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
         bool Aboard => Atlas is { } a && a.TryFindAboard(Pos, out _, out _);
         bool AlongX { get { foreach (var f in BlockFacing.HORIZONTALS) { int n = 0; for (int i = 1; i < 12 && Api.World.BlockAccessor.GetBlock(Pos.AddCopy(f.Normali.X * i, -2, f.Normali.Z * i)).Id != 0; i++) n++; if (f.Axis == EnumAxis.X && n >= 4) return true; if (f.Axis == EnumAxis.Z && n >= 4) return false; } return true; } }
@@ -190,10 +190,11 @@ namespace HorizonsHulls
         {
             var capi = Api as ICoreClientAPI; if (State == MouthState.Filling) { Filled = Math.Min(Filled + dt, Takes); if (Api.World.Rand.NextDouble() < .8) Flame(capi); } else if (sinks > 0) sinks = Math.Max(0, sinks - dt / 14);
             // The finished balloon takes a moment until it is drawn. So long the cloth that has just been filled stays in its place.
-            if (linger > 0 && (linger -= dt) <= 0 && State == MouthState.Full) Hide();
+            if (State == MouthState.Filling && Filled > Takes - 1.5 && !told && Shape is { } soon) { told = true; Balloons.Expect(soon.Skin.Select(c => Pos.AddCopy(c.X, c.Y, c.Z))); }
+            if (linger > 0 && State == MouthState.Full) { if (stands == 0 && lastOne != null && Balloons.Drawn(lastOne)) stands = .25; linger -= dt; if (linger <= 0 || stands > 0 && (stands -= dt) <= 0) { linger = 0; Hide(); } }
             if (seen != version)
             {
-                seen = version; if (State == MouthState.Full && shown != null && !wasFull) { linger = 3; wasFull = true; return; } linger = 0; bool away = State == MouthState.Full || Cloth < 60 || Aboard || Shape == null; if (away) Hide(); else { bool stood = wasFull; Hide(); var e = Shape; sinks = stood ? 1 : 0; shown = Atlas?.ShowBag(new ClothSpec { Texture = Texture(), KgPerArea = .12, Leaks = 0 }, Pos.ToVec3d().Add(.5, .75, .5), e.Rings(), e.AlongX ? 0 : GameMath.PIHALF, () => State == MouthState.Filling ? Filled / Takes : linger > 0 ? 1 : sinks, stood); }
+                seen = version; if (State == MouthState.Full && shown != null && !wasFull) { (linger, stands, wasFull) = (12, 0, true); return; } linger = 0; told = false; lastOne = Shape is { } e0 ? Pos.AddCopy(e0.Skin[0].X, e0.Skin[0].Y, e0.Skin[0].Z) : null; bool away = State == MouthState.Full || Cloth < 60 || Aboard || Shape == null; if (away) Hide(); else { bool stood = wasFull; Hide(); var e = Shape; sinks = stood ? 1 : 0; shown = Atlas?.ShowBag(new ClothSpec { Texture = Texture(), KgPerArea = .12, Leaks = 0 }, Pos.ToVec3d().Add(.5, .75, .5), e.Rings(), e.AlongX ? 0 : GameMath.PIHALF, () => State == MouthState.Filling ? Filled / Takes : linger > 0 ? 1 : sinks, stood); }
                 wasFull = State == MouthState.Full;
             }
         }

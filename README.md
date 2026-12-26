@@ -17,6 +17,8 @@ No flying mount. No teleport. No "press F to fly". This is a real airship in a g
 - **Build it out of blocks. Any shape you like.** Then walk around on it while it flies. Cook dinner on deck. Work at your forge. Keep your whole workshop aboard, 80 blocks above the mountains.
 - **Fly it yourself.** A helm, a throttle, a rudder and six real instruments: airspeed, artificial horizon, altitude (MSL and AGL), turn and slip, compass, climb. Too lazy? Build the clockwork steersman and let it hold your course.
 - **Carve your own wings and rotors.** There is no list of propellers to pick from. You shape a blade out of wood, sixteenth by sixteenth, and the mod measures it: how it is curved, how thick it is, at what angle it stands. Then it flies like that shape flies. Good blade, good lift. Bad blade, good luck. **Make one heavier than the other and the thing shakes itself to pieces.**
+- **Balloons that fill.** Sew the cloth to one ring, light the burner, and the heap on your deck breathes in, rolls over and stands up.
+- **Cloth that is cloth.** Click three or four corners and it hangs between them: a sail, an awning, a flag. It sags, flaps, tears in a storm, and pulls on whatever it is tied to.
 - **Balloon, rotors, or both.** Hang nacelles on stub wings, put four rotors on them, close rings round the blades, and lift off without any balloon at all.
 - **Bring your friends.** Everybody aboard can walk, work and look down.
 - **Every block weighs what it really weighs.** Oak is heavier than kapok. Iron is heavier than everything. Look your ship over in 3D and see its balance, its lift and what it can still carry.
@@ -113,7 +115,7 @@ Press `E`. In the inventory is a tab named **Horizons & Hulls** with every part.
 1. **A hull** of ship planking or plywood, in the water. A floor and a rim one block high will do. The wood has to close, or water comes in.
 2. **A capstan** near the bow and **a helm** near the middle. A **rudder** at the stern.
 3. **For a sailing boat:** five blocks of ship timber as a mast, and a **sail** on top. You are done. Right-click the capstan and go.
-4. **For an airship:** a **burner** amidships, and above it a **balloon**: a hollow shell of balloon cloth, open at the bottom over the burner. Tie it down with rigging rope, or with real ropes from RopeWerks.
+4. **For an airship:** a **burner** amidships and a **balloon mouth** on top of it. Right-click the mouth with balloon cloth, a stack at a time, some thirty times. `Ctrl` and right-click makes it long instead of round. Then right-click it with an empty hand, step back, and watch two thousand blocks of laundry stand up. (Want a balloon shaped like a turnip? Build it by hand, block by block: a hollow shell, open at the bottom over the burner, tied down with rigging rope.)
 5. **To push it along:** a **steam engine**, wooden axles from it to the stern, angled gears around the corners, and a **propeller** at the end.
 
 6. **To carry more:** let rotors help the balloon. See below.
@@ -154,6 +156,8 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 | Sail | 6 linen, 2 support beams, 2 rope |
 | Rudder | 12 boards, 3 linen, 4 nails and strips, with a hammer |
 | Balloon cloth, 64 blocks | 4 cloth, 1 flax twine, 1 fat. Dyed cloth makes a coloured balloon |
+| Balloon mouth | 2 rods, 3 rope, 2 nails and strips, 1 linen, with hammer and chisel |
+| Sailcloth, 8 pieces | 2 cloth, 1 flax twine |
 | Burner | 4 copper plates, 2 copper rods, 4 solder bars, with hammer and soldering iron |
 | Propeller | 16 boards, wooden axle, 4 nails and strips, with hammer and chisel |
 | Steam engine | Boiler, 4 iron plates, 4 iron rods, brass plate, wooden axle, with hammer and chisel |
