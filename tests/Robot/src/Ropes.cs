@@ -212,7 +212,7 @@ namespace HullsRobot
         IEnumerable<double> Park(IServerPlayer p)
         {
             Clear(); Blow(_ => new Vec3d()); foreach (int y in new[] { 1, 2 }) Stone(110, y, 1, "game:log-placed-oak-ud"); var s = Flyer(107, h.Surface + 1, -4, 1, true); if (s == null) { Log($"FAIL no ship"); yield break; }
-            yield return 2; s.Climb = 1; yield return 8.5; s.Climb = 0; yield return 5; var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var at = s.Body.LocalToWorld(new Vec3d(hp.X - 1.2, hp.Y + .1, hp.Z + .5));
+            yield return 2; s.Climb = 1; for (int i = 0; i < 160 && s.Height(sapi.World.BlockAccessor) < 7.5; i++) yield return .5; s.Climb = 0; yield return 5; var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var at = s.Body.LocalToWorld(new Vec3d(hp.X - 1.2, hp.Y + .1, hp.Z + .5));
             // an ordinary ladder on a post amidships
             var rung = sapi.World.Blocks.First(q => q.Code?.Path.StartsWith("ladder-wood") == true && q.CollisionBoxes?.FirstOrDefault() is { } k && k.Z1 < .1 && k.Z2 < .4);
             for (int y = 0; y < 5; y++) { s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z - 1, "game:log-placed-oak-ud"); s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z, rung.Code.ToString()); }

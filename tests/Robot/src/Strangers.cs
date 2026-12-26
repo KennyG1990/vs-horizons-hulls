@@ -84,6 +84,54 @@ namespace HullsRobot
             Check("tied and coiled up again it is still of three strands", strong && ItemCoil.StrandsOf(owner.Slot.Itemstack) == 3 && Math.Abs(ItemCoil.LengthOf(owner.Slot.Itemstack) - 12) < .05, $"{ItemCoil.StrandsOf(owner.Slot.Itemstack)} strands, {ItemCoil.LengthOf(owner.Slot.Itemstack):0.0} blocks"); Clear(); yield return .05;
         }
 
+        // a rope hauled in by hand until it is tight: no more on it than hands can pull, and it can be untied again
+        IEnumerable<double> Hauled()
+        {
+            Clear(); Blow(_ => new Vec3d()); var ropes = sapi.ModLoader.GetModSystem<RopeSystem>(); var deed = typeof(RopeSystem).GetMethod("Do", BindingFlags.NonPublic | BindingFlags.Instance); Somebody who = Person("owner", 990001);
+            foreach (var (made, far, up, gusts, each) in new[] { ("flax", 6, 8, 0.0, .1), ("flax", 6, 8, 14.0, .1), ("flax", 6, 8, 0.0, .06), ("flax", 6, 8, 14.0, .06), ("flax", 20, 2, 14.0, .06), ("iron", 6, 8, 14.0, .06) })
+            {
+                Blow(_ => { double g = gusts * (.7 + .3 * Math.Sin(sapi.World.ElapsedMilliseconds / 400.0)); return new Vec3d(g, 0, g * .4); }); var spec = ((ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-" + made))).Spec; BlockPos high = Stone(40, up, 0), low = Stone(40, 1, far); var a = Mid(high).AddCopy(0, 0, .54); var b = Mid(low).AddCopy(0, .54, 0); double gap = a.DistanceTo(b);
+                var r = atlas.AddRope(spec, RopeEnd.ToWorld(a, high), RopeEnd.ToWorld(b, low), gap + 1.2, 40); yield return 2; double most = 0, from = r.Length; who.Told.Clear(); foreach (var s in who.Bar) s.Itemstack = null;
+                void Does(RopeAct what) { who.Body.Pos.SetPos(b.X, b.Y - 1, b.Z + 1); deed.Invoke(ropes, new object[] { who.Player, new RopeDeed { Rope = r.Id.ToString("N"), What = what, EndB = true } }); }
+                for (double t = 0; t < 7; t += each) { Does(RopeAct.HaulIn); yield return each; most = Math.Max(most, r.Tension); }
+                yield return 1; double left = r.Tension, slack = r.Length - gap; Does(RopeAct.CoilUp); yield return .1;
+                Check($"{made}, {gap:0} blocks, wind {gusts:0}, a tug every {each:0.00} s: hauled in by hand it is tight, bears what hands can pull, and comes off again", slack < .15 && left > 100 && left < (gusts > 0 ? RopeSystem.Untie : RopeSystem.Pull * 1.3) && atlas.GetRope(r.Id) == null, $"{from:0.0} blocks out, then {from - gap - slack:0.00} hauled in, slack {slack:0.00}, at most {most:0} N, {left:0} N when let go, {(atlas.GetRope(r.Id) == null ? "untied" : "cannot be untied")}, told {string.Join(" ", who.Told.Distinct())}"); Clear();
+            }
+        }
+
+        // a rope over the rail of a ship that turns: on every heading somebody has room to hang on it, whichever way they look
+        IEnumerable<double> RoomToHang()
+        {
+            var feel = new CollisionTester(); var box = new Cuboidf(-.3f, 0, -.3f, .3f, 1.85f, .3f); bool Fits(Vec3d p) => !feel.IsColliding(sapi.World.BlockAccessor, box, p, false);
+            var core = atlas.GetType().Assembly; var point = core.GetType("AtlasCore.Physics.V3") ?? core.GetTypes().First(t => t.Name == "V3"); var beside = core.GetTypes().First(t => t.Name == "RopeView").GetMethod("Beside", BindingFlags.NonPublic | BindingFlags.Static);
+            Vec3d Side(Vec3d p, Vec3d want) { var at = System.Linq.Expressions.Expression.Parameter(point); double[] Of(object v) => new[] { "X", "Y", "Z" }.Select(n => Convert.ToDouble(point.GetField(n).GetValue(v))).ToArray(); System.Func<object, bool> free = v => { var q = Of(v); return Fits(p.AddCopy(q[0], q[1], q[2])); };
+                var asks = System.Linq.Expressions.Expression.Lambda(typeof(System.Func<,>).MakeGenericType(point, typeof(bool)), System.Linq.Expressions.Expression.Invoke(System.Linq.Expressions.Expression.Constant(free), System.Linq.Expressions.Expression.Convert(at, typeof(object))), at).Compile();
+                var d = beside.Invoke(null, new object[] { asks, Activator.CreateInstance(point, want.X, want.Y, want.Z) }); if (d == null) return null; var o = Of(d); return new Vec3d(o[0], o[1], o[2]); }
+            foreach (int side in new[] { -1, 1 }) foreach (double rudder in new[] { -1.0, 1.0 })
+            {
+                Clear(); Blow(_ => new Vec3d(1.5, 0, .4)); var s = Flyer(45, h.Surface + 1, 0, 1.12, true); Up(s, 14); var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm"));
+                s.Man.Release(HorizonsHulls.Holds.Place); s.SetSteam(1); s.SetRudder(0); Run(24, () => Keep(s)); s.SetRudder(rudder); Run(4, () => Keep(s)); BlockPos rail = new(hp.X - 2, hp.Y, hp.Z + 2 * side, 0); var knot = new Vec3d(rail.X + .5, rail.Y + 1.04, rail.Z + .5 + .1 * side);
+                var way = new[] { knot, knot.AddCopy(0, .2, 1.1 * side), knot.AddCopy(0, -10.6, 1.1 * side) }.Select(q => s.Body.LocalToWorld(q)).ToArray(); var r = atlas.AddRope(Flax(), RopeEnd.ToBody(s.Body.Id, knot, rail), RopeEnd.Loose(), 12, 12, way); Run(4);     /* from here on she is not put back when she leaves the field: the rope would stay behind */
+                int looks = 0, close = 0, found = 0; double deepest = 0, far = 0, tilt = 0, from = Heading(s), turned = 0, was = from; string bad = "", trail = "", tight = ""; string World(Vec3d q) { var w = r.PointAt(0); var e = q == knot ? w : q; var l = s.Body.WorldToLocal(e); return FormattableString.Invariant($"{l.X - hp.X:0.0},{l.Y - hp.Y:0.0},{l.Z - hp.Z:0.0}"); }
+                for (int i = 0; i < 40 && turned < 100; i++)
+                {
+                    Run(1); double now = Heading(s); turned += Math.Abs(GameMath.Mod(now - was + 540, 360) - 180); was = now; tilt = Math.Max(tilt, Tilt(s.Body)); if (i % 8 == 0) trail += FormattableString.Invariant($" {i}s: at {s.Body.Position.X - h.O.X:0},{s.Body.Position.Y - h.Surface:0},{s.Body.Position.Z - h.O.Z:0} heading {now:0} tilt {Tilt(s.Body):0} {s.Body.LinearVelocity.Length():0.0} b/s, knot {World(knot)}, rope end {World(r.PointAt(12))}, tied {r.A.Tie};");
+                    for (int k = 0; k < 8; k++)
+                    {
+                        looks++; double yaw = k * Math.PI / 4 + .2; var want = new Vec3d(.36 * Math.Cos(yaw), 0, .36 * Math.Sin(yaw)); bool old = false; double first = -1;
+                        for (double at = .1; at <= 3.2 && (first < 0 || !old); at += .1)
+                        {
+                            var p = r.PointAt(at).AddCopy(0, -1.1, 0); for (int q = 0; q < 8 && !old; q++) old = Fits(p.AddCopy(.36 * Math.Cos(yaw + q * Math.PI / 4), 0, .36 * Math.Sin(yaw + q * Math.PI / 4)));
+                            if (first < 0 && Side(p, want) is { } d) { first = at; far = Math.Max(far, d.Length()); }
+                        }
+                        if (old) close++; else if (tight.Length < 260) tight += FormattableString.Invariant($" heading {now:0} look {yaw * 57.3:0} tilt {Tilt(s.Body):0};"); if (first >= 0) { found++; deepest = Math.Max(deepest, first); } else if (bad.Length < 200) bad += FormattableString.Invariant($" heading {now:0} look {yaw * 57.3:0};");
+                    }
+                }
+                Check($"{(side < 0 ? "left" : "right")} rail, rudder {rudder:0}: room to hang on every heading, whichever way one looks", found == looks && turned > 80, $"{found} of {looks} looks, no deeper than {deepest:0.0}, at most {far:0.00} from the rope; with the arms held close {close} of {looks} ({tight}); turned {turned:0} degrees, tilt up to {tilt:0};{bad}"); if (found < looks) Log(FormattableStringFactory(trail)); yield return .05;
+            }
+            Clear();
+        }
+
         // two people and one rope: somebody else's land, and a coil whose rope is no longer in the hand
         IEnumerable<double> Strangers()
         {
