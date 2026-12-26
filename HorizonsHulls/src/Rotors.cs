@@ -40,7 +40,8 @@ namespace HorizonsHulls
         /// <summary>Whether land, a tree, a roof or another ship reaches up to a rotor there.</summary>
         bool Near(Vec3d hub, double reach)
         {
-            var ba = api.World.BlockAccessor; int n = (int)Math.Ceiling(reach / 3); for (int i = -n; i <= n; i++) for (int k = -n; k <= n; k++) if (ba.GetRainMapHeightAt((int)(hub.X + i * reach / n), (int)(hub.Z + k * reach / n)) > hub.Y - reach * .5 - 2) return true;
+            var ba = api.World.BlockAccessor; int n = (int)Math.Ceiling(reach), x = (int)Math.Floor(hub.X), z = (int)Math.Floor(hub.Z); double low = hub.Y - reach * .5 - 2;          // every column: a single post is enough
+            for (int i = -n; i <= n; i++) for (int k = -n; k <= n; k++) if (ba.GetRainMapHeightAt(x + i, z + k) > low) return true;
             foreach (var b in atlas.GetAllBodies()) if (b.Id != Body.Id && !balloons.Contains(b) && b.Position.DistanceTo(hub) < reach + 2 + b.BoundingRadius) return true; return false;
         }
 

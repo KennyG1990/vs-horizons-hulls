@@ -33,14 +33,34 @@ namespace HorizonsHulls
 
         public override SkillItem[] GetToolModes(ItemSlot slot, IClientPlayer forPlayer, BlockSelection sel) => cuts;
         public override int GetToolMode(ItemSlot slot, IPlayer by, BlockSelection sel) => slot.Itemstack.Attributes.GetInt(Mode);
-        public override void SetToolMode(ItemSlot slot, IPlayer by, BlockSelection sel, int to) => slot.Itemstack.Attributes.SetInt(Mode, GameMath.Clamp(to, 0, (int)Cut.Hollow));
+        public override void SetToolMode(ItemSlot slot, IPlayer by, BlockSelection sel, int to) => slot.Itemstack.Attributes.SetInt(Mode, GameMath.Clamp(to, 0, (int)Cut.Mirror));
 
         double Pace => Attributes["strokeSeconds"].AsDouble(.4);
 
         public override void OnHeldInteractStart(ItemSlot slot, EntityAgent by, BlockSelection sel, EntitySelection entity, bool first, ref EnumHandHandling handling)
         {
             if (sel == null || (by as EntityPlayer)?.Player is not { } player || !Woodwork.Takes(api, sel.Position, player)) { base.OnHeldInteractStart(slot, by, sel, entity, first, ref handling); return; }
+            if ((Cut)GetToolMode(slot, player, sel) >= Cut.Copy && by.Controls.ShiftKey)
+            {
+                handling = EnumHandHandling.PreventDefault; if (api.World.BlockAccessor.GetBlockEntity(sel.Position) is not BlockEntityMicroBlock) { if (first) (api as ICoreClientAPI)?.TriggerIngameError(this, "horizonshulls-pattern", Lang.Get("horizonshulls:adze-pattern-whole")); return; }
+                if (first) TakePattern(slot, by, sel.Position); at.TryRemove(by.EntityId, out _); return;
+            }
+            if ((Cut)GetToolMode(slot, player, sel) >= Cut.Copy && slot.Itemstack.Attributes.GetBytes(Pattern) == null) { handling = EnumHandHandling.PreventDefault; if (first) (api as ICoreClientAPI)?.TriggerIngameError(this, "horizonshulls-pattern", Lang.Get("horizonshulls:adze-pattern-none")); at.TryRemove(by.EntityId, out _); return; }
             if (Begin(by, player, sel)) handling = EnumHandHandling.PreventDefault;
+        }
+
+        const string Pattern = "horizonshulls-pattern", PatternFacing = "horizonshulls-pattern-facing";
+        /// <summary>Which of the four ways somebody looks, against the block: aboard a ship that is against the ship, whichever way she lies.</summary>
+        int Facing(EntityAgent by, BlockPos pos)
+        {
+            var look = by.Pos.GetViewVector(); var v = new Vec3d(look.X, 0, look.Z); if (api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) && raw is IAtlasPhysicsApi atlas && atlas.TryFindAboard(pos, out var ship, out _)) v = ship.DirectionToLocal(v);
+            int best = 0; for (int i = 1; i < 4; i++) { Vec3i a = BlockFacing.HORIZONTALS[i].Normali, b = BlockFacing.HORIZONTALS[best].Normali; if (a.X * v.X + a.Z * v.Z > b.X * v.X + b.Z * v.Z) best = i; } return best;
+        }
+        /// <summary>Remembers the shape of a worked block, as whoever holds the adze sees it.</summary>
+        public void TakePattern(ItemSlot slot, EntityAgent by, BlockPos pos)
+        {
+            if (Woodwork.Bits(api.World, pos) is not { } bits) return; slot.Itemstack.Attributes.SetBytes(Pattern, bits); slot.Itemstack.Attributes.SetInt(PatternFacing, Facing(by, pos)); if (api.Side != EnumAppSide.Server) return;
+            slot.MarkDirty(); var at0 = by.Pos.XYZ; api.World.PlaySoundAt(new AssetLocation("game:sounds/player/knap1"), at0.X, at0.Y, at0.Z, null, true, 10, .5f);
         }
         public bool Begin(EntityAgent by, IPlayer player, BlockSelection sel) { if (!api.World.Claims.TryAccess(player, sel.Position, EnumBlockAccessFlags.BuildOrBreak)) return false; by.Attributes.SetInt(Done, 0); at[by.EntityId] = sel.Clone(); return true; }
 
@@ -55,7 +75,8 @@ namespace HorizonsHulls
             int due = (int)(seconds / Pace); if (due <= by.Attributes.GetInt(Done)) return; by.Attributes.SetInt(Done, due);
             if (api.Side == EnumAppSide.Client || !at.TryGetValue(by.EntityId, out var last)) return; if (sel != null && Woodwork.Takes(api, sel.Position, player)) at[by.EntityId] = sel.Clone(); else sel = last;
             if (!Woodwork.Takes(api, sel.Position, player) || !api.World.Claims.TryAccess(player, sel.Position, EnumBlockAccessFlags.BuildOrBreak)) return;
-            int chips = Woodwork.Stroke(api.World, sel, (Cut)GetToolMode(slot, player, sel), player); if (chips == 0) return;
+            var cut = (Cut)GetToolMode(slot, player, sel); var like = cut < Cut.Copy ? null : slot.Itemstack.Attributes.GetBytes(Pattern); if (cut >= Cut.Copy && like == null) return; int turns = like == null ? 0 : GameMath.Mod(Facing(by, sel.Position) - slot.Itemstack.Attributes.GetInt(PatternFacing), 4);
+            int chips = Woodwork.Stroke(api.World, sel, cut, player, like == null ? null : Woodwork.Turned(like, turns, cut == Cut.Mirror ? slot.Itemstack.Attributes.GetInt(PatternFacing) : -1)); if (chips == 0) return;
             var spot = sel.Position.ToVec3d().Add(sel.HitPosition); if (api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) && raw is IAtlasPhysicsApi atlas && atlas.TryFindAboard(sel.Position, out var ship, out var cell)) spot = ship.LocalToWorld(new Vec3d(cell.X, cell.Y, cell.Z).Add(sel.HitPosition));
             api.World.PlaySoundAt(new AssetLocation("game:sounds/player/knap" + (api.World.Rand.Next(2) + 1)), spot.X, spot.Y, spot.Z, null, true, 14, .8f);
             if (Woodwork.WoodOf(api.World, sel.Position) is { } wood) api.World.SpawnCubeParticles(spot, new ItemStack(wood), .2f, 5, .5f);
@@ -66,6 +87,7 @@ namespace HorizonsHulls
         public override WorldInteraction[] GetHeldInteractionHelp(ItemSlot slot) => new[]
         {
             new WorldInteraction { ActionLangCode = "horizonshulls:adze-help-" + ((Cut)slot.Itemstack.Attributes.GetInt(Mode)).ToString().ToLowerInvariant(), MouseButton = EnumMouseButton.Right },
+            new WorldInteraction { ActionLangCode = "horizonshulls:adze-help-" + (slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? "take" : "mode"), HotKeyCode = slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? "shift" : "toolmodeselect", MouseButton = slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? EnumMouseButton.Right : EnumMouseButton.None },
             new WorldInteraction { ActionLangCode = "horizonshulls:adze-help-mode", HotKeyCode = "toolmodeselect", MouseButton = EnumMouseButton.None }
         }.Append(base.GetHeldInteractionHelp(slot));
 
@@ -76,13 +98,19 @@ namespace HorizonsHulls
             g.SetSourceRGBA(ink); g.NewPath();
             if (cut == Cut.Board) g.Rectangle(a, low - t, b - a, t);
             else if (cut == Cut.Slope) { g.MoveTo(a, low); g.LineTo(b, low); g.LineTo(b, top); g.ClosePath(); }
+            else if (cut >= Cut.Copy)
+            {
+                // the same shape twice, or once and once the other way round
+                double m = (a + b) / 2, k = h * .16; void Wing(double p, double q) { g.MoveTo(p, low - k); g.CurveTo(p + (q - p) * .1, low - 3 * k, p + (q - p) * .6, low - 2.4 * k, q, low - k * .6); g.ClosePath(); }
+                Wing(a + 1, m - 1); if (cut == Cut.Copy) Wing(m + 1, b - 1); else Wing(b - 1, m + 1);
+            }
             else { g.MoveTo(a, top); g.LineTo(a + t, top); g.LineTo(a + t, low - t); g.LineTo(b - t, low - t); g.LineTo(b - t, top); g.LineTo(b, top); g.LineTo(b, low); g.LineTo(a, low); g.ClosePath(); }
             g.Fill();
         }
     }
 
-    /// <summary>What a stroke of the adze takes away. Board: the whole side. Slope: from the nearest edge, deepest there. Hollow: the middle, and the walls stay.</summary>
-    public enum Cut { Board, Slope, Hollow }
+    /// <summary>What a stroke of the adze takes away. Board: the whole side. Slope: from the nearest edge, deepest there. Hollow: the middle, and the walls stay. Copy: whatever a block that was looked at before does not have. Mirror: the same, left and right exchanged.</summary>
+    public enum Cut { Board, Slope, Hollow, Copy, Mirror }
 
     /// <summary>Wood worked down bit by bit. A stroke goes by what is there and remembers nothing, so anybody can go on with it, with the chisel in between or not.</summary>
     public static class Woodwork
@@ -104,12 +132,31 @@ namespace HorizonsHulls
             if (world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityMicroBlock { BlockIds: { Length: > 0 } ids }) return null; foreach (int id in ids) if (world.GetBlock(id)?.BlockMaterial != EnumBlockMaterial.Wood) return null; return world.GetBlock(ids[0]);
         }
 
+        /// <summary>The shape of a worked block, a bit for each sixteenth.</summary>
+        public static byte[] Bits(IWorldAccessor world, BlockPos pos)
+        {
+            if (world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityMicroBlock be) return null; var bits = new byte[N * N * N / 8]; var box = new CuboidWithMaterial(); foreach (uint u in be.VoxelCuboids) { BlockEntityMicroBlock.FromUint(u, box); for (int x = box.X1; x < box.X2; x++) for (int y = box.Y1; y < box.Y2; y++) for (int z = box.Z1; z < box.Z2; z++) { int i = (y * N + z) * N + x; bits[i >> 3] |= (byte)(1 << (i & 7)); } } return bits;
+        }
+        static bool Has(byte[] bits, int x, int y, int z) { int i = (y * N + z) * N + x; return (bits[i >> 3] >> (i & 7) & 1) != 0; }
+        /// <summary>The same shape after quarter turns clockwise, seen from above. Mirrored first when somebody says which way they looked: then their left and right change places.</summary>
+        public static byte[] Turned(byte[] bits, int turns, int mirrored = -1)
+        {
+            var made = new byte[bits.Length]; bool alongX = mirrored >= 0 && BlockFacing.HORIZONTALS[mirrored].Axis == EnumAxis.Z;
+            for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (Has(bits, x, y, z)) { int a = x, b = z; if (mirrored >= 0) { if (alongX) a = N - 1 - a; else b = N - 1 - b; } for (int k = 0; k < turns; k++) (a, b) = (N - 1 - b, a); int i = (y * N + b) * N + a; made[i >> 3] |= (byte)(1 << (i & 7)); } return made;
+        }
+        /// <summary>The bits that have to go to make a block like another, from the side one works on inwards. As many at once as a stroke over a whole side takes.</summary>
+        static List<(int X, int Y, int Z)> Unlike(BoolArray16x16x16 there, byte[] like, BlockFacing face)
+        {
+            var n = face.Normali; var off = new List<(int X, int Y, int Z)>(); for (int x = 0; x < N; x++) for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) if (there[x, y, z] && !Has(like, x, y, z)) off.Add((x, y, z));
+            off.Sort((p, q) => (q.X * n.X + q.Y * n.Y + q.Z * n.Z).CompareTo(p.X * n.X + p.Y * n.Y + p.Z * n.Z)); if (off.Count > N * N) off.RemoveRange(N * N, off.Count - N * N); return off;
+        }
+
         /// <summary>One stroke. Says how many bits came off: none when this cut has nothing left to take.</summary>
-        public static int Stroke(IWorldAccessor world, BlockSelection sel, Cut cut, IPlayer by)
+        public static int Stroke(IWorldAccessor world, BlockSelection sel, Cut cut, IPlayer by, byte[] like = null)
         {
             var ba = world.BlockAccessor; var pos = sel.Position; var wood = WoodOf(world, pos); if (wood == null) return 0; var be = ba.GetBlockEntity(pos) as BlockEntityChisel; bool fresh = be == null; var voxels = new BoolArray16x16x16(); byte[,,] made = new byte[N, N, N];
             if (fresh) { for (int x = 0; x < N; x++) for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) voxels[x, y, z] = true; } else be.BeginEdit(out voxels, out made);
-            var off = Chips(voxels, sel.Face, sel.HitPosition, cut, f => Goes(world, pos, f, wood)); if (off.Count == 0) return 0;
+            var off = like != null ? Unlike(voxels, like, sel.Face) : Chips(voxels, sel.Face, sel.HitPosition, cut, f => Goes(world, pos, f, wood)); if (off.Count == 0) return 0;
             if (fresh) { ba.SetBlock(world.GetBlock(new AssetLocation("game:chiseledblock")).Id, pos); be = ba.GetBlockEntity(pos) as BlockEntityChisel; if (be == null) return 0; be.WasPlaced(wood, ""); be.BeginEdit(out voxels, out made); }
             foreach (var (x, y, z) in off) voxels[x, y, z] = false; be.EndEdit(voxels, made); if (be.VoxelCuboids.Count == 0) { ba.SetBlock(0, pos); return off.Count; }
             be.RegenSelectionBoxes(world, by); be.MarkDirty(true); ba.GetChunkAtBlockPos(pos)?.MarkModified(); ba.TriggerNeighbourBlockUpdate(pos); return off.Count;

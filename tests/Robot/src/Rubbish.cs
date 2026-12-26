@@ -43,6 +43,19 @@ namespace HullsRobot
                 Clear(); if (when == "with a ship") { var s = Flyer(45, h.Surface, 0); if (s != null) s.Body.IsAnchored = true; } yield return 3; long a = GC.GetTotalAllocatedBytes(); var me = System.Diagnostics.Process.GetCurrentProcess(); var c = me.TotalProcessorTime; var w = System.Diagnostics.Stopwatch.StartNew(); yield return 5; double sec = w.Elapsed.TotalSeconds; me.Refresh(); Log($"IDLE {when}: {(GC.GetTotalAllocatedBytes() - a) / 1048576.0 / sec:0} MB a second, {(me.TotalProcessorTime - c).TotalSeconds / sec * 100:0} % of one core; {List()}");
             }
         }
+        /// <summary>The game's own loading thread while a piece of land waits: with and without the rest that Atlas Core gives it. And new land has to come as fast as before.</summary>
+        IEnumerable<double> LandWaits()
+        {
+            var off = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "AtlasCore").GetType("AtlasCore.Runtime.LandThread").GetField("Off", (BindingFlags)62); Clear(); yield return 20; Log($"{Waiting(sapi)}"); var me = System.Diagnostics.Process.GetCurrentProcess(); var made = new Dictionary<bool, double>(); var busy = new Dictionary<bool, double>(); var fresh = new Dictionary<bool, double>(); int far = 0;
+            foreach (bool plain in new[] { true, false, true, false })
+            {
+                off.SetValue(null, plain); yield return 1; long a = GC.GetTotalAllocatedBytes(); int g = GC.CollectionCount(0); me.Refresh(); var c = me.TotalProcessorTime; var w = System.Diagnostics.Stopwatch.StartNew(); yield return 6; double sec = w.Elapsed.TotalSeconds; me.Refresh(); double mb = (GC.GetTotalAllocatedBytes() - a) / 1048576.0 / sec, cores = (me.TotalProcessorTime - c).TotalSeconds / sec; made[plain] = Math.Max(made.GetValueOrDefault(plain), mb); busy[plain] = Math.Max(busy.GetValueOrDefault(plain), cores);
+                // forty new pieces of land, far from everything
+                int cx = h.O.X / 32 + 60 + 20 * far++, cz = h.O.Z / 32; bool done = false; w.Restart(); sapi.WorldManager.LoadChunkColumnPriority(cx, cz, cx + 7, cz + 4, new Vintagestory.API.Server.ChunkLoadOptions { OnLoaded = () => done = true }); while (!done && w.Elapsed.TotalSeconds < 60) yield return .02; fresh[plain] = Math.Max(fresh.GetValueOrDefault(plain), w.Elapsed.TotalSeconds); Log($"{(plain ? "as the game is" : "with the rest")}: {mb:0} MB a second, {GC.CollectionCount(0) - g} sweeps, {cores:0.00} cores busy; 40 new pieces of land in {w.Elapsed.TotalSeconds:0.0} s");
+            }
+            off.SetValue(null, false); Check("the loading thread rests when it has nothing to do", made[false] < 25 && made[false] < made[true] * .3 && fresh[false] < fresh[true] * 1.5 + 1, $"{made[true]:0} MB a second before and {made[false]:0} after, {busy[true]:0.00} and {busy[false]:0.00} cores busy, new land in {fresh[true]:0.0} and {fresh[false]:0.0} s");
+        }
+
         IEnumerable<double> Rubbish()
         {
             var sys = sapi.ModLoader.Systems.First(m => m.GetType().Name == "AtlasPhysicsModSystem"); var tick = sys.GetType().GetMethod("OnServerTick", BindingFlags.NonPublic | BindingFlags.Instance); Clear(); Calm(); Blow(_ => new Vec3d(3, 0, 1)); yield return .1; var s = Flyer(45, h.Surface, 0); Up(s, 14); s.SetSteam(.5); Run(20, () => Keep(s)); yield return .2; const int ticks = 400;

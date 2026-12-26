@@ -30,7 +30,7 @@ try:
     seen = 0
     for part in sys.argv[1:]:
         if part == "build": h.api("command", {"text": "/robot raft"}); time.sleep(4)
-        if part == "zoo": h.api("command", {"text": "/robot zoo"})
+        if part in ("zoo", "whirl"): h.api("command", {"text": "/robot " + part})
         if part in ("work", "door"): h.api("command", {"text": "/robot deck"})
         if part in ("ropes", "rappel", "crew"): h.api("command", {"text": "/robot " + dict(ropes="tower", rappel="park", crew="crew")[part]})
         if part == "show": h.api("command", {"text": "/robot show"})

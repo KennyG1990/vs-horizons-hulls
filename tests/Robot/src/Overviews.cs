@@ -153,7 +153,7 @@ namespace HullsRobot
             Blow(_ => new Vec3d()); yield return .2;
             foreach (string which in new[] { "boat", "airship", "balloon on ropes" })
             {
-                Clear(); bool boat = which == "boat"; var c = boat ? At(50, -6) : new BlockPos(h.O.X + 66, h.Surface, h.O.Z, 0); if (boat) h.Boat(c, 7); else h.Airship(c, 1.3, 0, which != "airship"); var cap = c.AddCopy(boat ? 5 : 6, 1, 0); Run(.1); long version = atlas.GetAllBodies().Count;
+                Clear(); bool boat = which == "boat"; var c = boat ? At(50, -6) : new BlockPos(h.O.X + 74, h.Surface, h.O.Z, 0); if (boat) h.Boat(c, 7); else h.Airship(c, 1.3, 0, which != "airship"); var cap = c.AddCopy(boat ? 5 : 6, 1, 0); Run(.1); long version = atlas.GetAllBodies().Count;
                 var helm = Around(cap, "helm"); var build = Gather.Take(sapi, atlas, helm, out var why); var was = build == null ? null : Over.Report(build); if (was == null) { Check($"{which}: can be weighed before it is launched", false, $"{why}"); continue; }
                 bool untouched = atlas.GetAllBodies().Count == version && sapi.World.BlockAccessor.GetBlock(helm).Code.Path.StartsWith("helm") && build.Capstan.Equals(cap); if (!yard.CastOff(null, cap, out var s)) { Check($"{which}: casts off", false, $""); continue; } s.RaiseAnchor(); Run(.05); var now = Over.Report(s);
                 Vec3d Moved(Spot p) { var w = new Vec3d((double)p.X + build.Origin.X, (double)p.Y + build.Origin.Y, (double)p.Z + build.Origin.Z); return new Vec3d(w.X - cap.X, w.Y - cap.Y, w.Z - cap.Z); }           // the ship counts from her capstan, the build from the block that was clicked
