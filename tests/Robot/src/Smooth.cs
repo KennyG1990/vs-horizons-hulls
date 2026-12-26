@@ -31,12 +31,20 @@ namespace HullsRobot
             public void OnRenderFrame(float dt, EnumRenderStage stage) { double now = clock.Elapsed.TotalMilliseconds; int g = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2); if (On) Seen.Add((now - last, g - swept, Ours)); (last, swept, Ours) = (now, g, 0); }
         }
         static readonly System.Threading.ThreadLocal<Stopwatch> own = new(() => new Stopwatch());
-        static void Starts(out long __state) => __state = Stopwatch.GetTimestamp();
-        static void Ends(long __state) { if (Environment.CurrentManagedThreadId == drawing) Frames.Ours += (Stopwatch.GetTimestamp() - __state) * 1000.0 / Stopwatch.Frequency; }
+        static readonly Dictionary<string, long> made = new();
+        static void Starts(out (long At, long Bytes) __state) => __state = (Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
+        static void Ends(System.Reflection.MethodBase __originalMethod, (long At, long Bytes) __state)
+        {
+            if (Environment.CurrentManagedThreadId != drawing) return; long b = GC.GetAllocatedBytesForCurrentThread() - __state.Bytes; Frames.Ours += (Stopwatch.GetTimestamp() - __state.At) * 1000.0 / Stopwatch.Frequency;
+            string n = __originalMethod.DeclaringType.Name; made[n] = made.GetValueOrDefault(n) + b;
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         static int drawing; readonly Frames frames = new();
         IEnumerable<double> Paced(string when, double seconds)
         {
-            frames.Seen.Clear(); frames.On = true; yield return seconds; frames.On = false; var s = frames.Seen.Skip(1).ToList(); if (s.Count < 60) yield break; var ms = s.Select(q => q.Ms).OrderBy(q => q).ToArray(); var ours = s.Select(q => q.Ours).OrderBy(q => q).ToArray(); var slow = s.Where(q => q.Ms > 30).ToList();
+            made.Clear(); long all0 = GC.GetTotalAllocatedBytes(), main0 = GC.GetAllocatedBytesForCurrentThread(); frames.Seen.Clear(); frames.On = true; yield return seconds; frames.On = false; double MB(long b) => b / 1048576.0 / seconds;
+            Log($"MADE {when}: {MB(GC.GetTotalAllocatedBytes() - all0):0.0} MB a second in all, {MB(GC.GetAllocatedBytesForCurrentThread() - main0):0.0} on the drawing thread; by our own drawing {string.Join(", ", made.OrderByDescending(q => q.Value).Take(8).Select(q => $"{q.Key} {MB(q.Value):0.00}"))}");
+            var kinds = new Robot.Kinds { Main = GetCurrentThreadId(), On = true }; yield return 5; kinds.On = false; int sum = kinds.Seen.Values.Sum(); Log($"KINDS {when}: {string.Join(", ", kinds.Seen.OrderByDescending(q => q.Value).Take(22).Select(q => $"{q.Key} {100.0 * q.Value / Math.Max(1, sum):0}%"))}"); kinds.Dispose(); var s = frames.Seen.Skip(1).ToList(); if (s.Count < 60) yield break; var ms = s.Select(q => q.Ms).OrderBy(q => q).ToArray(); var ours = s.Select(q => q.Ours).OrderBy(q => q).ToArray(); var slow = s.Where(q => q.Ms > 30).ToList();
             Log($"PACE {when}: {s.Count / seconds:0} frames a second, half of them under {ms[ms.Length / 2]:0.0} ms, one in a hundred over {ms[(int)(ms.Length * .99)]:0.0}, slowest {ms[^1]:0}; {slow.Count} over 30 ms, in {slow.Count(q => q.Swept > 0)} of them the runtime swept (it swept in {s.Count(q => q.Swept > 0)} frames); our own drawing takes {ours[ours.Length / 2]:0.00} ms, one in a hundred over {ours[(int)(ours.Length * .99)]:0.0}, slowest {ours[^1]:0.0}, in the slow ones {(slow.Count == 0 ? 0 : slow.Average(q => q.Ours)):0.0} on average");
         }
         /// <summary>Puts a clock on everything of ours that is called while a frame is drawn.</summary>

@@ -17,11 +17,11 @@ namespace HullsRobot
         {
             if (!__state || open.Count == 0) return; var (at, inner) = open.Pop(); long all = GC.GetAllocatedBytesForCurrentThread() - at; string n = __originalMethod.DeclaringType.Name + "." + __originalMethod.Name; used.TryGetValue(n, out var u); used[n] = (u.Bytes + all - inner, u.Calls + 1); if (open.Count > 0) { var up = open.Pop(); open.Push((up.At, up.Inner + all)); }
         }
-        sealed class Kinds : EventListener
+        internal sealed class Kinds : EventListener
         {
-            public readonly Dictionary<string, int> Seen = new(); public bool On;
+            public readonly Dictionary<string, int> Seen = new(); public bool On; public long Main;
             protected override void OnEventSourceCreated(EventSource s) { if (s.Name == "Microsoft-Windows-DotNETRuntime") EnableEvents(s, EventLevel.Verbose, (EventKeywords)1); }
-            protected override void OnEventWritten(EventWrittenEventArgs e) { if (!On || e.EventName?.StartsWith("GCAllocationTick") != true) return; int i = e.PayloadNames.IndexOf("TypeName"); if (i < 0) return; string n = e.Payload[i]?.ToString() ?? "?"; lock (Seen) Seen[n] = Seen.GetValueOrDefault(n) + 1; }
+            protected override void OnEventWritten(EventWrittenEventArgs e) { if (!On || e.EventName?.StartsWith("GCAllocationTick") != true) return; int i = e.PayloadNames.IndexOf("TypeName"); if (i < 0) return; string n = (Main == 0 ? "" : e.OSThreadId == Main ? "main " : "other ") + (e.Payload[i]?.ToString() ?? "?"); lock (Seen) Seen[n] = Seen.GetValueOrDefault(n) + 1; }
         }
         IEnumerable<double> Rubbish()
         {
