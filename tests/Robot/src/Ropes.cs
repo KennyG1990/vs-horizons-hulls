@@ -213,11 +213,22 @@ namespace HullsRobot
         {
             Clear(); Blow(_ => new Vec3d()); foreach (int y in new[] { 1, 2 }) Stone(110, y, 1, "game:log-placed-oak-ud"); var s = Flyer(107, h.Surface + 1, -4, 1.12, true); /* the balloon of the harbour's own ship: it is hot in this world */ if (s == null) { Log($"FAIL no ship"); yield break; }
             yield return 2; s.Climb = 1; for (int i = 0; i < 160 && s.Height(sapi.World.BlockAccessor) < 7.5; i++) yield return .5; s.Climb = 0; yield return 5; var hp = s.Body.GetBlockPositions().First(q => s.Body.GetBlockCode(q.X, q.Y, q.Z).StartsWith("horizonshulls:helm")); var at = s.Body.LocalToWorld(new Vec3d(hp.X - 1.2, hp.Y + .1, hp.Z + .5));
-            // an ordinary ladder on a post amidships
+            // an ordinary ladder on a light post amidships
             var rung = sapi.World.Blocks.First(q => q.Code?.Path.StartsWith("ladder-wood") == true && q.CollisionBoxes?.FirstOrDefault() is { } k && k.Z1 < .1 && k.Z2 < .4);
-            for (int y = 0; y < 5; y++) { s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z - 1, "game:log-placed-oak-ud"); s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z, rung.Code.ToString()); }
-            Hand(p, ("coil-flax", 40), ("ladder-flax", 30)); p.Entity.TeleportToDouble(at.X, at.Y, at.Z); s.Man.Hold(Holds.Place); yield return 1; Blow(_ => new Vec3d(-2, 0, 0)); yield return 3; Log($"PARKED {s.Height(sapi.World.BlockAccessor):0.0} up"); parked = s;
+            for (int y = 0; y < 5; y++) { s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z - 1, "horizonshulls:plywood-kapok"); /* five oak logs weigh more than the ship */ s.Body.SetBlock(hp.X - 5, hp.Y + y, hp.Z, rung.Code.ToString()); }
+            if (p != null) { Hand(p, ("coil-flax", 40), ("ladder-flax", 30)); p.Entity.TeleportToDouble(at.X, at.Y, at.Z); } s.Man.Hold(Holds.Place); yield return 1; Blow(_ => new Vec3d(-2, 0, 0)); yield return 3; Log($"PARKED {s.Height(sapi.World.BlockAccessor):0.0} up"); parked = s;
             while (atlas.GetBody(s.Body.Id) != null) yield return 1;
+        }
+        /// <summary>Left alone over a place in a breeze, with a ladder set up on deck: she stays up there.</summary>
+        IEnumerable<double> Parked()
+        {
+            parked = null; var park = Park(null).GetEnumerator(); while (parked == null && park.MoveNext()) yield return park.Current; if (parked == null) yield break; var s = parked; var ba = sapi.World.BlockAccessor; double y0 = s.Body.Position.Y, low = 99, high = -99; var tale = new List<string>();
+            for (int i = 0; i < 120; i++)
+            {
+                yield return .25; double up = s.Height(ba); low = Math.Min(low, up); high = Math.Max(high, up);
+                if (i < 24 || i % 12 == 0) tale.Add(FormattableString.Invariant($"{(i + 1) * .25:0.0}s {up:0.0} up, y {s.Body.Position.Y - y0:0.0}, {s.Body.LinearVelocity.Y:0.0} b/s, {s.Celsius:0} degrees, lifts {s.Lift:0} of {s.Body.Mass:0}, flying {s.Flying}, climb {s.Climb}, on {s.Man.On}, balloon {(s.Balloons.Count > 0 ? s.Balloons[0].Position.Y - s.Body.Position.Y : 0):0.0} over her"));
+            }
+            Check("a ship left over a place stays up there", low > 4, $"between {low:0.0} and {high:0.0} up in half a minute"); foreach (var t in tale) Log(FormattableStringFactory("  " + t)); parked = null; Clear();
         }
         public static Ship parked;
     }
