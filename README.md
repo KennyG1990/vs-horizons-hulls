@@ -27,6 +27,7 @@ No flying mount. No teleport. No "press F to fly". This is a real airship in a g
 
 | | |
 |---|---|
+| ![A heap of cloth fills with warm air and stands up](docs/media/filling.gif) | ![Back up the rope ladder, under the ship](docs/media/ladder.png) |
 | ![Flying past a mountain](docs/media/flyby.gif) | ![The six instruments at the helm](docs/media/gauges.png) |
 | ![The ship in 3D with its weight and balance](docs/media/overview.png) | ![Walking the deck in flight](docs/media/deck.png) |
 | ![A deck that flies on four rotors in rings, without a balloon](docs/media/rotors.png) | ![A nacelle with a rotor on the side of an airship](docs/media/nacelle.png) |
