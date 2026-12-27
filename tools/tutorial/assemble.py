@@ -9,7 +9,7 @@ if keep.exists(): slug = json.loads(keep.read_text())["slug"]
 else: r = J("create_film", title=TITLE); slug = r.get("slug") or r["film"]["slug"]; keep.write_text(json.dumps(dict(slug=slug)))
 f = J("get_film", slug=slug); f = f.get("film", f); ids = {s["id"]: f"s{i + 1:02}" for i, s in enumerate(film.SHOTS)}
 f.update(title=TITLE, style="Real gameplay footage from Vintage Story with Atlas Core, RopeWerks and Horizons & Hulls. No generated pictures.", locations=[dict(id="world", name="The world of Vintage Story", description="The running game")], scenes=[dict(id="sc01", name="Tutorial", location="world", time="Day and dusk", lighting="The game's own", notes="Filmed in the running game")], brief={**(f.get("brief") or {}), "logline": "How to go from nothing to a flying balloon ship, and what keeps her up.", "length_seconds": round(film.total()), "aspect": "16:9"}, output=dict(width=1920, height=1080, fps=30))
-f["edit"] = {**(f.get("edit") or {}), "captions": False, "transition": "cut", "color_match": False, "auto_trim_jumps": False}; old = {s["id"]: s for s in f.get("shots") or []}
+f["edit"] = {**(f.get("edit") or {}), "captions": False, "transition": "cut", "color_match": False, "auto_trim_jumps": False}; f["video"] = {**(f.get("video") or {}), "resolution": "1080p"}; old = {s["id"]: s for s in f.get("shots") or []}
 f["shots"] = [{**old.get(ids[s["id"]], {}), "id": ids[s["id"]], "scene": "sc01", "seconds": s["sec"], "location": "world", "characters": [], "action": f"{s['id']}, filmed in the running game", "camera": "", "line": None, "speaker": None} for s in film.SHOTS]; ok(d.call("save_film", slug=slug, film=f), "save"); print("film", slug, len(ids), "shots")
 for s in film.SHOTS: ok(d.call("hand_in", slug=slug, kind="clip", id=ids[s["id"]], file_path=str(film.OUT / f"{s['id']}.mp4"), follows_text=False), s["id"])
 line = lambda: J("get_timeline", slug=slug)["timeline"]["items"]; have = [i["id"] for i in line() if i["track"] != "film"]
@@ -28,5 +28,6 @@ if "render" in sys.argv:
         q = d.call("job_status", slug=slug, job=j)
         if '"running"' not in q and '"queued"' not in q: print(q[:300].replace("\n", " ")); break
         time.sleep(5)
-    print("rendered in", round(time.time() - t0), "s"); print(d.call("qc_film", slug=slug)[:2500])
+    print("rendered"); import subprocess   # Director's own check of a film this long never came back, so this looks itself
+    out = next(Path(p) for p in (f"G:/Director/projects/{slug}/final.mp4", r.get("path") or r.get("file") or "") if p and Path(p).exists()); print(out, subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.split())
 d.close()

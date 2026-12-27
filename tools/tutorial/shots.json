@@ -283,12 +283,12 @@
     "That is why the balloon is that big."
    ]
   ],
-  "speed": 1.95
+  "speed": 2.12
  },
  {
   "id": "e1",
   "clip": "c/propeller",
-  "from": 1,
+  "from": 3.7,
   "sec": 10.5,
   "words": [
    [
@@ -302,7 +302,8 @@
     "A balloon goes where the wind goes. If you have other plans, you need an engine."
    ]
   ],
-  "look": "deck"
+  "look": "deck",
+  "speed": 0.87
  },
  {
   "id": "f1",
@@ -615,7 +616,8 @@
     4.4,
     "Let her sink. Watch AGL. Drop the anchor, and she stays."
    ]
-  ]
+  ],
+  "look": "deck"
  },
  {
   "id": "h2",
@@ -633,7 +635,8 @@
     4.6,
     "Two ways down. A rope, if you are in a hurry."
    ]
-  ]
+  ],
+  "look": "deck"
  },
  {
   "id": "h3",
@@ -690,7 +693,8 @@
     4.6,
     ">Ctrl + right-click|roll the ladder in"
    ]
-  ]
+  ],
+  "look": "deck"
  },
  {
   "id": "i1",
