@@ -51,7 +51,7 @@
     "base": "game:block/cloth/linen/normal1"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-red": {
@@ -59,7 +59,7 @@
     "base": "game:block/cloth/linen/red"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-blue": {
@@ -67,7 +67,7 @@
     "base": "game:block/cloth/linen/blue"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-green": {
@@ -75,7 +75,7 @@
     "base": "game:block/cloth/linen/green"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-yellow": {
@@ -83,7 +83,7 @@
     "base": "game:block/cloth/linen/yellow"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-white": {
@@ -91,7 +91,7 @@
     "base": "game:block/cloth/linen/white"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-black": {
@@ -99,7 +99,7 @@
     "base": "game:block/cloth/linen/black"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-brown": {
@@ -107,7 +107,7 @@
     "base": "game:block/cloth/linen/brown"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-orange": {
@@ -115,7 +115,7 @@
     "base": "game:block/cloth/linen/orange"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-purple": {
@@ -123,7 +123,7 @@
     "base": "game:block/cloth/linen/purple"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   },
   "*-gray": {
@@ -131,7 +131,7 @@
     "base": "game:block/cloth/linen/gray"
    },
    "rope": {
-    "base": "game:block/cloth/reedrope"
+    "base": "horizonshulls:block/rope"
    }
   }
  },
