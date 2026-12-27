@@ -151,22 +151,22 @@
     "#2|The hull"
    ],
    [
-    4.2,
-    5,
+    8.5,
+    5.2,
     "Everything weighs what it really weighs. Oak planking: 45 kilos a block."
    ],
    [
-    9.4,
+    13.9,
     6,
     "Kapok plywood: 5. You are building something that has to be lighter than air. Use the plywood."
    ],
    [
-    15.6,
-    4.4,
+    4,
+    4.3,
     "Floor first, then a rim, so nobody walks off."
    ],
    [
-    20.3,
+    20.2,
     5.4,
     "Anchor capstan at the bow, helm behind it, engine and propeller at the stern."
    ],
@@ -176,7 +176,8 @@
     "Burners in the middle, under where the balloon will be."
    ]
   ],
-  "speed": 1.15
+  "speed": 1.15,
+  "crf": 18
  },
  {
   "id": "c2",
@@ -274,7 +275,7 @@
    [
     19.8,
     5,
-    "So take 9,200 blocks of it. That carries 2.6 tonnes."
+    "So take ten thousand blocks of it. That carries 2.8 tonnes."
    ],
    [
     25.2,
@@ -374,12 +375,12 @@
    [
     4,
     23,
-    "!WEIGHT|1052,730,1052,960"
+    "!WEIGHT|1052,716,1052,864"
    ],
    [
     6.6,
     20.4,
-    "!LIFT|974,290,974,60"
+    "!LIFT|974,250,974,102"
    ],
    [
     4,
@@ -389,12 +390,12 @@
    [
     9.7,
     17.3,
-    "!THRUST|1230,694,1460,694"
+    "!THRUST|1230,694,1378,694"
    ],
    [
     11.2,
     15.8,
-    "!DRAG|490,360,260,360"
+    "!DRAG|490,360,342,360"
    ],
    [
     9.7,
@@ -588,7 +589,7 @@
    [
     6.6,
     6.1,
-    "She drags sixteen tonnes of air along. Start early, stop early."
+    "She drags seventeen tonnes of air along. Start early, stop early."
    ]
   ],
   "dial": [
@@ -674,7 +675,7 @@
    [
     5,
     4.6,
-    "Two tonnes of ship. Nine thousand blocks of hot air. One turnip."
+    "Two tonnes of ship. Ten thousand blocks of hot air. One turnip."
    ]
   ]
  },
