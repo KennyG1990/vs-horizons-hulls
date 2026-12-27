@@ -157,6 +157,15 @@ namespace HullsRobot
                 {
                     var bridge = Span(72, 8, Boards, NoTail, up: 78); Chain(bridge, 0); Chain(bridge, 3); Run(3); var p = bridge.Pivot; foreach (var w in Ready(name, 5, (t, _) => (p.AddCopy(13.5 - t * .15, 1.7, 9.5 - t * .3), p.AddCopy(3.2, 3.6 * (1 - Ease((t - .4) / 1.6)) + .6, 0)), 70)) yield return w; yield return .5; foreach (var q in bridge.Winches) ((WinchEntity)ba.GetBlockEntity(q.At)).Brake(false); foreach (var r in bridge.Ropes.ToArray()) atlas.SetRopeLength(r.Id, r.Length + 9, r.Full); bridge.Deck.Wake(); yield return 7; yield break;
                 }
+                case "hooks":
+                {
+                    // Where lines, a ladder and a chain are tied: along the rail, close by, from inside and from outside.
+                    var s = Aloft(0, 34, 0, 0); s.Man.Hold(Holds.Place); var b = s.Body; var hp = Cell(s, "helm"); 
+                    var rail = new BlockPos(hp.X - 2, hp.Y, hp.Z + 2, 0); var knot = new Vec3d(rail.X + .5, rail.Y + 1.08, rail.Z + .8); void Down(string item, Vec3d at, float facing, double len) { var spec = ((RopeWerks.ItemCoil)sapi.World.GetItem(new AssetLocation(item))).Spec; var e = RopeEnd.ToBody(b.Id, at, rail); e.Facing = facing; atlas.AddRope(spec, e, RopeEnd.Loose(), len, len, new[] { at, at.AddCopy(0, .05, .5), at.AddCopy(0, -len, .5) }.Select(q => b.LocalToWorld(q)).ToArray()); }
+                    Down("ropewerks:ladder-flax", knot, 0, 8); rail = new BlockPos(hp.X, hp.Y, hp.Z + 2, 0); Down("ropewerks:coil-iron", new Vec3d(rail.X + .5, rail.Y + .5, rail.Z + 1.08), 0, 7); rail = new BlockPos(hp.X + 1, hp.Y, hp.Z + 2, 0); Down("ropewerks:coil-flax", new Vec3d(rail.X + .5, rail.Y + .55, rail.Z + 1.08), 0, 7); Run(8);
+                    foreach (var w in Ready(name, 24, (t, now) => { var q = now(b); Vec3d P(double x, double y, double z) => new(hp.X + x, hp.Y + y, hp.Z + z); double k = t % 6; (Vec3d eye, Vec3d at) = t < 6 ? (P(.2 + k * .3, 1.7, 1.9), P(.9 + k * .3, 1.08, 2.8)) : t < 12 ? (P(-.4 + k * .1, 1.5, 4), P(.5 + k * .1, 1.05, 2.8)) : t < 18 ? (P(2.2 + k * .1, 2.1, .6), P(5.4, 1, 1.8)) : (P(.4 + k * .12, .75, 4), P(1, .35, 3)); return (q.LocalToWorld(eye), q.LocalToWorld(at)); }, 55)) yield return w;
+                    yield return 25; yield break;
+                }
                 case "deck":
                 {
                     var s = Aloft(0, 34, 0, .8); var b = s.Body; var hp = Cell(s, "helm"); foreach (var (x, z) in new[] { (-2.0, 1.0), (1.4, -1.2), (2.6, .9) }) Come(b, "villager", new Vec3d(hp.X + .5 + x, hp.Y + .05, hp.Z + .5 + z)); yield return 1; var men = crew.TakeLast(3).ToList(); int k = 0; Log($"film: {men.Count} people aboard");

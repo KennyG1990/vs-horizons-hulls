@@ -42,12 +42,30 @@ namespace HorizonsHulls
             var net = Skin.Empty(400); foreach (var l in e.Net()) Skin.Cord(net, l.At, rope, l.Thick);
             yield return new GridPart { Mesh = net, OpenAir = true, Update = Swell };
 
-            var shrouds = e.Shrouds(Rail(grid, space, e)); if (shrouds.Count == 0) yield break;
+            var rail = Rail(grid, space, e); var shrouds = e.Shrouds(rail, (r, near, side) => Wood(grid, e, rail[(near, side)], r, near, side)); if (shrouds.Count == 0) yield break;
+            var iron = capi.BlockTextureAtlas.GetOrInsertTexture(new AssetLocation("game:block/metal/plate/iron"), out _, out var plate) && plate != null ? plate : rope; var ahead = e.Place(1, 0, 0);
             for (int i = 0; i < states.Length; i++)
             {
-                int me = i; var lines = Skin.Empty(200); foreach (var l in shrouds) Skin.Cord(lines, e.Slack(l, states[i]).At, rope, l.Thick);
+                int me = i; var lines = Skin.Empty(shrouds.Count * 90); foreach (var l in shrouds) { var way = e.Slack(l, states[i]).At; Tackle.Hook(lines, way, ahead, iron, rope, l.Thick); Skin.Cord(lines, way, rope, l.Thick); }
                 yield return new GridPart { Mesh = lines, OpenAir = true, Hidden = i > 0, Update = (part, body, dt) => part.Hidden = me != (int)Math.Round((1 - GameMath.Clamp((float)body.GetSignal("fill") + .1f, 0, 1)) * (states.Length - 1)) };
             }
+        }
+
+        /// <summary>Where a hook sits on this block of the rail, along and across: near its outer edge, but always on the wood as it is drawn. At bow and stern the planks run slantwise across their blocks.</summary>
+        static (float Along, float Across) Wood(IGridView grid, Envelope e, (int Out, int Top) at, float r, int near, int side)
+        {
+            float want = at.Out + .5f + side * .3f; int x = e.AlongX ? near : at.Out, z = e.AlongX ? at.Out : near; if (grid.GetBlock(x, at.Top, z) is not BlockPlanking) return (r, want);
+            Skin.Cell Around(int a, int b, int c) => BlockPlanking.Kind(grid.GetBlock(x + a, at.Top + b, z + c));
+            var top = new[] { (0, 0), (1, 0), (1, 1), (0, 1) }.Select(k => Skin.Corner(Around, k.Item1, 1, k.Item2, true)).Select(c => (A: x + c.X, B: z + c.Z)).ToArray(); float ma = top.Average(c => c.A), mb = top.Average(c => c.B);
+            // How far a spot lies inside the outline, at its nearest edge.
+            float Inside(float a, float b)
+            {
+                float least = 9; for (int i = 0; i < 4; i++) { var (p, q) = (top[i], top[(i + 1) % 4]); float u = q.A - p.A, v = q.B - p.B, len = MathF.Sqrt(u * u + v * v); if (len < .01f) continue; float d = (u * (b - p.B) - v * (a - p.A)) / len, m = (u * (mb - p.B) - v * (ma - p.A)) / len; least = Math.Min(least, m < 0 ? -d : d); }
+                return least;
+            }
+            var (sa, sb) = e.AlongX ? (r, want) : (want, r); float ga = ma, gb = mb;
+            for (int k = 0; k <= 12; k++) { float t = k / 12f, a = sa + (ma - sa) * t, b = sb + (mb - sb) * t; if (Inside(a, b) >= .12f) { (ga, gb) = (a, b); break; } }
+            return e.AlongX ? (ga, gb) : (gb, ga);
         }
 
         /// <summary>The outermost blocks of the hull on each side, that a rope can be made fast to.</summary>

@@ -139,8 +139,8 @@ namespace HorizonsHulls
             return all;
         }
 
-        /// <summary>The ropes that carry the hull. The rail is given for each side as places along it, with how far out and how high it is there.</summary>
-        public List<Line> Shrouds(IReadOnlyDictionary<(int Along, int Side), (int Out, int Top)> rail)
+        /// <summary>The ropes that carry the hull. The rail is given for each side as places along it, with how far out and how high it is there. Wood says where on such a block there is some to screw a hook into.</summary>
+        public List<Line> Shrouds(IReadOnlyDictionary<(int Along, int Side), (int Out, int Top)> rail, System.Func<float, int, int, (float Along, float Across)> wood = null)
         {
             var all = new List<Line>(); if (rail.Count == 0 || Hoops.Count == 0) return all; float centre = (Across(Low) + Across(High)) / 2;
             foreach (int side in new[] { -1, 1 })
@@ -153,7 +153,7 @@ namespace HorizonsHulls
                 {
                     float c = Hoops[i];
                     float r = h1 - h0 < .01f ? GameMath.Clamp(c, r0, r1) : from + (to - from) * (c - h0) / (h1 - h0); int near = spots.OrderBy(a => Math.Abs(a + .5f - r)).First(); var (o, top) = rail[(near, side)];
-                    var foot = Place(r, top + 1, o + .5f + side * .3f);
+                    var (fa, fo) = wood?.Invoke(r, near, side) ?? (r, o + .5f + side * .3f); var foot = Place(fa, top + 1, fo);
                     // The knot: where this hoop crosses the girdle on this side.
                     Spot knot = default; float best = float.MaxValue;
                     foreach (var l in Hoop(i)) foreach (var s in l) { float out_ = (Across(s.At) - centre) * side; if (out_ < 0) continue; float d = Math.Abs(s.At.Y - Girdle) - out_ * .01f; if (d < best) { best = d; knot = s; } }
