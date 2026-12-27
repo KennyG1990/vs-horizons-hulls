@@ -1,0 +1,718 @@
+[
+ {
+  "id": "a1",
+  "clip": "lesson/take1/l-hang",
+  "from": 0,
+  "sec": 6.5,
+  "words": [
+   [
+    1.2,
+    4.6,
+    "This is my ship. I built it."
+   ]
+  ],
+  "look": "lift"
+ },
+ {
+  "id": "a2",
+  "clip": "lesson/take3/l-errand",
+  "from": 36.1,
+  "sec": 5,
+  "words": [
+   [
+    0.4,
+    4.2,
+    "This morning I had a stick."
+   ]
+  ]
+ },
+ {
+  "id": "a3",
+  "clip": "lesson/take1/l-away",
+  "from": 5,
+  "sec": 5.5,
+  "words": [
+   [
+    0.6,
+    4.4,
+    "#Vintage Story|Nothing to airship"
+   ]
+  ],
+  "look": "lift"
+ },
+ {
+  "id": "b1",
+  "clip": "lesson/take1/l-flax",
+  "from": 0.3,
+  "sec": 12,
+  "words": [
+   [
+    0.4,
+    3.4,
+    "#1|Flax"
+   ],
+   [
+    4,
+    3.6,
+    "Step one: plant flax. Then plant more flax."
+   ],
+   [
+    7.9,
+    3.9,
+    "A balloon is mostly cloth, and cloth is mostly waiting."
+   ]
+  ]
+ },
+ {
+  "id": "b2",
+  "clip": "lesson/take3/l-chop",
+  "from": 1.5,
+  "sec": 10.5,
+  "words": [
+   [
+    0.3,
+    3.6,
+    ">Hold left mouse|fell a tree"
+   ],
+   [
+    4.6,
+    5,
+    "While it grows, build the boat. That takes boards. A lot of boards."
+   ]
+  ]
+ },
+ {
+  "id": "b3",
+  "clip": "lesson/take3/l-parts",
+  "from": 0,
+  "sec": 46,
+  "words": [
+   [
+    0.5,
+    3.5,
+    "=Ship planking|Oak: 45 kilos a block. 24 boards and 1 resin make 8."
+   ],
+   [
+    4.8,
+    3.5,
+    "=Plywood|Kapok: 5 kilos a block. 6 boards and 2 resin make 8."
+   ],
+   [
+    9.4,
+    3.5,
+    "=Helm|8 boards, 6 sticks, 2 nails and strips, 1 wooden axle"
+   ],
+   [
+    14.0,
+    3.5,
+    "=Capstan|8 boards, 6 rope, 4 sticks, 1 wooden axle, 1 stone anchor"
+   ],
+   [
+    18.6,
+    3.5,
+    "=Rudder|12 boards, 4 nails and strips, 3 linen"
+   ],
+   [
+    23.2,
+    3.5,
+    "=Balloon burner|4 copper plates, 4 solder bars, 2 copper rods"
+   ],
+   [
+    27.8,
+    3.5,
+    "=Balloon mouth|3 rope, 2 rods, 2 nails and strips, 1 linen"
+   ],
+   [
+    32.4,
+    3.5,
+    "=Steam engine|1 boiler, 4 plates, 4 rods, 1 brass plate, 1 wooden axle"
+   ],
+   [
+    37.0,
+    3.5,
+    "=Propeller|16 boards, 4 nails and strips, 1 wooden axle"
+   ],
+   [
+    41.6,
+    3.5,
+    "=Instrument board|8 boards, 1 brass plate, 2 brass nails and strips, 1 rusty gear"
+   ]
+  ]
+ },
+ {
+  "id": "c1",
+  "clip": "lesson/take1/l-hull",
+  "from": 0.5,
+  "sec": 36,
+  "words": [
+   [
+    0.4,
+    3.4,
+    "#2|The hull"
+   ],
+   [
+    4.2,
+    5,
+    "Everything weighs what it really weighs. Oak planking: 45 kilos a block."
+   ],
+   [
+    9.4,
+    6,
+    "Kapok plywood: 5. You are building something that has to be lighter than air. Use the plywood."
+   ],
+   [
+    15.6,
+    4.4,
+    "Floor first, then a rim, so nobody walks off."
+   ],
+   [
+    20.3,
+    5.4,
+    "Anchor capstan at the bow, helm behind it, engine and propeller at the stern."
+   ],
+   [
+    26,
+    5.4,
+    "Burners in the middle, under where the balloon will be."
+   ]
+  ],
+  "speed": 1.15
+ },
+ {
+  "id": "c2",
+  "clip": "g/overview",
+  "from": 0.3,
+  "sec": 13,
+  "words": [
+   [
+    0.3,
+    4,
+    ">Right-click the helm|the ship overview"
+   ],
+   [
+    4.6,
+    7.8,
+    "What she weighs, where she balances, how much she can carry. And whether you should be worried."
+   ]
+  ],
+  "crop": [
+   158,
+   60,
+   686
+  ]
+ },
+ {
+  "id": "d1",
+  "clip": "lesson/take3/l-ring",
+  "from": 1.4,
+  "sec": 3.4,
+  "words": [
+   [
+    0.1,
+    3.2,
+    "#3|The balloon"
+   ]
+  ]
+ },
+ {
+  "id": "d2",
+  "clip": "lesson/take3/l-ring",
+  "from": 4.6,
+  "sec": 10,
+  "words": [
+   [
+    0.2,
+    4.2,
+    ">Right-click|the ring on the burner, then the cloth on the ring"
+   ],
+   [
+    4.5,
+    5.4,
+    "33 stacks for this ship. The ring tells you how big it gets."
+   ]
+  ]
+ },
+ {
+  "id": "d3",
+  "clip": "lesson/take3/l-ring",
+  "from": 15.4,
+  "sec": 7.2,
+  "words": [
+   [
+    0.3,
+    5.6,
+    ">Right-click, empty hand|let it fill"
+   ]
+  ]
+ },
+ {
+  "id": "d4",
+  "clip": "lesson/take1/l-fill",
+  "from": 2,
+  "sec": 34,
+  "words": [
+   [
+    1,
+    4.2,
+    "Now the only magic in this video. It isn't magic."
+   ],
+   [
+    5.6,
+    4,
+    "A block of cold air weighs 1.23 kilos."
+   ],
+   [
+    10,
+    4,
+    "Heat it to a hundred degrees: 0.95."
+   ],
+   [
+    14.4,
+    5,
+    "The difference lifts you. 0.28 kilos a block. That is all you get."
+   ],
+   [
+    19.8,
+    5,
+    "So take 9,200 blocks of it. That carries 2.6 tonnes."
+   ],
+   [
+    25.2,
+    5,
+    "That is why the balloon is that big."
+   ]
+  ],
+  "speed": 1.95
+ },
+ {
+  "id": "e1",
+  "clip": "c/propeller",
+  "from": 1,
+  "sec": 10.5,
+  "words": [
+   [
+    0.3,
+    3,
+    "#4|The engine"
+   ],
+   [
+    3.6,
+    6.4,
+    "A balloon goes where the wind goes. If you have other plans, you need an engine."
+   ]
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "f1",
+  "clip": "lesson/take3/l-launch",
+  "from": 3,
+  "sec": 4.6,
+  "words": [
+   [
+    0.2,
+    4.2,
+    ">Right-click the capstan|anchor up"
+   ]
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "f2",
+  "clip": "lesson/take3/l-launch",
+  "from": 44,
+  "sec": 9,
+  "words": [
+   [
+    0.3,
+    4,
+    ">Right-click the helm|take the wheel"
+   ],
+   [
+    4.5,
+    4.2,
+    ">Space|more heat, and up"
+   ]
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "f3",
+  "clip": "lesson/take1/l-liftoff",
+  "from": 3,
+  "sec": 14,
+  "words": [
+   [
+    0.4,
+    3.6,
+    "#5|Up"
+   ],
+   [
+    4.6,
+    4.2,
+    "No spell. No magic block."
+   ],
+   [
+    9.2,
+    4.4,
+    "She floats for the same reason a cork does."
+   ]
+  ]
+ },
+ {
+  "id": "f4",
+  "clip": "lesson/take1/l-forces",
+  "from": 1,
+  "sec": 27.5,
+  "words": [
+   [
+    0.4,
+    3.4,
+    "Four forces fly this ship.",
+    "top"
+   ],
+   [
+    4,
+    23,
+    "!WEIGHT|1052,730,1052,960"
+   ],
+   [
+    6.6,
+    20.4,
+    "!LIFT|974,290,974,60"
+   ],
+   [
+    4,
+    5.6,
+    "Weight pulls down. Lift pulls up. A plane has wings for that. You have warm air."
+   ],
+   [
+    9.7,
+    17.3,
+    "!THRUST|1230,694,1460,694"
+   ],
+   [
+    11.2,
+    15.8,
+    "!DRAG|490,360,260,360"
+   ],
+   [
+    9.7,
+    4,
+    "Thrust pushes ahead. Drag holds back."
+   ],
+   [
+    13.9,
+    4,
+    "Lift equals weight: you neither climb nor sink."
+   ],
+   [
+    18,
+    4,
+    "Thrust equals drag: you stop getting faster."
+   ],
+   [
+    22.1,
+    5.3,
+    "Twice the speed, four times the drag. So no, not just another engine."
+   ]
+  ]
+ },
+ {
+  "id": "g1",
+  "clip": "lesson/take3/l-six",
+  "from": 1.65,
+  "sec": 13,
+  "words": [
+   [
+    0.2,
+    12.5,
+    "#1 of 6|Speed",
+    "dial"
+   ],
+   [
+    0.5,
+    5.9,
+    "How fast the air goes past you. Not the ground."
+   ],
+   [
+    6.6,
+    6.1,
+    "The rudder works on air. At zero, the wheel is decoration."
+   ]
+  ],
+  "dial": [
+   1480,
+   459,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "g2",
+  "clip": "lesson/take3/l-six",
+  "from": 21.65,
+  "sec": 11.7,
+  "words": [
+   [
+    0.2,
+    11.2,
+    "#2 of 6|Horizon",
+    "dial"
+   ],
+   [
+    0.5,
+    5.25,
+    "Nose up, nose down, leaning over."
+   ],
+   [
+    5.95,
+    5.45,
+    "The propeller pushes low, the balloon drags high. So she lifts her nose."
+   ]
+  ],
+  "dial": [
+   1644,
+   459,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "g3",
+  "clip": "lesson/take3/l-six",
+  "from": 33.65,
+  "sec": 13,
+  "words": [
+   [
+    0.2,
+    12.5,
+    "#3 of 6|Altitude",
+    "dial"
+   ],
+   [
+    0.5,
+    5.9,
+    "MSL is above the sea. AGL is above whatever you are about to hit."
+   ],
+   [
+    6.6,
+    6.1,
+    "Next to a mountain, believe the second one."
+   ]
+  ],
+  "dial": [
+   1809,
+   459,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "g4",
+  "clip": "lesson/take3/l-six",
+  "from": 49.65,
+  "sec": 13,
+  "words": [
+   [
+    0.2,
+    12.5,
+    "#4 of 6|Turn",
+    "dial"
+   ],
+   [
+    0.5,
+    5.9,
+    "The needle: how fast you turn."
+   ],
+   [
+    6.6,
+    6.1,
+    "The ball: whether you slide sideways. Keep it in the middle."
+   ]
+  ],
+  "dial": [
+   1480,
+   645,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "g5",
+  "clip": "lesson/take3/l-six",
+  "from": 67.25,
+  "sec": 13,
+  "words": [
+   [
+    0.2,
+    12.5,
+    "#5 of 6|Heading",
+    "dial"
+   ],
+   [
+    0.5,
+    5.9,
+    "Where the nose points."
+   ],
+   [
+    6.6,
+    6.1,
+    "Not always where you are going. Ask the wind."
+   ]
+  ],
+  "dial": [
+   1644,
+   645,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "g6",
+  "clip": "lesson/take3/l-six",
+  "from": 85.95,
+  "sec": 13,
+  "words": [
+   [
+    0.2,
+    12.5,
+    "#6 of 6|Climb",
+    "dial"
+   ],
+   [
+    0.5,
+    5.9,
+    "Up or down, and how fast."
+   ],
+   [
+    6.6,
+    6.1,
+    "She drags sixteen tonnes of air along. Start early, stop early."
+   ]
+  ],
+  "dial": [
+   1809,
+   645,
+   76
+  ],
+  "look": "deck"
+ },
+ {
+  "id": "h1",
+  "clip": "lesson/take3/l-errand",
+  "from": 0,
+  "sec": 7.6,
+  "words": [
+   [
+    0.2,
+    2.8,
+    "#7|The errand"
+   ],
+   [
+    3.1,
+    4.4,
+    "Let her sink. Watch AGL. Drop the anchor, and she stays."
+   ]
+  ]
+ },
+ {
+  "id": "h2",
+  "clip": "lesson/take3/l-errand",
+  "from": 10.0,
+  "sec": 6.5,
+  "words": [
+   [
+    0.2,
+    5.9,
+    ">Right-click the rail|roll the ladder over the side"
+   ],
+   [
+    0.9,
+    4.6,
+    "Two ways down. A rope, if you are in a hurry."
+   ]
+  ]
+ },
+ {
+  "id": "h3",
+  "clip": "lesson/take3/l-errand",
+  "from": 16.5,
+  "sec": 6.0,
+  "words": [
+   [
+    0.4,
+    4.6,
+    "A ladder, if you are planning to come back."
+   ]
+  ]
+ },
+ {
+  "id": "h4",
+  "clip": "lesson/take3/l-errand",
+  "from": 22.5,
+  "sec": 9,
+  "words": [
+   [
+    1,
+    5.6,
+    "This is what we came for."
+   ]
+  ]
+ },
+ {
+  "id": "h5",
+  "clip": "lesson/take3/l-errand",
+  "from": 33.6,
+  "sec": 10.0,
+  "words": [
+   [
+    0.4,
+    4,
+    ">Right-click the ladder|take hold. W is up, S is down"
+   ],
+   [
+    5,
+    4.6,
+    "Two tonnes of ship. Nine thousand blocks of hot air. One turnip."
+   ]
+  ]
+ },
+ {
+  "id": "h6",
+  "clip": "lesson/take3/l-errand",
+  "from": 44.2,
+  "sec": 7,
+  "words": [
+   [
+    0.3,
+    4.6,
+    ">Ctrl + right-click|roll the ladder in"
+   ]
+  ]
+ },
+ {
+  "id": "i1",
+  "clip": "lesson/take1/l-away",
+  "from": 1,
+  "sec": 24,
+  "words": [
+   [
+    3,
+    6,
+    "Horizons & Hulls. RopeWerks. Atlas Core."
+   ],
+   [
+    9.6,
+    5,
+    "All free. Links below."
+   ],
+   [
+    15.4,
+    5.4,
+    "Go and plant some flax."
+   ]
+  ],
+  "look": "lift"
+ }
+]
