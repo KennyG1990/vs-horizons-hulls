@@ -383,7 +383,7 @@ namespace HorizonsHulls
                 plan.Add((to, block, part.GetBlockEntityData(p.X, p.Y, p.Z)));
             }
             // Squaring a ship up to the grid can push its bow into the quay, so look for room up to two blocks away before refusing.
-            int Blocked(Vec3i by) => plan.Count(b => { var there = ba.GetBlock(b.To.AddCopy(by.X, by.Y, by.Z), BlockLayersAccess.Solid); return there.Id != 0 && there.Replaceable < 6000; });
+            int Blocked(Vec3i by) => plan.Count(b => !Underfoot.GivesWay(ba.GetBlock(b.To.AddCopy(by.X, by.Y, by.Z), BlockLayersAccess.Solid)));
             var shifts = new List<Vec3i>();
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 1; dy++) shifts.Add(new Vec3i(dx, dy, dz));
             var shift = shifts.OrderBy(v => v.X * v.X + v.Z * v.Z + v.Y * 9).FirstOrDefault(v => Blocked(v) == 0);

@@ -53,6 +53,6 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "na", "nb", "nc", "nd", "pl"]
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "na", "nb", "nc", "nd", "pl", "gr"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
         for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)
