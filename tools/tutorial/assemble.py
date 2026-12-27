@@ -2,7 +2,7 @@
 import json, sys, time; from pathlib import Path; R = Path(__file__).resolve().parents[2]; sys.dont_write_bytecode = True; sys.path[:0] = [str(R / "tools/trailer"), str(R / "tools/tutorial")]; import director as D, film
 W = R / "run/film/lesson"; d = D.Director(); keep = W / "director.json"; TITLE = "Nothing to Airship - Vintage Story tutorial"
 def ok(r, what):
-    if r.startswith("ERROR") or '"error"' in r[:300]: print("!!", what, r[:500]); d.close(); sys.exit(1)
+    if not r.lstrip().startswith(("{", "[")) or '"error"' in r[:300]: print("!!", what, r[:500]); d.close(); sys.exit(1)
     return r
 J = lambda tool, what=None, **a: json.loads(ok(d.call(tool, **a), what or tool)); edit = lambda what, *ops: J("edit_timeline", what, slug=slug, ops=list(ops))
 if keep.exists(): slug = json.loads(keep.read_text())["slug"]

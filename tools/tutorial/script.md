@@ -27,7 +27,7 @@ Filmed only after these work in the real game: the balloon that is sewn, rappell
 - **P** The mouth ring over the burner. Cloth goes in by the stack. The envelope lies on deck like laundry. The burner lights, it fills, it stands up.
 - **V** "One ring, over the burner. Feed it cloth. It tells you how big it will be and what it will carry."
 - **V** "Now the only magic in this video, and it is not magic. A block of cold air weighs 1.2 kilos. Heat it to a hundred degrees and it weighs point nine five. The difference is what lifts you. A quarter of a kilo a block. That is why the balloon is that big."
-- **C** Cold air 1.23 kg. Hot air 0.95 kg. Lift 0.28 kg. Times 9,200 blocks: 2.6 tonnes.
+- **C** Cold air 1.23 kg. Hot air 0.95 kg. Lift 0.28 kg. Times 10,000 blocks: 2.8 tonnes.
 
 ## 4. Something to push with (3:30, 40 seconds)
 
@@ -51,7 +51,7 @@ One dial at a time, large, with the ship doing what it shows.
 - **Altitude. V** "Two numbers. MSL is above the sea. AGL is above whatever you are about to hit. Next to a mountain, believe the second one."
 - **Turn. V** "The needle is how fast you turn. The ball is whether you slide sideways while doing it. Keep it in the middle."
 - **Heading. V** "Where the nose points. Not always where you are going. Ask the wind."
-- **Climb. V** "Up or down, and how fast. A balloon this size drags sixteen tonnes of air along. It answers late. Start early, stop early."
+- **Climb. V** "Up or down, and how fast. A balloon this size drags seventeen tonnes of air along. It answers late. Start early, stop early."
 
 ## 7. The errand (6:40, 75 seconds)
 
@@ -59,7 +59,7 @@ One dial at a time, large, with the ship doing what it shows.
 - **V** "Let her sink. Watch AGL. Drop the anchor, and she stays."
 - **V** "There are two ways down. A rope, if you are in a hurry. A ladder, if you are planning to come back."
 - **P** Picks it up. Looks at it. Climbs back, over the rail, onto the deck.
-- **V** "Two tonnes of ship. Nine thousand blocks of hot air. One turnip."
+- **V** "Two tonnes of ship. Ten thousand blocks of hot air. One turnip."
 
 ## 8. Away (7:55, 25 seconds)
 
