@@ -67,7 +67,7 @@ def fly(kind):
         time.sleep(4)
         if CLOTH: cmd("/robot fill"); time.sleep(7)
         for q in crew: q.api("command", {"text": ".hands " + q.part})
-        end = time.time() + 420; again = 0
+        end = time.time() + 480; again = 0
         while time.time() < end and not all(q.done for q in crew):
             for q in crew:
                 mine = [l for l in q.log() if "[hands]" in l]

@@ -229,7 +229,7 @@ namespace HorizonsHulls
 
     public class BlockPlanking : Block, IGridMeshed
     {
-        static Skin.Cell Kind(Block b) => b == null || b.Id == 0 ? Skin.Cell.Open : b is BlockPlanking ? Skin.Cell.Same : b.SideSolid.All && b.SideOpaque.All ? Skin.Cell.Wall : Skin.Cell.Open;
+        internal static Skin.Cell Kind(Block b) => b == null || b.Id == 0 ? Skin.Cell.Open : b is BlockPlanking ? Skin.Cell.Same : b.SideSolid.All && b.SideOpaque.All ? Skin.Cell.Wall : Skin.Cell.Open;
         TextureAtlasPosition tex;
         MeshData Mesh(Skin.Around around, bool inWorld = false)
         {
