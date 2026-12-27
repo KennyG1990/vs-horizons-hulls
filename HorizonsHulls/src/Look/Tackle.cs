@@ -15,7 +15,7 @@ namespace HorizonsHulls
             var foot = line[^1]; var up = new Vec3f(0, 1, 0); var under = foot + up * (High + Round - Wire / 2 - thick * .35f); var pull = line[^2] - under; float len = pull.Length(); if (len < .5f) return; pull *= 1 / len;
             Plate(m, foot, ahead * (Round + .045f), ahead.Cross(up) * .055f, .014f, iron);
             var bow = new List<Vec3f> { foot - ahead * Round }; for (int i = 0; i <= 8; i++) { float a = GameMath.PI * i / 8; bow.Add(foot + ahead * (-Round * MathF.Cos(a)) + up * (High + Round * MathF.Sin(a))); }
-            bow.Add(foot + ahead * (Round * 1.25f) + up * (High * .4f)); Skin.Cord(m, bow, iron, Wire);
+            bow.Add(foot + ahead * (Round * 1.25f) + up * (High * .4f)); Skin.Cord(m, bow, iron, Wire, true);
             // The eye stands across the iron and leans the way the line pulls.
             var flat = ahead - pull * ahead.Dot(pull); flat.Normalize(); var side = flat.Cross(pull); var mid = under + pull * Loop; var eye = new List<Vec3f>();
             for (int i = 0; i <= 10; i++) { float a = GameMath.TWOPI * i / 10; eye.Add(mid + pull * (Loop * MathF.Cos(a)) + side * (Loop * .8f * MathF.Sin(a))); }

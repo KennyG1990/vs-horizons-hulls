@@ -19,9 +19,11 @@ def proj(name, src, refs):
 atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
 ROPES = Path(os.environ.get("ROPEWERKS", REPO.parent / "vs-ropewerks")) / "RopeWerks"          # goes along when it is there
 ropes = proj("RopeWerks", ROPES / "src", GAME + [atlas]) if ROPES.exists() else None
+WORLD = ATLAS.parent / "HeavyWorld"          # so does this one
+world = proj("HeavyWorld", WORLD / "src", GAME + [atlas, HARMONY]) if WORLD.exists() else None
 hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
 harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
-robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"])
+robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), *([world] if world else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"])
 def pack(dest, name, root, dll):
     with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")
@@ -33,5 +35,6 @@ for kind in ("play", "robot"):
     d = W / ("mods-" + kind); shutil.rmtree(d, ignore_errors=True); d.mkdir()
     pack(d, "atlasphysics.zip", ATLAS, atlas); pack(d, "horizonshulls.zip", REPO / "HorizonsHulls", hulls); pack(d, "hullsharbour.zip", T / "Harbour", harbour)
     if ropes: pack(d, "ropewerks.zip", ROPES, ropes)
+    if world: pack(d, "heavyworld.zip", WORLD, world)
     if kind == "robot": pack(d, "hullsrobot.zip", T / "Robot", robot)
 print("built")

@@ -14,6 +14,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 using Vintagestory.GameContent.Mechanics;
 
 namespace HullsRobot
@@ -36,6 +37,17 @@ namespace HullsRobot
                 string name = want; want = null; action = false; flight = null; lens = 60; takes = 8; Log($"film: setting up {name}");
                 var scene = Scene(name).GetEnumerator(); while (true) { double w; try { if (!scene.MoveNext()) break; w = scene.Current; } catch (Exception e) { sapi.Logger.Notification("[robot] FAIL scene " + name + ": " + e); set = name; break; } yield return w; } Log($"film: {name} is over");          // one set that falls over costs one scene
             }
+        }
+        /// <summary>The nearest place ashore that is level and has nothing growing on it, just above the ground.</summary>
+        BlockPos Open(int half)
+        {
+            var ba = sapi.World.BlockAccessor; BlockPos best = null; double least = double.MaxValue;
+            for (int x = -150; x <= 150; x += 6) for (int z = -150; z <= 150; z += 6)
+            {
+                int low = 999, high = 0, trees = 0; bool wet = false; for (int i = -half; i <= half; i += half / 4) for (int k = -half; k <= half; k += half / 4) { var p = new BlockPos(h.O.X + x + i, 0, h.O.Z + z + k, 0); if (ba.GetMapChunkAtBlockPos(p) == null) { wet = true; continue; } p.Y = ba.GetTerrainMapheightAt(p); low = Math.Min(low, p.Y); high = Math.Max(high, p.Y); if (ba.GetRainMapHeightAt(p) > p.Y + 2) trees++; p.Y++; wet |= ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0; }
+                double worth = (high - low) * 3 + trees * 2 + Math.Sqrt(x * x + z * z) * .02; if (!wet && worth < least) { least = worth; best = new BlockPos(h.O.X + x, 0, h.O.Z + z, 0); best.Y = ba.GetTerrainMapheightAt(best) + 1; }
+            }
+            Log($"film: open ground at {best?.X - h.O.X} {best?.Y - h.Surface} {best?.Z - h.O.Z}, {least:0.0}"); return best ?? throw new InvalidOperationException("no open ground");
         }
         /// <summary>The set stands. Waits for the camera.</summary>
         IEnumerable<double> Ready(string name, double sec, Flight f, float lens = 60) { (flight, takes, Robot.lens) = (f, sec, lens); var (eye, _) = f(0, b => b); stand = eye; set = name; double t = 0; while (!action && t < 60) { yield return .02; t += .02; } }
@@ -156,6 +168,22 @@ namespace HullsRobot
                 case "bridge":
                 {
                     var bridge = Span(72, 8, Boards, NoTail, up: 78); Chain(bridge, 0); Chain(bridge, 3); Run(3); var p = bridge.Pivot; foreach (var w in Ready(name, 5, (t, _) => (p.AddCopy(13.5 - t * .15, 1.7, 9.5 - t * .3), p.AddCopy(3.2, 3.6 * (1 - Ease((t - .4) / 1.6)) + .6, 0)), 70)) yield return w; yield return .5; foreach (var q in bridge.Winches) ((WinchEntity)ba.GetBlockEntity(q.At)).Brake(false); foreach (var r in bridge.Ropes.ToArray()) atlas.SetRopeLength(r.Id, r.Length + 9, r.Full); bridge.Deck.Wake(); yield return 7; yield break;
+                }
+                case "mouth":
+                {
+                    // The ring on the burner, with the cloth folded, filling and full.
+                    var g = Open(12); ba.SetBlock(Like("horizonshulls:burner"), g); ba.SetBlock(Like("horizonshulls:mouth"), g.UpCopy()); var m = (MouthEntity)ba.GetBlockEntity(g.UpCopy()); m.Sew("red", 420); m.GetType().GetMethod("Changed", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(m, null); ba.SetBlock(Like("horizonshulls:burner"), g.AddCopy(3, 0, -1)); ba.SetBlock(Like("horizonshulls:mouth"), g.AddCopy(3, 1, -1)); ba.SetBlock(Like("horizonshulls:mouth"), g.AddCopy(4, 0, 1)); yield return 3; Vec3d P(double x, double y, double z) => new(g.X + .5 + x, g.Y + y, g.Z + .5 + z);
+                    foreach (var w in Ready(name, 36, (t, now) => t < 6 ? (P(4.2 - t * .1, 1.9, 2.7), P(2.6, .8, -.4)) : (P(2.2 - (t - 6) * .03, 1.75, 2.3), P(0, 1.15, 0)), 60)) yield return w;
+                    yield return 7; Log($"film: the mouth holds {m.Cloth}, {m.State}; fills {m.Fill(null)}"); for (int i = 0; i < 230 && m.State != MouthState.Full; i++) yield return .1; Log($"film: {m.State}"); yield return 12; yield break;
+                }
+                case "tree": case "redwood":
+                {
+                    // A tree in the open is cut through, comes down, and is cut in two where it lies.
+                    bool big = name == "redwood"; var g = Open(big ? 26 : 16); glade = g; sapi.World.TreeGenerators[new AssetLocation("game", big ? "redwoodpine" : "englishoak")].GrowTree(ba, g.DownCopy(), new TreeGenParams { size = 1, skipForestFloor = true }, new NormalRandom(big ? 3 : 20));
+                    var cut = Wood().Where(p => p.Y < g.Y + 2 && HeavyWorld.Tree.Grown(ba.GetBlock(p)) && p.HorDistanceSqTo(g.X, g.Z) < 9).OrderBy(p => p.Y).ThenBy(p => p.HorDistanceSqTo(g.X, g.Z)).First(); double far = big ? 34 : 17, high = big ? 12 : 4.5; Vec3d P(double x, double y, double z) => new(g.X + .5 + x, g.Y + y, g.Z + .5 + z); yield return 3;
+                    foreach (var w in Ready(name, 26, (t, now) => t < 13 ? (P(4 - t * .1, high * .5, far), P(3 + Ease((t - 3) / 4) * far * .3, high * (1 - .6 * Ease((t - 3) / 4)), 0)) : t < 20 ? (P(1.5 + (t - 13) * .7, 2.6, 5.5), P(4 + (t - 13) * .7, .6, 0)) : (P(far * .8, 3.5, 7 - (t - 20) * .4), P(3, .8, 0)), 62)) yield return w;
+                    yield return 2.5; Strike(cut, cut.ToVec3d().Add(-1.5, 0, .5)); Log($"film: cut, {Trees.Count} on its way with {Trees.Sum(t => t.BlockCount)} blocks"); yield return 11.5;
+                    var b = Trees.OrderByDescending(t => t.BlockCount).First(); var wood = WoodOf(b).OrderBy(c => c.Y).ToList(); var mid = wood[Math.Min(3, wood.Count / 3)]; Log($"film: lies at {Tilt(b):0} degrees, still {b.IsSleeping}"); Strike(atlas.LivePos(b.Id, mid.X, mid.Y, mid.Z), b.Position.AddCopy(0, 1, 2)); yield return 12; Log($"film: {Trees.Count} parts lie there"); Clear(); yield break;
                 }
                 case "hooks":
                 {

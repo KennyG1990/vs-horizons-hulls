@@ -17,6 +17,8 @@ namespace HorizonsHulls
     public sealed class SewnBag
     {
         public const int Hose = 4;
+        /// <summary>So high in its block the cloth hangs on the ring, which sits right on the burner.</summary>
+        public const double Rim = .22;
         /// <summary>Half its length, and half its width and height.</summary>
         public double Long { get; private init; }
         public double Wide { get; private init; }
@@ -52,8 +54,8 @@ namespace HorizonsHulls
         /// <summary>The same as rings, for cloth that is filled: how far each reaches along, how high it is, how far across.</summary>
         public List<Vec3d> Rings()
         {
-            var r = new List<Vec3d> { new(.45, 0, .45), new(.42, 1.4, .42), new(.42, 2.8, .42), new(.5, Hose, .5) }; double from = Math.Asin(Math.Min(.9, 1 / Wide)); const int n = 17;
-            for (int i = 0; i <= n; i++) { double t = from + (Math.PI - .03 - from) * i / n; r.Add(new Vec3d(Math.Max(.1, Long * Math.Sin(t)), Middle - Wide * Math.Cos(t), Math.Max(.1, Wide * Math.Sin(t)))); }
+            const double up = .75 - Rim; var r = new List<Vec3d> { new(.42, 0, .42), new(.42, .9, .42), new(.42, 1.4 + up, .42), new(.42, 2.8 + up, .42), new(.5, Hose + up, .5) }; double from = Math.Asin(Math.Min(.9, 1 / Wide)); const int n = 17;
+            for (int i = 0; i <= n; i++) { double t = from + (Math.PI - .03 - from) * i / n; r.Add(new Vec3d(Math.Max(.1, Long * Math.Sin(t)), Middle + up - Wide * Math.Cos(t), Math.Max(.1, Wide * Math.Sin(t)))); }
             return r;
         }
     }
@@ -194,7 +196,7 @@ namespace HorizonsHulls
             if (linger > 0 && State == MouthState.Full) { if (stands == 0 && lastOne != null && Balloons.Drawn(lastOne)) stands = .25; linger -= dt; if (linger <= 0 || stands > 0 && (stands -= dt) <= 0) { linger = 0; Hide(); } }
             if (seen != version)
             {
-                seen = version; if (State == MouthState.Full && shown != null && !wasFull) { (linger, stands, wasFull) = (12, 0, true); return; } linger = 0; told = false; lastOne = Shape is { } e0 ? Pos.AddCopy(e0.Skin[0].X, e0.Skin[0].Y, e0.Skin[0].Z) : null; bool away = State == MouthState.Full || Cloth < 60 || Aboard || Shape == null; if (away) Hide(); else { bool stood = wasFull; Hide(); var e = Shape; sinks = stood ? 1 : 0; shown = Atlas?.ShowBag(new ClothSpec { Texture = Texture(), KgPerArea = .12, Leaks = 0 }, Pos.ToVec3d().Add(.5, .75, .5), e.Rings(), e.AlongX ? 0 : GameMath.PIHALF, () => State == MouthState.Filling ? Filled / Takes : linger > 0 ? 1 : sinks, stood); }
+                seen = version; if (State == MouthState.Full && shown != null && !wasFull) { (linger, stands, wasFull) = (12, 0, true); return; } linger = 0; told = false; lastOne = Shape is { } e0 ? Pos.AddCopy(e0.Skin[0].X, e0.Skin[0].Y, e0.Skin[0].Z) : null; bool away = State == MouthState.Full || Cloth < 60 || Aboard || Shape == null; if (away) Hide(); else { bool stood = wasFull; Hide(); var e = Shape; sinks = stood ? 1 : 0; shown = Atlas?.ShowBag(new ClothSpec { Texture = Texture(), KgPerArea = .12, Leaks = 0 }, Pos.ToVec3d().Add(.5, SewnBag.Rim, .5), e.Rings(), e.AlongX ? 0 : GameMath.PIHALF, () => State == MouthState.Filling ? Filled / Takes : linger > 0 ? 1 : sinks, stood); }
                 wasFull = State == MouthState.Full;
             }
         }

@@ -255,7 +255,7 @@ namespace HullsRobot
                 var stone = h.Id("game:rock-granite"); foreach (var p in b.GetBlockPositions().Where(p => p.Y == low)) ba.SetBlock(stone, b.LocalToWorld(new Vec3d(p.X + .5, p.Y - .5, p.Z + .5)).AsBlockPos);      // she lies on rock, in the flowers
                 double over = s.Height(ba); int sown = put.Count; bool laid = yard.LayUp(null, s); BlockPos now = null; ba.WalkBlocks(near.AddCopy(-6, -4, -6), near.AddCopy(6, 4, 6), (k, x, y, z) => { if (k.Code?.Path == "capstan") now = new BlockPos(x, y, z, 0); }); int left = put.Count(p => ba.GetBlock(p).Id == plant.Id); double moved = now == null ? 99 : now.Y - y0;
                 if (plant == grass) Check("on flowers she turns into blocks where she lies", sown > 20 && laid && Math.Abs(moved) < .1 && left == 0, $"{over:0.0} above the rock, {sown} flowers in her, turned {laid}, {moved:0.00} up, {left} flowers left"); else Check("carrots are not crushed", sown > 20 && left == sown, $"{over:0.0} above the rock, {sown} carrots, {left} left, turned {laid}, {moved:0.00} up");
-                ba.WalkBlocks(near.AddCopy(-24, -8, -24), near.AddCopy(24, 40, 24), (k, x, y, z) => { if (k.Id != 0 && y > h.Surface + 6) ba.SetBlock(0, new BlockPos(x, y, z, 0)); }); put.Clear(); Clear(); yield return .5;
+                ba.WalkBlocks(near.AddCopy(-48, -12, -30), near.AddCopy(48, 48, 30), (k, x, y, z) => { if (k.Id != 0 && y > h.Surface + 6) ba.SetBlock(0, new BlockPos(x, y, z, 0)); }); put.Clear(); Clear(); yield return .5;
             }
         }
     }
