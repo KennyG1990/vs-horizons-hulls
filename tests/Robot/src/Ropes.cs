@@ -231,5 +231,28 @@ namespace HullsRobot
             Check("a ship left over a place stays up there", low > 4, $"between {low:0.0} and {high:0.0} up in half a minute"); foreach (var t in tale) Log(FormattableStringFactory("  " + t)); parked = null; Clear();
         }
         public static Ship parked;
+
+        /// <summary>A ship that came down in a meadow: grass stands up through her deck, and the captain still reaches the capstan.</summary>
+        IEnumerable<double> Meadow()
+        {
+            Clear(); var s = Flyer(30, h.Surface + 20, 0); yield return 2; var b = s.Body; var ba = sapi.World.BlockAccessor; var cap = b.GetBlockPositions().First(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:capstan"));
+            Vec3d At(double x, double y, double z) => b.LocalToWorld(new Vec3d(cap.X + .5 + x, cap.Y + y, cap.Z + .5 + z)); var grass = sapi.World.GetBlock(new AssetLocation("game:flower-cowparsley-free")); var put = new List<BlockPos>();
+            double far = 0; string Seen(Vec3d from, Vec3d to) { BlockSelection bs = null; EntitySelection es = null; sapi.World.RayTraceForSelection(from, to, ref bs, ref es); far = bs == null ? 99 : bs.Position.dimension == 0 && bs.Position.Z < sapi.WorldManager.MapSizeZ ? bs.Position.ToVec3d().Add(bs.HitPosition).DistanceTo(from) : b.LocalToWorld(new Vec3d(cap.X, cap.Y, cap.Z).Add(bs.HitPosition)).DistanceTo(from); return bs == null ? "nothing" : ba.GetBlock(bs.Position).Code.Path; }
+            void Grow(Vec3d from, Vec3d to, double a, double z) { for (double t = a; t <= z; t += .05) { var p = (from + (to - from) * t).AsBlockPos; if (ba.GetBlock(p).Id == 0) { ba.SetBlock(grass.Id, p); put.Add(p); } } } void Mow() { foreach (var p in put) ba.SetBlock(0, p); put.Clear(); }
+            var (eye, aim) = (At(-1.3, 1.6, .1), At(.2, .5, -.02)); string bare = Seen(eye, aim); double iron = far; Grow(eye, aim, 0, 1); int n = put.Count; string through = Seen(eye, aim);
+            Check("in a meadow the captain still reaches the capstan", grass.Id != 0 && n > 0 && bare == "capstan" && through == "capstan", $"without grass {bare}, with {n} tufts through the deck {through}");
+            var (off, hull) = (At(0, 4, 7), At(0, -.5, .5)); Mow(); string side = Seen(off, hull); Grow(off, hull, .1, .5); string before = Seen(off, hull); Check("grass in front of a ship still hides her", put.Count > 0 && before == grass.Code.Path && side != grass.Code.Path, $"without grass {side}, with {put.Count} tufts before her {before}"); Mow();
+            Grow(eye, aim, 0, 1); atlas.RemoveBody(b.Id); string alone = Seen(eye, aim); Check("and with the ship gone the grass is there to be cut, nearer than the capstan was", alone == grass.Code.Path && far < iron - .1, $"{alone} at {far:0.00}, the capstan at {iron:0.00}; {string.Join(" ", put.Select(p => $"{p.X - eye.X:0.00},{p.Y - eye.Y:0.00},{p.Z - eye.Z:0.00}"))}, a tuft is {grass.SelectionBoxes[0].Y2:0.00} high"); Mow(); Clear();
+            // Flowers give way when she turns into blocks. Somebody's carrots do not.
+            var crop = sapi.World.GetBlock(new AssetLocation("game:crop-carrot-7")); var row = new List<string>();
+            foreach (var plant in new[] { grass, crop })
+            {
+                s = Flyer(30, h.Surface + 20, 0); yield return 1; b = s.Body; cap = b.GetBlockPositions().First(p => b.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:capstan")); double y0 = b.LocalToWorld(new Vec3d(cap.X, cap.Y, cap.Z)).Y; var near = At(0, .5, 0).AsBlockPos; int low = b.GetBlockPositions().Min(p => p.Y);
+                foreach (var p in b.GetBlockPositions().Where(p => p.Y <= low + 1)) { var q = b.LocalToWorld(new Vec3d(p.X + .5, p.Y + .5, p.Z + .5)).AsBlockPos; if (ba.GetBlock(q).Id == 0) { ba.SetBlock(plant.Id, q); put.Add(q); } }
+                int sown = put.Count; bool laid = yard.LayUp(null, s); BlockPos now = null; ba.WalkBlocks(near.AddCopy(-6, -4, -6), near.AddCopy(6, 4, 6), (k, x, y, z) => { if (k.Code?.Path == "capstan") now = new BlockPos(x, y, z, 0); }); int left = put.Count(p => ba.GetBlock(p).Id == plant.Id); double moved = now == null ? 99 : now.Y - y0;
+                if (plant == grass) Check("on flowers she turns into blocks where she lies", sown > 20 && laid && Math.Abs(moved) < .6, $"{sown} flowers under and in her, turned {laid}, {moved:0.00} up, {left} flowers left"); else Check("carrots are not crushed", sown > 20 && left == sown, $"{sown} carrots, {left} left, turned {laid}, {moved:0.00} up");
+                ba.WalkBlocks(near.AddCopy(-24, -8, -24), near.AddCopy(24, 40, 24), (k, x, y, z) => { if (k.Id != 0 && y > h.Surface + 6) ba.SetBlock(0, new BlockPos(x, y, z, 0)); }); put.Clear(); Clear(); yield return .5;
+            }
+        }
     }
 }
