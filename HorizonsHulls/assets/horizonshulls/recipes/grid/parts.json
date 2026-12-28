@@ -1055,6 +1055,224 @@
   }
  },
  {
+  "ingredientPattern": "H_C,PAP,NPN",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "pulley-small-north"
+  }
+ },
+ {
+  "ingredientPattern": "HIC,PAP,PIP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "I": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-iron",
+    "quantity": 2
+   },
+   "A": {
+    "type": "block",
+    "code": "game:woodenaxle-ud"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "pulley-large-north"
+  }
+ },
+ {
+  "ingredientPattern": "HIC,PRP,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "I": {
+    "type": "item",
+    "code": "game:metalplate-*",
+    "allowedVariants": [
+     "iron",
+     "meteoriciron",
+     "steel"
+    ]
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 4
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope"
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "berth-north"
+  }
+ },
+ {
+  "ingredientPattern": "HRC,SRS,PNP",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "H": {
+    "type": "item",
+    "tags": [
+     "tool-hammer"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "C": {
+    "type": "item",
+    "tags": [
+     "tool-chisel"
+    ],
+    "isTool": true,
+    "toolDurabilityCost": 5
+   },
+   "R": {
+    "type": "item",
+    "code": "game:rope",
+    "quantity": 3
+   },
+   "S": {
+    "type": "item",
+    "code": "game:stick",
+    "quantity": 4
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "quantity": 2
+   },
+   "N": {
+    "type": "item",
+    "code": "game:metalnailsandstrips-*",
+    "quantity": 2,
+    "allowedVariants": [
+     "copper",
+     "blackbronze",
+     "tinbronze",
+     "bismuthbronze",
+     "iron",
+     "silver",
+     "gold",
+     "meteoriciron",
+     "steel",
+     "electrum",
+     "brass"
+    ]
+   }
+  },
+  "output": {
+   "type": "block",
+   "code": "boardingladder-north"
+  }
+ },
+ {
   "ingredientPattern": "HGC,LAL,PNP",
   "width": 3,
   "height": 3,
@@ -1822,6 +2040,30 @@
    "type": "item",
    "code": "hoop",
    "quantity": 4
+  }
+ },
+ {
+  "ingredientPattern": "LFL,T_T,LFL",
+  "width": 3,
+  "height": 3,
+  "ingredients": {
+   "L": {
+    "type": "item",
+    "code": "game:leather-normal-plain"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered"
+   },
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "belt",
+   "quantity": 2
   }
  },
  {

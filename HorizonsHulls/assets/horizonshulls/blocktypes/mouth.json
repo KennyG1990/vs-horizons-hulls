@@ -28,6 +28,20 @@
  "shape": {
   "base": "block/mouth"
  },
+ "textures": {
+  "iron": {
+   "base": "game:block/metal/sheet/iron1"
+  },
+  "dark": {
+   "base": "game:block/wood/planks/aged1"
+  },
+  "brass": {
+   "base": "game:block/metal/sheet/brass1"
+  },
+  "rope": {
+   "base": "game:block/cloth/reedrope"
+  }
+ },
  "attributes": {
   "atlasMass": 8
  },
@@ -44,7 +58,7 @@
   "y1": 0,
   "z1": 0.06,
   "x2": 0.94,
-  "y2": 0.26,
+  "y2": 0.22,
   "z2": 0.94
  },
  "guiTransform": {
@@ -53,10 +67,10 @@
    "y": 30,
    "z": 0
   },
-  "scale": 1.25,
+  "scale": 1.15,
   "origin": {
    "x": 0.5,
-   "y": -0.1,
+   "y": 0.1,
    "z": 0.5
   }
  }

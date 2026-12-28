@@ -185,6 +185,45 @@ namespace HullsRobot
                     yield return 2.5; Strike(cut, cut.ToVec3d().Add(-1.5, 0, .5)); Log($"film: cut, {Trees.Count} on its way with {Trees.Sum(t => t.BlockCount)} blocks"); yield return 11.5;
                     var b = Trees.OrderByDescending(t => t.BlockCount).First(); var wood = WoodOf(b).OrderBy(c => c.Y).ToList(); var mid = wood[Math.Min(3, wood.Count / 3)]; Log($"film: lies at {Tilt(b):0} degrees, still {b.IsSleeping}"); Strike(atlas.LivePos(b.Id, mid.X, mid.Y, mid.Z), b.Position.AddCopy(0, 1, 2)); yield return 12; Log($"film: {Trees.Count} parts lie there"); Clear(); yield break;
                 }
+                case "building":
+                {
+                    // A timber-and-thatch roof on posts with a chest inside: knock out the last post and watch it creak, tip and crash down.
+                    var g = Open(16); bool prevBld = sapi.World.Config.GetBool("heavyWorldBuildings"); sapi.World.Config.SetBool("heavyWorldBuildings", true);
+                    int post = Like("game:log-placed-oak-ud"), plank = Like("game:planks-oak-ud"), roofN = Like("game:slantedroofing-thatch-north-free"), roofS = Like("game:slantedroofing-thatch-south-free"), chest = Like("game:chest-east");
+                    for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = 0; y <= 8; y++) ba.SetBlock(0, g.AddCopy(x, y, z));
+                    for (int y = 0; y < 3; y++) { ba.SetBlock(post, g.AddCopy(-2, y, -2)); ba.SetBlock(post, g.AddCopy(2, y, -2)); ba.SetBlock(post, g.AddCopy(-2, y, 2)); ba.SetBlock(post, g.AddCopy(2, y, 2)); }
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) ba.SetBlock(plank, g.AddCopy(x, 3, z));
+                    for (int x = -2; x <= 2; x++) { ba.SetBlock(roofS, g.AddCopy(x, 4, -2)); ba.SetBlock(roofN, g.AddCopy(x, 4, 2)); ba.SetBlock(plank, g.AddCopy(x, 4, 0)); }
+                    ba.SetBlock(chest, g.AddCopy(0, 4, -1));
+                    Vec3d P(double x, double y, double z) => new(g.X + .5 + x, g.Y + y, g.Z + .5 + z); yield return 2;
+                    foreach (var w in Ready(name, 10, (t, _) => (P(9 - t * .2, 4.2, 10 - t * .15), P(0, 2.2 - Ease((t - 2) / 3) * 1.1, 0)), 60)) yield return w;
+                    yield return 1.5;
+                    ba.BreakBlock(g.AddCopy(-2, 0, -2), null); ba.BreakBlock(g.AddCopy(2, 0, -2), null); ba.BreakBlock(g.AddCopy(-2, 0, 2), null);
+                    yield return .6;
+                    ba.BreakBlock(g.AddCopy(2, 0, 2), null);
+                    yield return 8; Log($"film: building fell into {FallenBuildings.Count} pieces ({FallenBuildings.Sum(b => b.BlockCount)} blocks)"); Clear(); sapi.World.Config.SetBool("heavyWorldBuildings", prevBld); yield break;
+                }
+                case "hull":
+                {
+                    // Three raised L-notched hulls side by side in the open (Curved, Straight V-hull, Flat barge) so the underside sweep is visible from low and high angles.
+                    var g = Open(22);
+                    string[] codes = { "horizonshulls:planking-oak", "horizonshulls:planking-vee-oak", "horizonshulls:planking-flat-oak" };
+                    int[] zOff = { -11, 0, 11 };
+                    for (int hIdx = 0; hIdx < 3; hIdx++)
+                    {
+                        int id = Like(codes[hIdx]);
+                        for (int x = -7; x <= 7; x++) for (int z = -3; z <= 3; z++)
+                        {
+                            if (x >= 3 && z >= 2) continue; // L-notch matching reference screenshot
+                            for (int y = 3; y <= 5; y++) ba.SetBlock(id, g.AddCopy(x, y, zOff[hIdx] + z));
+                        }
+                    }
+                    Vec3d P(double x, double y, double z) => new(g.X + .5 + x, g.Y + y, g.Z + .5 + z); yield return 2;
+                    foreach (var w in Ready(name, 14, (t, _) => t < 7 ? (P(-14 + t * 4, 2.2, 18 - t * 4.5), P(0, 4.0, 0)) : (P(14 - (t - 7) * 2, 8.5, -14 + (t - 7) * 4), P(0, 4.2, 0)), 60)) yield return w;
+                    yield return 14;
+                    for (int hIdx = 0; hIdx < 3; hIdx++) for (int x = -7; x <= 7; x++) for (int z = -3; z <= 3; z++) for (int y = 3; y <= 5; y++) ba.SetBlock(0, g.AddCopy(x, y, zOff[hIdx] + z));
+                    yield break;
+                }
                 case "hooks":
                 {
                     // Where lines, a ladder and a chain are tied: along the rail, close by, from inside and from outside.

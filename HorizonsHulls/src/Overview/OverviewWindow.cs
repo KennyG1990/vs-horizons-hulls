@@ -15,10 +15,10 @@ namespace HorizonsHulls.Overview
     /// <summary>The window: the ship in 3D with her marks, the numbers beside it, ballast below. Docs: ship-overview.</summary>
     public sealed class OverviewWindow : GuiDialog
     {
-        const double Wide = 500, Side = 268, Gap = 14, Top = 30, Below = 146; double High = 372; const float Every = 2; const int Fine = 2;
+        const double Wide = 500, Side = 268, Gap = 14, Top = 30, Below = 146; double High = 372, sideW = Side; const float Every = 2; const int Fine = 2;
         readonly OverviewClient mine; readonly IAtlasPhysicsApi atlas; readonly Picture picture;
         readonly Dictionary<string, LoadedTexture> art = new(), words = new();
-        List<(ISubGridBody Body, float[] Place)> models = new(); List<Art.Line> table = new(); OverviewPlaces places; BlockPos pointed; ElementBounds pane;
+        List<(ISubGridBody Body, float[] Place)> models = new(); OverviewClient.ModelLoader modelLoader; List<Art.Line> table = new(); OverviewPlaces places; BlockPos pointed; ElementBounds pane;
         float since; int painted = -1; long version; bool whole, hold, move, asked; int lastX, lastY; double scale; string piece = "100";
 
         public View View { get; } = new();
@@ -26,13 +26,15 @@ namespace HorizonsHulls.Overview
         public OverviewPlaces Places => places;
         public bool Air { get; private set; }
         public bool Balloon { get; private set; } = true;
+        /// <summary>True once every body model and mesh slice for the current view has been painted.</summary>
+        public bool Whole => whole && (modelLoader == null || modelLoader.Done);
         /// <summary>What stands below the picture.</summary>
         public string Lean { get; private set; } = "";
         public string Note { get; private set; } = "";
         public string Block { get; private set; } = "";
         public string Ballast { get; private set; } = "";
-        /// <summary>Milliseconds: the last picture, and one frame without a new one.</summary>
-        public double Painting { get; private set; } public double Cost { get; private set; }
+        /// <summary>Milliseconds: the last picture, the worst frame while painting this ship, opening setup, and one frame without a new one.</summary>
+        public double Painting { get; private set; } public double WorstPainting { get; private set; } public double Opening { get; private set; } public double Cost { get; private set; }
 
         public OverviewWindow(ICoreClientAPI capi, OverviewClient mine, IAtlasPhysicsApi atlas) : base(capi) => (this.mine, this.atlas, picture) = (mine, atlas, new Picture(capi));
         public override string ToggleKeyCombinationCode => null;
@@ -47,8 +49,13 @@ namespace HorizonsHulls.Overview
         /// <summary>Somebody looks a ship over: from the side and a little from above, all of her.</summary>
         internal void Show(OverviewReport r)
         {
-            Report = r; places = null; pointed = null; Ballast = Block = ""; Air = r.CanFly; Balloon = true; asked = false; since = 0; picture.Dispose(); models = r.Ship == null ? mine.Models(r.At) : new(); View.Set(Bow);
-            if (IsOpened()) Compose(); else TryOpen(); View.Look(35, 22); Fit(); Say();
+            watch.Restart();
+            Report = r; places = null; pointed = null; Ballast = Block = ""; Air = r.CanFly; Balloon = true; asked = false; since = 0; whole = false; painted = -1; WorstPainting = 0; picture.Dispose();
+            modelLoader = r.Ship == null ? mine.StartModels(r.At) : null;
+            models = modelLoader?.Models ?? new();
+            View.Set(Bow);
+            if (IsOpened()) Compose(); else TryOpen(); View.Look(35, 22); Fit();
+            Opening = watch.Elapsed.TotalMilliseconds;
         }
         internal void Take(OverviewReport r) { r.Refused ??= Report?.Refused; bool other = r.CanFly != Report.CanFly; Report = r; if (other) { Air = r.CanFly; Compose(); return; } painted = -1; Fill(); Say(); }
         internal void Take(OverviewPlaces p)
@@ -63,30 +70,42 @@ namespace HorizonsHulls.Overview
         public override void OnGuiOpened() { base.OnGuiOpened(); Compose(); }
         public override void OnGuiClosed()
         {
-            base.OnGuiClosed(); hold = move = false; picture.Dispose(); models = new(); painted = -1; if (Report?.Ship == null) mine.Ask(new OverviewAsk { Closed = true });
+            base.OnGuiClosed(); hold = move = whole = false; picture.Dispose(); modelLoader = null; models = new(); painted = -1; if (Report?.Ship == null) mine.Ask(new OverviewAsk { Closed = true });
         }
 
         void Compose()
         {
-            scale = RuntimeEnv.GUIScale; ClearComposers(); double room = capi.Render.FrameHeight / RuntimeEnv.GUIScale - 30; High = GameMath.Clamp(room - Top - Below, 180, 372); table = Lines(room - Top); double tall = Math.Max(Top + High + Below, Top + Art.Height(table) + 6);          // on a low screen the picture gets lower
-            pane = ElementBounds.Fixed(0, Top, Wide, High); var side = ElementBounds.Fixed(Wide + Gap, Top, Side, tall - Top); double y = Top + High + 8;
-            ElementBounds Button(double x, double w) => ElementBounds.Fixed(x, y, w, 22); var small = CairoFont.WhiteDetailText(); var pressed = CairoFont.WhiteDetailText().WithOrientation(EnumTextOrientation.Center);
+            scale = RuntimeEnv.GUIScale; ClearComposers();
+            double room = capi.Render.FrameHeight / RuntimeEnv.GUIScale - 30;
+            double availW = capi.Render.FrameWidth / RuntimeEnv.GUIScale - 36;
+            double wide = Wide; sideW = Side;
+            if (availW < Wide + Gap + Side)
+            {
+                sideW = GameMath.Clamp(Math.Floor(availW * 0.34), 188, Side);
+                wide = Math.Max(280, Math.Floor(availW - sideW - Gap));
+            }
+            double s = wide / Wide;
+            High = GameMath.Clamp(room - Top - Below, 180, 372); table = Lines(room - Top); double tall = Math.Max(Top + High + Below, Top + Art.Height(table) + 6);          // on a low or narrow screen the picture shrinks to fit
+            pane = ElementBounds.Fixed(0, Top, wide, High); var side = ElementBounds.Fixed(wide + Gap, Top, sideW, tall - Top); double y = Top + High + 8;
+            ElementBounds Button(double x, double w) => ElementBounds.Fixed(Math.Round(x * s), y, Math.Max(36, Math.Floor(w * s)), 22); var small = CairoFont.WhiteDetailText(); var pressed = CairoFont.WhiteDetailText().WithOrientation(EnumTextOrientation.Center);
             var paper = ElementStdBounds.DialogBackground().WithFixedPadding(GuiStyle.ElementToDialogPadding * .7);
             var c = capi.Gui.CreateCompo("horizonshulls-overview", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle)).AddShadedDialogBG(paper, true).AddDialogTitleBar(L("title"), () => TryClose()).BeginChildElements(paper)
                 .AddInset(pane, 3, .7f).AddCustomRender(pane.FlatCopy(), Draw).AddDynamicCustomDraw(side, Numbers, "table")
                 .AddSmallButton(L("side"), () => From("side"), Button(0, 62), EnumButtonStyle.Small).AddSmallButton(L("front"), () => From("front"), Button(68, 62), EnumButtonStyle.Small).AddSmallButton(L("top"), () => From("top"), Button(136, 62), EnumButtonStyle.Small);
             if (Report.MostLift > 0) c.AddToggleButton(L("balloon"), pressed, Bag, Button(204, 78), "balloon");
             if (Report.CanFly) c.AddTextToggleButtons(new[] { L("in-air"), L("on-water") }, pressed, i => Way(i == 0), new[] { Button(300, 96), Button(402, 98) }, "way");
-            y += 30; c.AddDynamicText("", CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, Wide, 20), "lean").AddDynamicText("", small, ElementBounds.Fixed(0, y + 21, Wide, 18), "note").AddDynamicText("", small, ElementBounds.Fixed(0, y + 39, Wide, 18), "block");
-            y += 62; c.AddStaticText(L("ballast"), small, ElementBounds.Fixed(0, y + 4, 190, 20)).AddNumberInput(ElementBounds.Fixed(194, y, 82, 24), t => piece = t, CairoFont.WhiteDetailText(), "piece").AddStaticText("kg", small, ElementBounds.Fixed(282, y + 4, 24, 20)).AddSmallButton(L("where"), Where, ElementBounds.Fixed(312, y + 1, 188, 22), EnumButtonStyle.Small)
-                .AddDynamicText("", small, ElementBounds.Fixed(0, y + 29, Wide, 18), "ballast").AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, 190, 24)).EndChildElements();
+            y += 30; c.AddDynamicText("", CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, wide, 20), "lean").AddDynamicText("", small, ElementBounds.Fixed(0, y + 21, wide, 18), "note").AddDynamicText("", small, ElementBounds.Fixed(0, y + 39, wide, 18), "block");
+            y += 62;
+            double lblW = Math.Round(190 * s), numX = Math.Round(194 * s), numW = Math.Max(58, Math.Round(82 * s)), kgX = numX + numW + 4, kgW = 22, whereX = kgX + kgW + 6, whereW = Math.Max(90, wide - whereX);
+            c.AddStaticText(L("ballast"), small, ElementBounds.Fixed(0, y + 4, lblW, 20)).AddNumberInput(ElementBounds.Fixed(numX, y, numW, 24), t => piece = t, CairoFont.WhiteDetailText(), "piece").AddStaticText("kg", small, ElementBounds.Fixed(kgX, y + 4, kgW, 20)).AddSmallButton(L("where"), Where, ElementBounds.Fixed(whereX, y + 1, whereW, 22), EnumButtonStyle.Small)
+                .AddDynamicText("", small, ElementBounds.Fixed(0, y + 29, wide, 18), "ballast").AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, lblW, 24)).EndChildElements();
             SingleComposer = c.Compose(); SingleComposer.GetNumberInput("piece").SetValue(piece); SingleComposer.GetToggleButton("balloon")?.SetValue(Balloon); if (Report.CanFly) SingleComposer.ToggleButtonsSetValue("way", Air ? 0 : 1); painted = -1; Say();
         }
 
         /// <summary>The table. On a low screen the kinds of blocks at its end give way first.</summary>
-        List<Art.Line> Lines(double room) { var t = Art.Table(Report, Name, Air); while (t.Count > 8 && Art.Height(t) + 6 > room) t.RemoveAt(t.Count - 1); if (t[^1].Heading) t.RemoveAt(t.Count - 1); return t; }
+        List<Art.Line> Lines(double room) { var t = Art.Table(Report, Name, Air, ShipYard.RopeWerksActive(capi)); while (t.Count > 8 && Art.Height(t) + 6 > room) t.RemoveAt(t.Count - 1); if (t[^1].Heading) t.RemoveAt(t.Count - 1); return t; }
 
-        void Numbers(Context c, ImageSurface s, ElementBounds b) { c.Save(); c.Scale(RuntimeEnv.GUIScale, RuntimeEnv.GUIScale); c.Antialias = Antialias.Best; Art.Paint(c, table, Side); c.Restore(); }
+        void Numbers(Context c, ImageSurface s, ElementBounds b) { c.Save(); c.Scale(RuntimeEnv.GUIScale, RuntimeEnv.GUIScale); c.Antialias = Antialias.Best; Art.Paint(c, table, sideW); c.Restore(); }
         void Fill()
         {
             var now = Lines(capi.Render.FrameHeight / RuntimeEnv.GUIScale - 30 - Top); if (SingleComposer == null) return; if (now.Count != table.Count) { Compose(); return; }
@@ -125,7 +144,7 @@ namespace HorizonsHulls.Overview
             switch (side) { case "side": View.Look(0, 0); break; case "front": View.Look(90, 0); break; case "top": View.Look(0, 90); break; } Bag(side != "top"); Fit(); return true;
         }
         public void Way(bool air) { Air = air && Report.CanFly; places = null; Ballast = ""; if (Report.CanFly) SingleComposer?.ToggleButtonsSetValue("way", Air ? 0 : 1); Fill(); Say(); }
-        public void Bag(bool on) { if (Balloon != on) { Balloon = on; painted = -1; Fit(); } SingleComposer?.GetToggleButton("balloon")?.SetValue(on); }
+        public void Bag(bool on) { if (Balloon != on) { Balloon = on; painted = -1; whole = false; Fit(); } SingleComposer?.GetToggleButton("balloon")?.SetValue(on); }
         public bool Where()
         {
             if (Piece == 0 || asked && since < 1) return true; asked = true; mine.Ask(new OverviewAsk { Ship = Report.Ship, At = Report.At, Piece = (float)Piece, Air = Air }); return true;
@@ -150,11 +169,22 @@ namespace HorizonsHulls.Overview
         {
             if (Report == null) return; watch.Restart(); if (scale != RuntimeEnv.GUIScale) { capi.Event.EnqueueMainThreadTask(() => { Forget(); if (IsOpened()) { Compose(); Fit(); } }, "horizonshulls-overview"); return; }
             if ((since += dt) > Every && Report.Ship != null) { since = 0; mine.Ask(new OverviewAsk { Ship = Report.Ship }); }
-            left = (float)Math.Round(b.renderX); top = (float)Math.Round(b.renderY); bool first = View.Wide <= 1; View.Size((int)b.InnerWidth, (int)b.InnerHeight); if (first) Fit(); var seen = Seen(); long now = seen.Sum(s => s.Body.BlocksVersion) + seen.Count;
-            if (painted != View.Changes || !whole || version != now)
+            left = (float)Math.Round(b.renderX); top = (float)Math.Round(b.renderY); bool first = View.Wide <= 1; View.Size((int)b.InnerWidth, (int)b.InnerHeight); if (first) Fit();
+            bool steppedLoader = false;
+            if (modelLoader != null && !modelLoader.Done)
+            {
+                modelLoader.Step();
+                steppedLoader = true;
+                whole = false;
+                Painting = watch.Elapsed.TotalMilliseconds; if (Painting > WorstPainting) WorstPainting = Painting;
+            }
+            var seen = Seen(); long now = seen.Sum(s => s.Body.BlocksVersion) + seen.Count;
+            if (!steppedLoader && (painted != View.Changes || !whole || version != now))
             {
                 var (lo, hi) = Box(false); double deep = View.Corners(lo, hi).Max(c => Math.Abs(View.At(c).Z)) * Fine * 1.05 + 20 * View.Scale; var light = View.Right * -.45 + View.Up * .7 + View.Near * .55; light *= 1 / light.Length();
-                whole = picture.Paint((int)View.Wide * Fine, (int)View.High * Fine, Balloon || seen.Count == 0 ? seen : seen.Take(1).ToList(), View.Matrix(Fine), (float)deep, new Vec3f((float)light.X, (float)light.Y, (float)light.Z), Balloon, !Balloon && Report.Balloons == null && Report.MostLift > 0 ? 1.7f : 1); (painted, version) = (View.Changes, now); Painting = watch.Elapsed.TotalMilliseconds;
+                bool donePaint = picture.Paint((int)View.Wide * Fine, (int)View.High * Fine, Balloon || seen.Count == 0 ? seen : seen.Take(1).ToList(), View.Matrix(Fine), (float)deep, new Vec3f((float)light.X, (float)light.Y, (float)light.Z), Balloon, !Balloon && Report.Balloons == null && Report.MostLift > 0 ? 1.7f : 1);
+                whole = donePaint && (modelLoader == null || modelLoader.Done);
+                (painted, version) = (View.Changes, now); Painting = watch.Elapsed.TotalMilliseconds; if (Painting > WorstPainting) WorstPainting = Painting;
             }
             double from = watch.Elapsed.TotalMilliseconds; capi.Render.PushScissor(b, true);
             if (picture.TextureId != 0) capi.Render.Render2DTexture(picture.TextureId, left, top, (float)View.Wide, (float)View.High, 50);
@@ -171,7 +201,11 @@ namespace HorizonsHulls.Overview
             if (Air)
             {
                 all.Add(new(Mark.Lift, r.Lift, L("mark-lift"))); all.Add(new(Mark.Weight, r.Weight, L("mark-weight")));
-                if (r.HookAt != null) all.Add(new(Mark.Hook, r.HookAt, r.HookOff < .15 ? L("mark-hook") : L("mark-hook-off", Art.Num(r.HookOff)))); if (r.Hooks != null) for (int i = 0; i < r.Hooks.Length; i += 3) all.Add(new(Mark.Hook, Cell(r.Hooks, i) + new Vec3d(0, -.55, 0), i == 0 ? L("mark-hooks") : null, 14));
+                if (ShipYard.RopeWerksActive(capi))
+                {
+                    if (r.HookAt != null) all.Add(new(Mark.Hook, r.HookAt, r.HookOff < .15 ? L("mark-hook") : L("mark-hook-off", Art.Num(r.HookOff))));
+                    if (r.Hooks != null) for (int i = 0; i < r.Hooks.Length; i += 3) all.Add(new(Mark.Hook, Cell(r.Hooks, i) + new Vec3d(0, -.55, 0), i == 0 ? L("mark-hooks") : null, 14));
+                }
             }
             else { all.Add(new(Mark.Weight, r.Weight, L("mark-weight"))); if (r.Floats) { all.Add(new(Mark.Buoyancy, r.Buoyancy, L("mark-buoyancy"))); all.Add(new(Mark.Loading, r.Flotation, L("mark-loading"))); } }
             if (places?.Cells is { Length: > 0 } b && places.Air == Air) for (int i = 0; i < b.Length; i += 3) all.Add(new(Mark.Ballast, Cell(b, i), i == 0 ? L("mark-ballast", b.Length / 3, Art.Kg(places.Piece)) : null, 16));

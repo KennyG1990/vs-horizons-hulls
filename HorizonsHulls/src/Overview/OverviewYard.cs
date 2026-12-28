@@ -30,6 +30,7 @@ namespace HorizonsHulls.Overview
 
         public override void StartServerSide(ICoreServerAPI api)
         {
+            if (ShipYard.Rests(api)) return;
             sapi = api; atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null; yard = api.ModLoader.GetModSystem<ShipYard>(); net = api.Network.GetChannel(Channel);
             if (atlas == null) return;
             net.SetMessageHandler<OverviewAsk>(Answer);

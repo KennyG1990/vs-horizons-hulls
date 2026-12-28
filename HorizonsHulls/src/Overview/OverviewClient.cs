@@ -19,6 +19,7 @@ namespace HorizonsHulls.Overview
 
         public override void StartClientSide(ICoreClientAPI api)
         {
+            if (ShipYard.Rests(api)) return;
             capi = api; atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null; if (atlas == null) return;
             foreach (Mark m in Enum.GetValues<Mark>()) api.Gui.Icons.CustomIcons["horizonshulls-over-" + m.ToString().ToLowerInvariant()] = (c, x, y, w, h, _) => { c.Save(); c.Translate(x, y); Art.Draw(c, m, w); c.Restore(); };
             net = api.Network.GetChannel(OverviewYard.Channel); net.SetMessageHandler<OverviewReport>(Take); net.SetMessageHandler<OverviewPlaces>(p => { if (window?.IsOpened() == true) window.Take(p); });
@@ -46,15 +47,57 @@ namespace HorizonsHulls.Overview
             Column(0, P(1, 0, 0) - o); Column(1, P(0, 1, 0) - o); Column(2, P(0, 0, 1) - o); Column(3, o); return m;
         }
 
+        /// <summary>Progressive builder for ashore ship overview models so opening the window never stalls a single frame on large builds (#38).</summary>
+        internal sealed class ModelLoader
+        {
+            readonly ICoreClientAPI capi; readonly IAtlasPhysicsApi atlas; readonly BlockPos origin;
+            List<List<BlockPos>> parts;
+            int next;
+            public bool Done { get; private set; }
+            public readonly List<(ISubGridBody Body, float[] Place)> Models = new();
+
+            public ModelLoader(ICoreClientAPI capi, IAtlasPhysicsApi atlas, int[] at)
+            {
+                this.capi = capi; this.atlas = atlas;
+                origin = at is { Length: >= 3 } ? new BlockPos(at[0], at[1], at[2], 0) : null;
+                if (origin == null) Done = true;
+            }
+
+            /// <summary>Advances by one step (scan on first frame, then one body model per frame).</summary>
+            public void Step()
+            {
+                if (Done) return;
+                var ba = capi.World.BlockAccessor;
+                if (parts == null)
+                {
+                    if (!atlas.TryScanBuild(origin, Gather.Reach, out var hull, out _)) { Done = true; return; }
+                    parts = Gather.Follow(atlas, ba, hull).Prepend(hull).ToList();
+                    if (parts.Count == 0) Done = true;
+                    return;
+                }
+                if (next < parts.Count)
+                {
+                    var part = parts[next++];
+                    var model = atlas.Model(part.Select(p => (p, ba.GetBlock(p))).ToList());
+                    if (model != null)
+                    {
+                        var place = Mat4f.Create();
+                        (place[12], place[13], place[14]) = (part[0].X - origin.X, part[0].Y - origin.Y, part[0].Z - origin.Z);
+                        Models.Add((model, place));
+                    }
+                }
+                if (next >= parts.Count) Done = true;
+            }
+        }
+
+        internal ModelLoader StartModels(int[] at) => new(capi, atlas, at);
+
         /// <summary>What is not launched yet the game finds by itself, block by block, the way the capstan would. The hull comes first.</summary>
         internal List<(ISubGridBody Body, float[] Place)> Models(int[] at)
         {
-            var into = new List<(ISubGridBody, float[])>(); var o = new BlockPos(at[0], at[1], at[2], 0); if (!atlas.TryScanBuild(o, Gather.Reach, out var hull, out _)) return into; var ba = capi.World.BlockAccessor;
-            foreach (var part in Gather.Follow(atlas, ba, hull).Prepend(hull))
-            {
-                var model = atlas.Model(part.Select(p => (p, ba.GetBlock(p))).ToList()); if (model == null) continue; var place = Mat4f.Create(); (place[12], place[13], place[14]) = (part[0].X - o.X, part[0].Y - o.Y, part[0].Z - o.Z); into.Add((model, place));
-            }
-            return into;
+            var loader = StartModels(at);
+            while (!loader.Done) loader.Step();
+            return loader.Models;
         }
     }
 }

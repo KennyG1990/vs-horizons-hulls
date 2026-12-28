@@ -19,7 +19,7 @@ namespace HorizonsHulls
         public const string BalloonTag = "horizonshulls.balloon";
         /// <summary>On a balloon: how many blocks along, up and across from the capstan it was built.</summary>
         public const string OverTag = "horizonshulls.over";
-        public const string BowTag = "horizonshulls.bow", FlyingTag = "horizonshulls.flying", AnchorTag = "horizonshulls.anchor", SetTag = "horizonshulls.set";
+        public const string BowTag = "horizonshulls.bow", FlyingTag = "horizonshulls.flying", AnchorTag = "horizonshulls.anchor", SetTag = "horizonshulls.set", BerthTag = "horizonshulls.berth", VoyageTag = "horizonshulls.voyage";
         const double G = 9.81;
         const double EnginePower = 112e3, EngineTorque = 1200, Flywheel = 8, Fastest = 115;      // the steam engine that flew an aeroplane in 1933: 150 horsepower, 218 kg with boiler and condensers, some 250 with water and pumps. Up to a thousand turns a minute
         const double Opening = .05;                                                  // the flap at the top of the bag lets a twentieth of the hot air out every second
@@ -53,6 +53,7 @@ namespace HorizonsHulls
         int asked;
         string set = "";
         public readonly Steersman Man;
+        public readonly Voyage Trip;
         readonly Dictionary<string, (double Speed, double Angle)> shafts = new();
         (Vec3d At, double Rope)? anchor;
 
@@ -61,12 +62,23 @@ namespace HorizonsHulls
         public Shafts Drive { get; private set; } = new();
         List<BlockPos> burners = new(), rudders = new();
         List<(BlockPos At, double Share)> sails = new();
-        BlockPos capstanAt;
+        BlockPos capstanAt, helmCell;
         double length = 10;
         int low;
         /// <summary>From the middle of its weight down to its lowest plank.</summary>
         public double Keel => Body.LocalCenterOfMass.Y - low;
         public double Low => low;
+        /// <summary>Local deck walking height (feet Y of capstan/helm).</summary>
+        public int DeckY => (capstanAt ?? helmCell)?.Y ?? (low + 1);
+        public bool Berthed => Trip.ActiveBerth;
+        /// <summary>Maximum holding force of one iron-and-stone capstan anchor (2,000 kN ~ 200 t pull).</summary>
+        public const double CapstanHoldNewtons = 2_000_000;
+        /// <summary>True when wind or thrust exceeds what this ship's single capstan anchor can hold.</summary>
+        public bool AnchorDragging { get; private set; }
+        double anchorDragTime;
+        internal double HoldHeight { get => hold; set => hold = value; }
+        internal void EnsureFlying() { if (!Flying) SetFlying(true); }
+        internal void PrepareZeroJoltRelease() { hold = Body.Position.Y - Keel; landing = bias = felt = 0; lastClimb = 0; asked = 0; eased = 0; }
 
         // ------------------------------------------------------------ what carries it
 
@@ -99,12 +111,13 @@ namespace HorizonsHulls
             }
             var bags = new List<IGasBag>(Body.Bags); double mass = Body.Mass;
             foreach (var b in balloons) { bags.AddRange(b.Bags); mass += b.Mass; }
+            foreach (var (kg, _) in atlas.RidersOn(Body.Id)) mass += kg;
             (Bags, Mass) = (bags, mass);
         }
 
-        public Ship(ISubGridBody body, BlockFacing bow, IAtlasPhysicsApi atlas)
+        public Ship(ISubGridBody body, BlockFacing bow, IAtlasPhysicsApi atlas, ICoreServerAPI api = null)
         {
-            (Body, Bow, this.atlas) = (body, bow, atlas);
+            (Body, Bow, this.atlas, this.api) = (body, bow, atlas, api);
             LookUp(1);
             Flying = body.Tags.ContainsKey(FlyingTag);
             if (body.Tags.TryGetValue(AnchorTag, out var a) && a.Split(';') is { Length: 4 } n)
@@ -113,8 +126,12 @@ namespace HorizonsHulls
                 anchor = (new Vec3d(N(0), N(1), N(2)), N(3));
             }
             Man = new Steersman(this);
+            Trip = new Voyage(this);
             Look(); version = -1;          // wings are measured from the live blocks, which only the first step can reach
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
+            if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
+            if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
+            if (Trip.ActiveBerth && Flying) PrepareZeroJoltRelease();
         }
 
         /// <summary>Rudder, steam and holds survive a restart: the ship flies on as it was set.</summary>
@@ -122,11 +139,12 @@ namespace HorizonsHulls
         {
             var n = s.Split(';').Select(v => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : double.NaN).ToArray();
             if (n.Length < 8) return;
-            double? Maybe(double d) => double.IsNaN(d) ? null : d;
-            (Steer, Throttle, Trim, hold) = (n[0], n[1], n[2], n[3]);
+            double? Maybe(double d) => double.IsFinite(d) ? d : null;
+            double Safe(double d, double lo, double hi) => double.IsFinite(d) ? GameMath.Clamp(d, lo, hi) : 0;
+            (Steer, Throttle, Trim, hold) = (Safe(n[0], -1, 1), Safe(n[1], -.5, 1), Safe(n[2], -1.5, 1.5), double.IsFinite(n[3]) ? n[3] : double.NaN);
             Rudder = Steer * RudderMost;
             (Man.Heading, Man.Speed) = (Maybe(n[4]), Maybe(n[5]));
-            if (!double.IsNaN(n[6])) Man.Place = new Vec3d(n[6], 0, n[7]);
+            if (double.IsFinite(n[6]) && double.IsFinite(n[7])) Man.Place = new Vec3d(n[6], 0, n[7]);
         }
 
         void Remember(double dt)
@@ -142,8 +160,8 @@ namespace HorizonsHulls
 
         public static double Wrap(double a) => GameMath.Mod(a + Math.PI, GameMath.TWOPI) - Math.PI;
 
-        public static Ship From(ISubGridBody body, IAtlasPhysicsApi atlas) =>
-            body.Tags.TryGetValue(BowTag, out var code) && BlockFacing.FromCode(code) is { } bow ? new Ship(body, bow, atlas) : null;
+        public static Ship From(ISubGridBody body, IAtlasPhysicsApi atlas, ICoreServerAPI api = null) =>
+            body.Tags.TryGetValue(BowTag, out var code) && BlockFacing.FromCode(code) is { } bow ? new Ship(body, bow, atlas, api) : null;
 
         public bool HasEngine => Drive.All.Any(s => s.Propellers.Count > 0 || s.Rotors.Any(r => r.Side.IsHorizontal));
         public bool HasRudder => rudders.Count > 0;
@@ -158,8 +176,38 @@ namespace HorizonsHulls
         public double Lift => Bags.Sum(b => b.LiftKg);
         /// <summary>What a push has to get going: the ship, its balloons and all the air in and around them.</summary>
         public double Moves { get { double kg = Body.Moves; foreach (var b in balloons) kg += b.Moves; return kg; } }
-        /// <summary>What its propellers push with when the ship stands still and the valve is wide open, in newtons.</summary>
-        public double MostThrust { get { double f = 0, D = PropellerSize, rho = Body.SubmergedBlocks > 0 && !Flying ? 1000 : Body.AirDensity; foreach (var s in Drive.All) if (s.Engines.Count > 0 && s.Propellers.Count > 0) { double n = Math.Min(Fastest / GameMath.TWOPI, Math.Pow(s.Engines.Count * EnginePower / (s.Propellers.Count * .085 * rho * Math.Pow(D, 5)), 1 / 3.0)); f += s.Propellers.Count * .13 * rho * n * n * Math.Pow(D, 4); } return f; } }
+        /// <summary>What its propellers and horizontal rotors push with when the ship stands still and the valve is wide open, in newtons.</summary>
+        public double MostThrust
+        {
+            get
+            {
+                double f = 0, D = PropellerSize, rho = Body.SubmergedBlocks > 0 && !Flying ? 1000 : Body.AirDensity;
+                foreach (var s in Drive.All)
+                {
+                    if (s.Engines.Count == 0) continue;
+                    if (s.Propellers.Count > 0)
+                    {
+                        double n = Math.Min(Fastest / GameMath.TWOPI, Math.Pow(s.Engines.Count * EnginePower / (s.Propellers.Count * .085 * rho * Math.Pow(D, 5)), 1 / 3.0));
+                        f += s.Propellers.Count * .13 * rho * n * n * Math.Pow(D, 4);
+                    }
+                    else if (api != null && !s.Lifts && s.Rotors.Any(r => r.Side.IsHorizontal))
+                    {
+                        var set = s.Rotors.Where(r => r.Side.IsHorizontal).Select(r => (Shape: Hub(r.At).Hub?.Shape, r.Hand)).Where(r => r.Shape is { Radius: > 0 }).ToList();
+                        if (set.Count == 0) continue;
+                        double lo = 0, hi = Fastest;
+                        for (int i = 0; i < 20; i++)
+                        {
+                            double w = (lo + hi) * 0.5;
+                            double takes = set.Sum(r => r.Shape.At(w * r.Hand, 0, 0, Body.AirDensity).Torque * r.Hand);
+                            double gives = s.Paces.Sum(p => p * Math.Min(EngineTorque, EnginePower / Math.Max(1, w * p))) - 12 - 6 * s.Gears;
+                            if (takes < gives) lo = w; else hi = w;
+                        }
+                        foreach (var r in set) f += Math.Abs(r.Shape.At(lo * r.Hand, 0, 0, Body.AirDensity).Thrust);
+                    }
+                }
+                return f;
+            }
+        }
         /// <summary>How fast the rudders, hard over, can change the turn right now, in radians a second each second.</summary>
         public double TurnPower
         {
@@ -197,16 +245,16 @@ namespace HorizonsHulls
         public double NeedsCelsius { get { double per = Bags.Sum(b => b.LiftPerDegreeKg); return per < 1 ? 0 : Celsius + (Mass - Lift) / per; } }
 
         /// <summary>A hand on a control takes it back from the clockwork, and only that one. Says what it was doing.</summary>
-        public Holds SetRudder(double share) { Steer = GameMath.Clamp(share, -1, 1); return Man.Release(Holds.Heading | Holds.Place); }
-        public Holds SetSteam(double share) { Throttle = GameMath.Clamp(share, -.5, 1); Body.Wake(); return Man.Release(Holds.Speed | Holds.Place); }
+        public Holds SetRudder(double share) { Trip.CancelVoyage(); Steer = GameMath.Clamp(share, -1, 1); return Man.Release(Holds.Heading | Holds.Place); }
+        public Holds SetSteam(double share) { Trip.CancelVoyage(); if (Berthed && Math.Abs(share) > .02) Trip.Undock(); Throttle = GameMath.Clamp(share, -.5, 1); Body.Wake(); return Man.Release(Holds.Speed | Holds.Place); }
 
         void Look()
         {
             if (version == Body.BlocksVersion) return;
             version = Body.BlocksVersion;
             var cells = Body.GetBlockPositions();
-            Drive = Shafts.Find(cells, Body.GetBlockCode);
-            burners = new(); rudders = new(); sails = new(); capstanAt = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
+            Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt);
+            burners = new(); rudders = new(); sails = new(); capstanAt = helmCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
             int lo = int.MaxValue, hi = int.MinValue;
             low = cells.Count == 0 ? 0 : cells.Min(p => p.Y);
             foreach (var p in cells)
@@ -219,6 +267,7 @@ namespace HorizonsHulls
                 else if (c.StartsWith("horizonshulls:rudder")) rudders.Add(p);
                 else if (c.StartsWith("horizonshulls:sail-")) sails.Add((p, c.Contains("-full-") ? 1 : c.Contains("-half-") ? .5 : 0));
                 else if (c.StartsWith("horizonshulls:capstan")) capstanAt = p;
+                else if (c.StartsWith("horizonshulls:helm-")) helmCell = p;
                 else if (c.StartsWith("horizonshulls:steersman")) HasSteersman = true;
                 else if (c.StartsWith("horizonshulls:instruments")) HasBoard = true;
                 else if (c.StartsWith("horizonshulls:wingroot-")) { roots.Add(p); smooth.Add((p.X, p.Y, p.Z)); }
@@ -226,7 +275,23 @@ namespace HorizonsHulls
             }
             Wings(roots); foreach (var m in wings) foreach (var c in m.Cells) smooth.Add((m.At.X + c.X, m.At.Y + c.Y, m.At.Z + c.Z)); Body.SetOwnWind(smooth);          // wings and nacelles are smooth: the wind on them is worked out by their shape
             if (!HasSteersman) Man.Release(Holds.Heading | Holds.Speed | Holds.Place);
+            BoardingLadder.Prune(Body, atlas);
+            if (bagBounds.Count > 0 || bagKeep.Count > 0)
+            {
+                var liveBags = new HashSet<IGasBag>(Body.Bags);
+                foreach (var b in balloons) foreach (var g in b.Bags) liveBags.Add(g);
+                foreach (var k in bagBounds.Keys.Where(k => !liveBags.Contains(k)).ToList()) bagBounds.Remove(k);
+                foreach (var k in bagKeep.Keys.Where(k => !liveBags.Contains(k)).ToList()) bagKeep.Remove(k);
+            }
             length = Math.Max(1, hi - lo + 1);
+        }
+
+        internal void RefreshDrive() => version = -1;
+
+        IEnumerable<BlockPos> BeltsAt(int x, int y, int z)
+        {
+            var links = BlockEntityPulley.LinksFromBytes(Body.GetBlockEntityData(x, y, z));
+            for (int i = 0; i < links.Count; i++) yield return new BlockPos(x + links[i].X, y + links[i].Y, z + links[i].Z, 0);
         }
 
         public IEnumerable<BlockPos> Sails => sails.Select(s => s.At).ToList();
@@ -241,7 +306,7 @@ namespace HorizonsHulls
         // ------------------------------------------------------------ one step of 25 milliseconds
 
         ICoreServerAPI api;
-        public void Work(double dt, ICoreServerAPI api)
+        public void Work(double dt, ICoreServerAPI api, System.Func<BlockPos, (bool Exists, bool Busy)> checkBerth = null)
         {
             this.api = api; rotorClock += dt; Carry(dt);
             Look();
@@ -252,7 +317,12 @@ namespace HorizonsHulls
             WindSpeed = Body.Wind.Length();
             WindAlong = WindSpeed < .01 ? 0 : (Body.Wind.X * fwd.X + Body.Wind.Z * fwd.Z) / WindSpeed;
 
-            Man.Work(dt);
+            Trip.StepBerth(dt, api.World.BlockAccessor);
+            if (!Trip.ActiveBerth)
+            {
+                if (Trip.Running) Trip.StepVoyage(dt, api.World.BlockAccessor, checkBerth);
+                else Man.Work(dt);
+            }
             Rudder += GameMath.Clamp(Steer * RudderMost - Rudder, -1.1 * dt, 1.1 * dt);
             Heat(dt, api.World.BlockAccessor);
             var wash = Engines(dt, api.World.BlockAccessor);
@@ -278,33 +348,128 @@ namespace HorizonsHulls
             Body.SetSignal("capstan", capstan);
             double fill = Bags.Count == 0 ? 0 : GameMath.Clamp((Celsius - Body.OutsideCelsius) / 60, 0, 1);
             Body.SetSignal("fill", fill);
-            foreach (var b in balloons) b.SetSignal("fill", fill);
+            foreach (var b in balloons)
+            {
+                double bFill = b.Bags.Count == 0 ? 0 : GameMath.Clamp((b.Bags.Max(g => double.IsNaN(g.Celsius) ? b.OutsideCelsius : g.Celsius) - b.OutsideCelsius) / 60, 0, 1);
+                b.SetSignal("fill", bFill);
+            }
         }
 
         bool UnderWater(Vec3d p, IBlockAccessor ba) => Body.SubmergedBlocks > 0 && ba.GetBlock(new BlockPos((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z), 0), BlockLayersAccess.Fluid).IsLiquid();
 
         // ------------------------------------------------------------ hot air
 
+        readonly Dictionary<IGasBag, (long Ver, double MinX, double MaxX, double MinZ, double MaxZ, double MinY)> bagBounds = new();
+        readonly Dictionary<IGasBag, double> bagKeep = new();
+
+        (double MinX, double MaxX, double MinZ, double MaxZ, double MinY) BoundsOf(IGasBag bag, ISubGridBody owner, Vec3d localOnShip)
+        {
+            if (owner != Body)
+            {
+                double r = Math.Max(3.0, owner.BoundingRadius);
+                return (localOnShip.X - r, localOnShip.X + r, localOnShip.Z - r, localOnShip.Z + r, localOnShip.Y - r);
+            }
+            if (bagBounds.TryGetValue(bag, out var cached) && cached.Ver == Body.BlocksVersion)
+                return (cached.MinX, cached.MaxX, cached.MinZ, cached.MaxZ, cached.MinY);
+            double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue, y0 = double.MaxValue;
+            foreach (var (x, y, z) in bag.Space)
+            {
+                if (x < x0) x0 = x; if (x + 1 > x1) x1 = x + 1;
+                if (z < z0) z0 = z; if (z + 1 > z1) z1 = z + 1;
+                if (y < y0) y0 = y;
+            }
+            if (x0 > x1) (x0, x1, z0, z1, y0) = (localOnShip.X - 2, localOnShip.X + 2, localOnShip.Z - 2, localOnShip.Z + 2, localOnShip.Y - 2);
+            bagBounds[bag] = (Body.BlocksVersion, x0, x1, z0, z1, y0);
+            return (x0, x1, z0, z1, y0);
+        }
+
+        /// <summary>Maps each balloon bag to the burners sitting below it. Single-balloon ships map every burner to that bag.</summary>
+        List<(IGasBag Bag, Vec3d LocalOnShip, int Burners)> MapBurners()
+        {
+            var list = new List<(IGasBag Bag, ISubGridBody Owner, Vec3d Local, (double MinX, double MaxX, double MinZ, double MaxZ, double MinY) Box)>(Bags.Count);
+            foreach (var bag in Body.Bags)
+            {
+                var loc = bag.LocalCentre;
+                list.Add((bag, Body, loc, BoundsOf(bag, Body, loc)));
+            }
+            foreach (var b in balloons)
+                foreach (var bag in b.Bags)
+                {
+                    Vec3d loc = Body.WorldToLocal(b.LocalToWorld(bag.LocalCentre));
+                    // For burner mapping, use the balloon's rigged OverTag footprint when present so a 70-block roped balloon swaying in a gust never loses its burner.
+                    Vec3d matchLoc = loc;
+                    if (b.Tags.TryGetValue(OverTag, out var over) && over.Split(';') is { Length: 3 } o &&
+                        int.TryParse(o[0], out int bx) && int.TryParse(o[1], out int up) && int.TryParse(o[2], out int bz))
+                        matchLoc = new Vec3d(bx + bag.LocalCentre.X, up + bag.LocalCentre.Y, bz + bag.LocalCentre.Z);
+                    list.Add((bag, b, matchLoc, BoundsOf(bag, b, matchLoc)));
+                }
+            var counts = new int[list.Count];
+            if (list.Count == 1) counts[0] = burners.Count;
+            else if (list.Count > 1)
+            {
+                foreach (var p in burners)
+                {
+                    double px = p.X + .5, pz = p.Z + .5;
+                    int best = -1; double bestScore = double.MaxValue;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var e = list[i];
+                        if (e.Local.Y <= p.Y - 1.0) continue;
+                        double ox = px < e.Box.MinX ? e.Box.MinX - px : px > e.Box.MaxX ? px - e.Box.MaxX : 0;
+                        double oz = pz < e.Box.MinZ ? e.Box.MinZ - pz : pz > e.Box.MaxZ ? pz - e.Box.MaxZ : 0;
+                        double outDist = Math.Sqrt(ox * ox + oz * oz);
+                        if (outDist > 4.5) continue;
+                        double dx = px - e.Local.X, dz = pz - e.Local.Z;
+                        double hDist = Math.Sqrt(dx * dx + dz * dz);
+                        double score = (outDist <= 2.0 ? 0 : 100 + outDist * 20) + hDist + Math.Max(0, e.Box.MinY - p.Y) * 0.08;
+                        if (score < bestScore) { bestScore = score; best = i; }
+                    }
+                    if (best >= 0) counts[best]++;
+                }
+            }
+            var result = new List<(IGasBag, Vec3d, int)>(list.Count);
+            for (int i = 0; i < list.Count; i++) result.Add((list[i].Bag, list[i].Local, counts[i]));
+            return result;
+        }
+
         /// <summary>
-        /// The burner's governor. All it can do is open the gas valve or the vent at the top of the bag. It works out how warm the air would have to be
-        /// for the ship to climb, sink or stay level, and gets there as fast as the flame and the vent allow. Too much weight or thin air, and it can't.
+        /// The burner's governor. Each burner heats the balloon above it. When a ship has several heated balloons, differential heat keeps her level
+        /// under off-center loads while total heat still tracks climb, sink, or held altitude.
         /// </summary>
         void Heat(double dt, IBlockAccessor ba)
         {
             Flame = Vent = 0;
             if (!Balloon) { if (HasRotors) Hover(dt, ba); else if (Flying) SetFlying(false); return; }
-            if (!Flying) Aloft(dt);
-            double rise = Climb != 0 ? 0 : Trim;                                       // a steady climb or sink that somebody set
-            TooHeavy = (Climb > 0 || rise > 0) && MostLift + MostRaised < Mass * 1.01;
-            if (!Flying && (Climb > 0 || rise > 0) && !TooHeavy) SetFlying(true);
+            if (!Flying) { Aloft(dt); bagKeep.Clear(); }
+            var mapped = MapBurners();
+            var heated = mapped.Where(m => m.Burners > 0).ToList();
+            int heatedBurners = heated.Sum(m => m.Burners);
+            double heatedMostLift = heated.Sum(m => m.Bag.MostLiftKg);
 
-            double degrees; double warms = Bags.Sum(b => b.JoulesPerDegree), leaks = Bags.Sum(b => b.LossWatts), per = Math.Max(.1, Bags.Sum(b => b.LiftPerDegreeKg));
-            if (Flying)
+            double rise = Climb != 0 ? 0 : Trim;                                       // a steady climb or sink that somebody set
+            TooHeavy = (Climb > 0 || rise > 0) && heatedMostLift + MostRaised < Mass * 1.01;
+            if (!Flying && (Climb > 0 || rise > 0) && !TooHeavy && heatedBurners > 0) SetFlying(true);
+            if (heated.Count == 0 || heatedBurners == 0)
+            {
+                if (!Flying && balloons.Count == 0)
+                    foreach (var m in mapped) if (m.Bag.Celsius > Body.OutsideCelsius + 3) { m.Bag.Vent(Opening * dt); Vent = 1; }
+                return;
+            }
+
+            double degrees;
+            double warms = heated.Sum(m => m.Bag.JoulesPerDegree), leaks = heated.Sum(m => m.Bag.LossWatts), per = Math.Max(.1, heated.Sum(m => m.Bag.LiftPerDegreeKg));
+            if (Flying && Trip.ActiveBerth)
+            {
+                // Berthed in the air: maintain exact neutral buoyancy for current ship+cargo+rider mass so release has zero jolt even after restart (#36).
+                hold = Body.Position.Y - Keel;
+                felt = bias = lastClimb = landing = 0;
+                double needLift = Mass - Raised - Winged;
+                degrees = (needLift - Lift) / per;
+            }
+            else if (Flying)
             {
                 Body.Wake();
-                // A balloon answers late: many tonnes of air have to get going, and warming it takes much longer than letting it out. So the governor asks for a speed that grows with the way still to go,
-                // looks at the speed it will have once the flame or the flap has taken today's push away again, and works out which warmth makes up the difference. What pulls on the ship and is not aboard, a load on a rope or people, it feels.
-                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag;     // measured at the keel: the middle of the weight moves with every crate
+                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag;
                 if (Math.Abs(vy) > .3) resist += (Math.Abs(drag) / (vy * vy) - resist) * Math.Min(1, 2 * dt);
                 felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -Mass * G, Mass * G) - felt) * Math.Min(1, dt); lastClimb = vy;
                 if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -2; }
@@ -313,14 +478,13 @@ namespace HorizonsHulls
                     if (rise != 0) hold = double.NaN;
                     else if (double.IsNaN(hold))
                     {
-                        // Level off where the climb runs out by itself. Let go before the ship is off the ground, and it still lifts off, to three blocks up.
                         hold = y + vy * 11; double air = Height(ba);
                         if (air < 1.5 && asked > 0) hold = y + 3 - air;
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
                     want = rise != 0 ? rise : GameMath.Clamp((hold - y) * .12, -1.2, 1.2);
                 }
-                double up = Math.Max(1e-4, (BurnerPower * burners.Count - leaks) / warms * per * G / moves), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / moves);      // how quickly the push can grow, either way
+                double up = Math.Max(1e-4, (BurnerPower * heatedBurners - leaks) / warms * per * G / moves), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / moves);
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? up : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? up : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -.02, .02);
                 double lift = Mass - Raised - Winged + ((push + bias) * moves + resist * want * Math.Abs(want) - felt) / G;
@@ -329,18 +493,153 @@ namespace HorizonsHulls
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;
                 if (landing > .6) { SetFlying(false); Trim = 0; }
             }
-            else degrees = Bags.Max(b => b.Celsius) > Body.OutsideCelsius + 3 ? -100 : 0;            // landed: let the hot air out and sit firmly
+            else degrees = heated.Max(m => m.Bag.Celsius) > Body.OutsideCelsius + 3 ? -100 : 0;            // landed: let the hot air out and sit firmly
             if (!Flying && balloons.Count > 0) return;
 
-            double watts = warms * degrees + (Flying ? leaks : 0);
-            Flame = GameMath.Clamp(watts / (BurnerPower * burners.Count), 0, 1);
-            if (degrees < -.15) Vent = GameMath.Clamp(-degrees / 3, 0, 1);
-            foreach (var bag in Bags)
+            if (heated.Count == 1)
             {
-                double share = bag.JoulesPerDegree / warms;
-                if (Flame > 0) bag.AddHeat(BurnerPower * burners.Count * Flame * share * dt);
+                var (bag, _, nb) = heated[0];
+                double watts = bag.JoulesPerDegree * degrees + (Flying ? bag.LossWatts : 0);
+                Flame = GameMath.Clamp(watts / (BurnerPower * nb), 0, 1);
+                if (degrees < -.15) Vent = GameMath.Clamp(-degrees / 3, 0, 1);
+                if (Flame > 0) bag.AddHeat(BurnerPower * nb * Flame * dt);
                 if (Vent > 0) bag.Vent(Opening * Vent * dt);
+                if (!Flying)
+                    foreach (var m in mapped) if (m.Burners == 0 && m.Bag.Celsius > Body.OutsideCelsius + 3) m.Bag.Vent(Opening * dt);
+                return;
             }
+
+            // Multiple heated balloons: solve zero-sum static CoM-balancing trim (exact horizontal equilibrium with zero phase-lag pendulum pumping)
+            // plus a gentle slow integral trim for external unmodeled loads (riders or hanging cargo).
+            // Subtract any residual lift still carried by unheated warm bags so heated bags do not overshoot target altitude.
+            double heatedLift = heated.Sum(m => m.Bag.LiftKg);
+            double totalLiftWant = Math.Max(0, heatedLift + degrees * per);
+            double totalMost = Math.Max(1.0, heatedMostLift);
+            var wants = new double[heated.Count];
+            for (int i = 0; i < heated.Count; i++) wants[i] = totalLiftWant * (heated[i].Bag.MostLiftKg / totalMost);
+            if (Flying && !Trip.ActiveBerth)
+            {
+                // True center of gravity in ship-local coordinates: solid hull blocks (WeightAt), riders aboard, and any roped balloons' own mass.
+                // (Body.LocalCenterOfMass includes ~10x virtual balloon air mass Along, which does not experience gravity.)
+                double wMass = Body.Mass;
+                double wx = Body.WeightAt.X * wMass, wz = Body.WeightAt.Z * wMass;
+                foreach (var (rkg, rloc) in atlas.RidersOn(Body.Id)) { wMass += rkg; wx += rloc.X * rkg; wz += rloc.Z * rkg; }
+                foreach (var b in balloons)
+                {
+                    Vec3d bl = Body.WorldToLocal(b.LocalToWorld(b.WeightAt));
+                    if (b.Tags.TryGetValue(OverTag, out var over) && over.Split(';') is { Length: 3 } o &&
+                        int.TryParse(o[0], out int bx) && int.TryParse(o[1], out int up) && int.TryParse(o[2], out int bz))
+                        bl = new Vec3d(bx + b.WeightAt.X, up + b.WeightAt.Y, bz + b.WeightAt.Z);
+                    wMass += b.Mass; wx += bl.X * b.Mass; wz += bl.Z * b.Mass;
+                }
+                double cgX = wx / Math.Max(1.0, wMass), cgZ = wz / Math.Max(1.0, wMass);
+
+                int k = heated.Count;
+                var dx = new double[k]; var dz = new double[k];
+                double mx = 0, mz = 0, tx = 0, tz = 0;
+                for (int i = 0; i < k; i++)
+                {
+                    var (bag, loc, _) = heated[i];
+                    dx[i] = loc.X - cgX;
+                    dz[i] = loc.Z - cgZ;
+                    mx += bag.MostLiftKg * dx[i];
+                    mz += bag.MostLiftKg * dz[i];
+                    tx += wants[i] * dx[i];
+                    tz += wants[i] * dz[i];
+                }
+                mx /= totalMost; mz /= totalMost;
+                double sxx = 0, szz = 0, sxz = 0;
+                for (int i = 0; i < k; i++)
+                {
+                    double m = heated[i].Bag.MostLiftKg, ux = dx[i] - mx, uz = dz[i] - mz;
+                    sxx += m * ux * ux; szz += m * uz * uz; sxz += m * ux * uz;
+                }
+                double reg = 1e-2 * totalMost;
+                double a11 = sxx + reg, a22 = szz + reg, a12 = sxz;
+                double det = a11 * a22 - a12 * a12;
+                double ax = 0, az = 0;
+                if (Math.Abs(det) > 1e-6)
+                {
+                    ax = (-tx * a22 + tz * a12) / det;
+                    az = (-tz * a11 + tx * a12) / det;
+                }
+
+                // Very slow zero-sum integral trim for external unmodeled loads (e.g. hanging cargo on a rope).
+                var keepAdj = new double[k];
+                double kSum = 0;
+                for (int i = 0; i < k; i++)
+                {
+                    var (bag, _, _) = heated[i];
+                    var arm = Body.DirectionToWorld(new Vec3d(dx[i], 0, dz[i]));
+                    double far = Math.Sqrt(arm.X * arm.X + arm.Y * arm.Y + arm.Z * arm.Z);
+                    double lowTilt = far > 1.0 ? -arm.Y / far : 0;
+                    bagKeep.TryGetValue(bag, out double kept);
+                    if (Math.Abs(kept) < .10 || Math.Sign(lowTilt) != Math.Sign(kept))
+                        kept = GameMath.Clamp(kept + lowTilt * dt * .012, -.10, .10);
+                    bagKeep[bag] = kept;
+                    keepAdj[i] = kept;
+                    kSum += kept * bag.MostLiftKg;
+                }
+                double kMean = kSum / totalMost;
+
+                double wantSum = 0;
+                for (int i = 0; i < k; i++)
+                {
+                    var bag = heated[i].Bag;
+                    double ux = dx[i] - mx, uz = dz[i] - mz;
+                    double trimFrac = Math.Clamp(ax * ux + az * uz + (keepAdj[i] - kMean), -.45, .45);
+                    double ceilLift = bag.MostLiftKg * 1.02;
+                    double floorLift = Climb > 0 ? Math.Min(ceilLift, wants[i] * 0.55) : 0;
+                    wants[i] = Math.Clamp(wants[i] + trimFrac * bag.MostLiftKg, floorLift, ceilLift);
+                    wantSum += wants[i];
+                }
+                if (Math.Abs(totalLiftWant - wantSum) > 1.0)
+                {
+                    double rem = totalLiftWant - wantSum;
+                    double capSum = 0;
+                    for (int i = 0; i < k; i++)
+                        capSum += rem > 0 ? Math.Max(0, heated[i].Bag.MostLiftKg * 1.02 - wants[i]) : Math.Max(0, wants[i]);
+                    if (capSum > 1.0)
+                    {
+                        double frac = Math.Min(1.0, Math.Abs(rem) / capSum);
+                        for (int i = 0; i < k; i++)
+                            wants[i] += rem > 0 ? frac * Math.Max(0, heated[i].Bag.MostLiftKg * 1.02 - wants[i]) : -frac * Math.Max(0, wants[i]);
+                    }
+                }
+            }
+            // Synchronize heating rates across multiple bags so lighter or smaller balloons don't outrun heavier ones and tip the ship during takeoff/climb.
+            double slowTime = 1.0;
+            if (Flying)
+            {
+                for (int i = 0; i < heated.Count; i++)
+                {
+                    var (bag, _, nb) = heated[i];
+                    if (bag.Celsius >= bag.MaxCelsius - 0.5) continue;
+                    double d = (wants[i] - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
+                    if (d > 0.5)
+                    {
+                        double maxRate = Math.Max(1e3, BurnerPower * nb - bag.LossWatts);
+                        double needSec = bag.JoulesPerDegree * d / maxRate;
+                        if (needSec > slowTime) slowTime = needSec;
+                    }
+                }
+            }
+            for (int i = 0; i < heated.Count; i++)
+            {
+                var (bag, _, nb) = heated[i];
+                double degI;
+                if (!Flying) degI = bag.Celsius > Body.OutsideCelsius + 3 ? -100 : 0;
+                else degI = (wants[i] - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
+                double wattsI = (degI > 0 ? bag.JoulesPerDegree * degI / slowTime : bag.JoulesPerDegree * degI) + (Flying ? bag.LossWatts : 0);
+                double flameI = GameMath.Clamp(wattsI / (BurnerPower * nb), 0, 1);
+                double ventI = degI < -.15 ? GameMath.Clamp(-degI / 3, 0, 1) : 0;
+                if (flameI > 0) bag.AddHeat(BurnerPower * nb * flameI * dt);
+                if (ventI > 0) bag.Vent(Opening * ventI * dt);
+                if (flameI > Flame) Flame = flameI;
+                if (ventI > Vent) Vent = ventI;
+            }
+            if (!Flying)
+                foreach (var m in mapped) if (m.Burners == 0 && m.Bag.Celsius > Body.OutsideCelsius + 3) m.Bag.Vent(Opening * dt);
         }
 
         /// <summary>A balloon on ropes has to hold itself up over a ship that lies still. A small flame does it: the air in it carries the cloth, and just keeps the ropes tight.</summary>
@@ -528,20 +827,34 @@ namespace HorizonsHulls
         public void RaiseAnchor()
         {
             anchor = null;
+            AnchorDragging = false;
+            anchorDragTime = 0;
             Body.SetTag(AnchorTag, null);
             Body.Wake();
         }
 
         void Anchor(double dt)
         {
-            if (anchor is not { } a) { capstan *= Math.Exp(-dt); return; }
+            if (anchor is not { } a) { capstan *= Math.Exp(-dt); AnchorDragging = false; anchorDragTime = 0; return; }
             capstan = Math.Min(12, capstan + 9 * dt);
             var from = Hawse; var pull = a.At - from; double dist = pull.Length(), over = dist - a.Rope;
-            if (over <= 0 || dist < .01) return;
+            if (over <= 0 || dist < .01) { anchorDragTime = Math.Max(0, anchorDragTime - dt * 2); if (anchorDragTime <= 0) AnchorDragging = false; return; }
             pull = pull * (1 / dist);
             var v = Body.VelocityAt(from);
-            double leaving = -(v.X * pull.X + v.Y * pull.Y + v.Z * pull.Z), heavy = Body.Moves, force = heavy * (3 * over + 2 * leaving);          // it has to stop the air in and around a balloon as well
-            if (force > 1) Body.AddForce(pull * Math.Min(force, Math.Max(Mass * 8, heavy * 2.5)), from);
+            // Scale against full Moves (hull + balloons + virtual added air mass) so large airships & floating bases hold accurately.
+            double leaving = -(v.X * pull.X + v.Y * pull.Y + v.Z * pull.Z), heavy = Moves, force = heavy * (3 * over + 2 * leaving);
+            double maxHold = Math.Min(CapstanHoldNewtons, Math.Max(Mass * 8, heavy * 2.5));
+            if (force > maxHold && over > 1.5)
+            {
+                anchorDragTime += dt;
+                if (anchorDragTime >= 0.5) AnchorDragging = true;
+            }
+            else
+            {
+                anchorDragTime = Math.Max(0, anchorDragTime - dt * 2);
+                if (anchorDragTime <= 0) AnchorDragging = false;
+            }
+            if (force > 1) Body.AddForce(pull * Math.Min(force, maxHold), from);
         }
 
         /// <summary>Air between the underside and the ground or water below it, up to 200 blocks.</summary>

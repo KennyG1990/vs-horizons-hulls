@@ -31,12 +31,27 @@ namespace HorizonsHulls
         public override AssetLocation GetRotatedBlockCode(int angle) => CodeWithVariant("side", Swung(Side, GameMath.Mod(angle / 90, 4)).Code);
         /// <summary>From looking north to looking this way, in degrees about x, y and z.</summary>
         internal static (float X, float Y) Turned(BlockFacing f) => f.Index switch { 1 => (0, 270), 2 => (0, 180), 3 => (0, 90), 4 => (90, 0), 5 => (270, 0), _ => (0, 0) };
+        /// <summary>Which neighbouring sides carry a shaft that meets this block's ports.</summary>
+        internal static List<BlockFacing> Hooked(IWorldAccessor world, BlockPos pos, IEnumerable<BlockFacing> ports)
+        {
+            var ba = world.BlockAccessor; var hit = new List<BlockFacing>();
+            foreach (var f in ports) if (ba.GetBlock(pos.AddCopy(f)) is { Id: not 0 } b && Array.IndexOf(Shafts.Ends(b.Code?.ToString()), f.Opposite) >= 0) hit.Add(f);
+            return hit;
+        }
+        internal static string FaceText(BlockFacing f) => Lang.Get("horizonshulls:facing-" + f.Code);
+        internal static string FacesText(IEnumerable<BlockFacing> faces) => string.Join(", ", faces.Select(FaceText));
     }
 
     /// <summary>A gear box: the shaft on the side it looks to goes round three times slower than the one behind it, and three times as strong. A second one behind it makes nine.</summary>
     public sealed class BlockGearbox : BlockAlong, IGridParts
     {
         public const int Ratio = 3;
+        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by)
+        {
+            var hit = Hooked(world, pos, new[] { Side, Side.Opposite });
+            return Lang.Get("horizonshulls:gearbox-info", FaceText(Side), FaceText(Side.Opposite))
+                + "\n" + (hit.Count > 0 ? Lang.Get("horizonshulls:shaft-hooked", FacesText(hit)) : Lang.Get("horizonshulls:shaft-none"));
+        }
         bool IGridParts.ReplacesBlock => true;
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
@@ -48,6 +63,12 @@ namespace HorizonsHulls
     /// <summary>Where shafts meet: whatever comes in from one side goes out on the other five.</summary>
     public sealed class BlockCrossGear : BlockOnShaft, IGridParts
     {
+        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by)
+        {
+            var hit = BlockAlong.Hooked(world, pos, BlockFacing.ALLFACES);
+            return Lang.Get("horizonshulls:crossgear-info")
+                + "\n" + (hit.Count > 0 ? Lang.Get("horizonshulls:shaft-hooked", BlockAlong.FacesText(hit)) : Lang.Get("horizonshulls:shaft-none"));
+        }
         bool IGridParts.ReplacesBlock => true;
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
@@ -71,6 +92,17 @@ namespace HorizonsHulls
             if (world.GetBlock(CodeWithVariant("side", f.Code)) is not { } b) { failure = "__ignore__"; return false; } world.BlockAccessor.SetBlock(b.Id, sel.Position, stack); return true;
         }
 
+        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by)
+        {
+            var a = Side.GetCW();
+            var ports = Wing ? new[] { a, a.Opposite } : new[] { a, a.Opposite, BlockFacing.UP, BlockFacing.DOWN, Side };
+            var hit = Hooked(world, pos, ports);
+            string head = Wing
+                ? Lang.Get("horizonshulls:stubwing-info", FaceText(Side), FaceText(a), FaceText(a.Opposite))
+                : Lang.Get("horizonshulls:nacelle-info", FaceText(Side), FaceText(a), FaceText(a.Opposite));
+            return head + "\n" + (hit.Count > 0 ? Lang.Get("horizonshulls:shaft-hooked", FacesText(hit)) : Lang.Get("horizonshulls:shaft-none"));
+        }
+
         bool IGridParts.ReplacesBlock => true;
         IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
@@ -88,6 +120,7 @@ namespace HorizonsHulls
 
         public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer by, BlockSelection sel)
         {
+            if (ShipYard.Rests(world.Api)) return false;
             if (At(world, sel.Position) is not { } hub || !world.Claims.TryAccess(by, sel.Position, EnumBlockAccessFlags.BuildOrBreak)) return false;
             if (by is IServerPlayer sp)
             {
@@ -98,9 +131,19 @@ namespace HorizonsHulls
         }
 
         /// <summary>What it is for is said as long as there is nothing on it. After that it says what it has.</summary>
-        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by) { if (At(world, pos) is not { Pieces.Count: > 0 } hub) return base.GetPlacedBlockInfo(world, pos, by); var text = new StringBuilder(); hub.GetBlockInfo(by, text); return text.ToString(); }
+        public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer by)
+        {
+            if (At(world, pos) is not { } hub) return base.GetPlacedBlockInfo(world, pos, by);
+            var text = new StringBuilder();
+            if (hub.Pieces.Count > 0) { hub.GetBlockInfo(by, text); return text.ToString(); }
+            var hit = Hooked(world, pos, new[] { Side, Side.Opposite });
+            text.AppendLine(Lang.Get("horizonshulls:hub-dir", FaceText(Side), FaceText(Side.Opposite)));
+            text.AppendLine(hit.Count > 0 ? Lang.Get("horizonshulls:shaft-hooked", FacesText(hit)) : Lang.Get("horizonshulls:hub-no-shaft", FaceText(Side.Opposite)));
+            text.AppendLine(Lang.Get("horizonshulls:hub-empty"));
+            return text.ToString();
+        }
 
-        public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection sel, IPlayer by) => At(world, sel.Position) is not { } hub ? Array.Empty<WorldInteraction>()
+        public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection sel, IPlayer by) => ShipYard.Rests(world.Api) || At(world, sel.Position) is not { } hub ? Array.Empty<WorldInteraction>()
             : hub.Pieces.Count == 0 ? new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-fit", MouseButton = EnumMouseButton.Right } }
             : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-tighten", MouseButton = EnumMouseButton.Right }, new WorldInteraction { ActionLangCode = hub.Ring > 0 ? "horizonshulls:hub-help-unring" : "horizonshulls:hub-help-off", MouseButton = EnumMouseButton.Right, HotKeyCode = "shift" } }
                 .Concat(hub.Ring > 0 || world.GetItem(new AssetLocation("horizonshulls:hoop")) is not { } hoop ? Array.Empty<WorldInteraction>() : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-ring", MouseButton = EnumMouseButton.Right, Itemstacks = new[] { new ItemStack(hoop, hub.Hoops) } } }).ToArray();

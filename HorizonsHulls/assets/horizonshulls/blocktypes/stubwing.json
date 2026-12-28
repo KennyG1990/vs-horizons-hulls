@@ -49,7 +49,15 @@
   }
  },
  "attributes": {
-  "atlasMass": 18
+  "atlasMass": 18,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-stubwing-hookup-title",
+     "text": "horizonshulls:hb-stubwing-hookup-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

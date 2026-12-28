@@ -1,0 +1,275 @@
+{
+ "code": "pulley",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 4,
+ "blockmaterial": "Wood",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/planks",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Pulley",
+ "entityClass": "HorizonsHulls.Pulley",
+ "variantgroups": [
+  {
+   "code": "size",
+   "states": [
+    "small",
+    "large"
+   ]
+  },
+  {
+   "code": "side",
+   "states": [
+    "north",
+    "east",
+    "south",
+    "west",
+    "up",
+    "down"
+   ]
+  }
+ ],
+ "shapeByType": {
+  "*-small-north": {
+   "base": "block/pulley-small"
+  },
+  "*-small-east": {
+   "base": "block/pulley-small",
+   "rotateY": 270
+  },
+  "*-small-south": {
+   "base": "block/pulley-small",
+   "rotateY": 180
+  },
+  "*-small-west": {
+   "base": "block/pulley-small",
+   "rotateY": 90
+  },
+  "*-small-up": {
+   "base": "block/pulley-small",
+   "rotateX": 90
+  },
+  "*-small-down": {
+   "base": "block/pulley-small",
+   "rotateX": 270
+  },
+  "*-large-north": {
+   "base": "block/pulley-large"
+  },
+  "*-large-east": {
+   "base": "block/pulley-large",
+   "rotateY": 270
+  },
+  "*-large-south": {
+   "base": "block/pulley-large",
+   "rotateY": 180
+  },
+  "*-large-west": {
+   "base": "block/pulley-large",
+   "rotateY": 90
+  },
+  "*-large-up": {
+   "base": "block/pulley-large",
+   "rotateX": 90
+  },
+  "*-large-down": {
+   "base": "block/pulley-large",
+   "rotateX": 270
+  }
+ },
+ "textures": {
+  "belt": {
+   "base": "game:block/cloth/reedrope"
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*-small-north",
+   "*-large-north"
+  ],
+  "mechanics": [
+   "*-small-north",
+   "*-large-north"
+  ]
+ },
+ "collisionSelectionBoxByType": {
+  "*-small-north": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1
+  },
+  "*-small-east": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1,
+   "rotateY": 270
+  },
+  "*-small-south": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1,
+   "rotateY": 180
+  },
+  "*-small-west": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1,
+   "rotateY": 90
+  },
+  "*-small-up": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1,
+   "rotateX": 90
+  },
+  "*-small-down": {
+   "x1": 0.15,
+   "y1": 0.05,
+   "z1": 0,
+   "x2": 0.85,
+   "y2": 0.92,
+   "z2": 1,
+   "rotateX": 270
+  },
+  "*-large-north": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1
+  },
+  "*-large-east": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1,
+   "rotateY": 270
+  },
+  "*-large-south": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1,
+   "rotateY": 180
+  },
+  "*-large-west": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1,
+   "rotateY": 90
+  },
+  "*-large-up": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1,
+   "rotateX": 90
+  },
+  "*-large-down": {
+   "x1": 0.02,
+   "y1": 0,
+   "z1": 0,
+   "x2": 0.98,
+   "y2": 1,
+   "z2": 1,
+   "rotateX": 270
+  }
+ },
+ "attributesByType": {
+  "*-small-*": {
+   "atlasMass": 18,
+   "handbook": {
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-pulley-hookup-title",
+      "text": "horizonshulls:hb-pulley-hookup-text"
+     }
+    ]
+   }
+  },
+  "*-large-*": {
+   "atlasMass": 36,
+   "handbook": {
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-pulley-hookup-title",
+      "text": "horizonshulls:hb-pulley-hookup-text"
+     }
+    ]
+   }
+  }
+ },
+ "resistanceByType": {
+  "*-small-*": 3.0,
+  "*-large-*": 3.5
+ },
+ "guiTransformByType": {
+  "*-small-*": {
+   "rotation": {
+    "x": -22.6,
+    "y": 30,
+    "z": 0
+   },
+   "scale": 0.95,
+   "origin": {
+    "x": 0.5,
+    "y": 0.5,
+    "z": 0.5
+   }
+  },
+  "*-large-*": {
+   "rotation": {
+    "x": -22.6,
+    "y": 30,
+    "z": 0
+   },
+   "scale": 0.72,
+   "origin": {
+    "x": 0.5,
+    "y": 0.5,
+    "z": 0.5
+   }
+  }
+ }
+}

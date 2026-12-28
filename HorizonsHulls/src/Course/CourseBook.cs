@@ -22,6 +22,7 @@ namespace HorizonsHulls.Course
 
         public override void StartClientSide(ICoreClientAPI api)
         {
+            if (ShipYard.Rests(api)) return;
             api.RegisterVtmlTagConverter(Tag, Picture.FromTag);                      // the game forgets it when it leaves the world, and mods start anew
             var book = api.ModLoader.GetModSystem<ModSystemSurvivalHandbook>(); if (book == null) return;
             book.OnInitCustomPages += pages => pages.AddRange(Pages(api));

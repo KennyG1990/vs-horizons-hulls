@@ -67,7 +67,8 @@ namespace CoursePaper
             var gui = Stand.For<IGuiAPI>(("LoadOrUpdateCairoTexture", a => { uploads++; var t = (LoadedTexture)a[2]; var s = (ImageSurface)a[0]; if (t.TextureId == 0) t.TextureId = ++next; else textures[t.TextureId].Dispose(); (t.Width, t.Height) = (s.Width, s.Height); textures[t.TextureId] = Copy(s); return null; }),
                 ("DeleteTexture", a => { if (!textures.Remove((int)a[0], out var s)) trouble.Add("a texture was thrown away twice"); s?.Dispose(); return null; }), ("get_WindowBounds", _ => window), ("get_Text", _ => new TextDrawUtil()));
             var assets = Stand.For<IAssetManager>(("GetMany", a => { var kind = typeof(CourseBook).GetNestedType("Contents", BindingFlags.NonPublic); var all = (System.Collections.IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(AssetLocation), kind)); string f = System.IO.Path.Combine(mod, (string)a[2], (string)a[1]); if (File.Exists(f)) all.Add(new AssetLocation((string)a[2], (string)a[1]), JsonConvert.DeserializeObject(File.ReadAllText(f), kind)); return all; }));
-            me = Stand.For<ICoreClientAPI>(("get_Logger", _ => log), ("get_Render", _ => render), ("get_Gui", _ => gui), ("get_Assets", _ => assets), ("get_Input", _ => Stand.For<IInputAPI>(("get_MouseX", _ => mouseX), ("get_MouseY", _ => mouseY)))); return me;
+            var hk = new Dictionary<string, HotKey> { ["toolmodeselect"] = new HotKey { Code = "toolmodeselect", CurrentMapping = new KeyCombination { KeyCode = (int)GlKeys.F } } };
+            me = Stand.For<ICoreClientAPI>(("get_Logger", _ => log), ("get_Render", _ => render), ("get_Gui", _ => gui), ("get_Assets", _ => assets), ("get_Input", _ => Stand.For<IInputAPI>(("get_MouseX", _ => mouseX), ("get_MouseY", _ => mouseY), ("get_HotKeys", _ => new Vintagestory.API.Datastructures.OrderedDictionary<string, HotKey> { ["toolmodeselect"] = hk["toolmodeselect"] }), ("GetHotKeyByCode", a => hk.TryGetValue((string)a[0], out var v) ? v : hk["toolmodeselect"])))); return me;
         }
 
         static void Save(ImageSurface s, string name) { s.Flush(); s.WriteToPng(System.IO.Path.Combine(outTo, name + ".png")); }
@@ -76,12 +77,17 @@ namespace CoursePaper
         static int Main(string[] args)
         {
             string game = args[0], mod = args[1]; outTo = args[2]; string what = args.Length > 3 ? args[3] : "all"; RuntimeEnv.GUIScale = 1; RuntimeEnv.MainThreadId = Environment.CurrentManagedThreadId;
-            // the course's own words, looked up as the game does
-            var log = Stand.For<ILogger>(("Error", a => { trouble.Add("language: " + a[0]); return null; })); var en = new TranslationService("en", log); var entries = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(System.IO.Path.Combine(mod, "horizonshulls/lang/course/en.json")));
-            var cache = (Dictionary<string, string>)typeof(TranslationService).GetField("entryCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(en) ?? new(); foreach (var (k, v) in entries) cache[k.Contains(':') ? k : "horizonshulls:" + k] = v; typeof(TranslationService).GetField("entryCache", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(en, cache); typeof(TranslationService).GetField("loaded", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(en, true);
+            // the course's own words (plus main mod lang, as the game merges all lang files)
+            var log = Stand.For<ILogger>(("Error", a => { trouble.Add("language: " + a[0]); return null; })); var en = new TranslationService("en", log);
+            var cache = (Dictionary<string, string>)typeof(TranslationService).GetField("entryCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(en) ?? new();
+            foreach (string rel in new[] { "horizonshulls/lang/en.json", "horizonshulls/lang/course/en.json" })
+                foreach (var (k, v) in JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(System.IO.Path.Combine(mod, rel))))
+                    cache[k.Contains(':') ? k : "horizonshulls:" + k] = v;
+            typeof(TranslationService).GetField("entryCache", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(en, cache); typeof(TranslationService).GetField("loaded", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(en, true);
             Lang.AvailableLanguages["en"] = en; typeof(Lang).GetProperty("CurrentLocale", BindingFlags.Public | BindingFlags.Static).SetValue(null, "en");
             capi = Client(game, mod); VtmlUtil.TagConverters[CourseBook.Tag] = Picture.FromTag;
             if (what is "all" or "pictures") Pictures(args.Length > 4 ? args[4] : null);
+            if (what is "all" or "build") BuildGuides();
             if (what is "all") { Numbers(); Search(); }
             if (what is "all") Pages();
             if (what is "pages") foreach (string n in args.Skip(4)) { Split = false; Lay(Book().First(p => Number(p) == n.Replace('-', '.')), null); Split = true; Show(n.Replace('-', '.'), 1); }
@@ -191,7 +197,39 @@ namespace CoursePaper
         {
             foreach (var (name, tag, shotList) in Sheets())
             {
-                if (only != null && !System.Text.RegularExpressions.Regex.IsMatch(name, only)) continue; var shots = new List<ImageSurface>(); double frame = 0, paint = 0; int things = 0, sheets = 0;
+                if (only != null && !System.Text.RegularExpressions.Regex.IsMatch(name, only)) continue;
+                RenderSheet(name, tag, shotList);
+            }
+        }
+
+        static void BuildGuides()
+        {
+            RenderSheet("build-blade", new() { ["name"] = "build", ["show"] = "blade" }, new[] { (0, Array.Empty<double>(), 1.5), (1, Array.Empty<double>(), 1.5), (2, Array.Empty<double>(), 1.5), (3, Array.Empty<double>(), 1.5), (4, Array.Empty<double>(), 1.5) });
+            RenderSheet("build-quad", new() { ["name"] = "build", ["show"] = "quad" }, new[] { (0, Array.Empty<double>(), 1.5), (1, Array.Empty<double>(), 1.5) });
+            // Verify full handbook-blades-text renders cleanly via VtmlUtil.Richtextify
+            var vtml = Lang.Get("horizonshulls:handbook-blades-text");
+            var parts = VtmlUtil.Richtextify(capi, vtml, CairoFont.WhiteSmallText().WithLineHeightMultiplier(1.2));
+            int pics = parts.OfType<MovingPicture>().Count();
+            if (pics != 2) trouble.Add($"handbook-blades-text expected 2 MovingPicture components, got {pics}");
+            var bounds = ElementBounds.Fixed(0, 0, 500, 547); bounds.ParentBounds = capi.Gui.WindowBounds;
+            var text = new GuiElementRichtext(capi, parts, bounds); bounds.CalcWorldBounds(); text.BeforeCalcBounds(); bounds.CalcWorldBounds(); text.ComposeElements(null, null);
+            double wide = text.MaxLineWidth / RuntimeEnv.GUIScale;
+            if (wide > 504) trouble.Add($"handbook-blades-text is {wide:0} wide (> 500)");
+            int high = (int)Math.Ceiling(text.TotalHeight) + 4;
+            using (var s = new ImageSurface(Format.Argb32, 520, high + 20))
+            {
+                using (screen = new Context(s)) { screen.SetSourceRGBA(Page[0], Page[1], Page[2], 1); screen.Paint(); screen.Translate(10, 10); for (int i = 0; i < 10; i++) { var keep = screen; if (i < 9) screen = null; text.RenderInteractiveElements(.1f); screen = keep; } }
+                screen = null; Save(s, "handbook-blades");
+            }
+            text.Dispose();
+            Console.WriteLine($"handbook-blades: {pics} pictures, {wide:0} wide, {high} high, {textures.Count} leftover textures, {meshes} leftover meshes");
+            if (textures.Count > 0) trouble.Add($"handbook-blades left {textures.Count} textures");
+            if (meshes > 0) trouble.Add($"handbook-blades left {meshes} meshes");
+        }
+
+        static void RenderSheet(string name, Dictionary<string, string> tag, (int Choice, double[] At, double After)[] shotList)
+        {
+                var shots = new List<ImageSurface>(); double frame = 0, paint = 0; int things = 0, sheets = 0;
                 foreach (var (choice, set, after) in shotList)
                 {
                     var picture = Picture.Make(tag); if (picture is NotYet) { trouble.Add(name + " is not drawn"); continue; } for (int i = 0; i < set.Length; i++) picture.Put(i, set[i]); picture.Choose(choice);
@@ -199,9 +237,10 @@ namespace CoursePaper
                     int frames = Math.Max(2, (int)(after * 60)), before = 0; screen = null; var times = new List<double>(); for (int i = 0; i < frames; i++) { if (i == 60) before = uploads; if (i == frames - 1) { if (frames > 90) sheets = Math.Max(sheets, uploads - before); screen = new Context(s); screen.Translate(4, 4); draws = 0; } part.RenderInteractiveElements(1 / 60f, 0, 0, 50); if (i > 60 && i < frames - 1) times.Add(part.Frame); } screen.Dispose(); screen = null; things = Math.Max(things, draws); if (times.Count > 0) { times.Sort(); frame = Math.Max(frame, times[times.Count / 2]); }
                     var again = new List<double>(); for (int i = 0; i < 12; i++) { if (set.Length > 0) picture.Put(0, set[0]); typeof(MovingPicture).GetField("stale", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(part, true); part.RenderInteractiveElements(0, 0, 0, 50); again.Add(part.Painting); } again.Sort(); paint = Math.Max(paint, again[6]); part.Dispose(); shots.Add(s);
                 }
-                if (shots.Count == 0) continue; using var sheet = new ImageSurface(Format.Argb32, shots[0].Width, shots.Sum(s => s.Height)); using (var c = new Context(sheet)) { int y = 0; foreach (var s in shots) { c.SetSourceSurface(s, 0, y); c.Paint(); y += s.Height; } } Save(sheet, "picture-" + name); foreach (var s in shots) s.Dispose();
+                if (shots.Count == 0) return; using var sheet = new ImageSurface(Format.Argb32, shots[0].Width, shots.Sum(s => s.Height)); using (var c = new Context(sheet)) { int y = 0; foreach (var s in shots) { c.SetSourceSurface(s, 0, y); c.Paint(); y += s.Height; } } Save(sheet, "picture-" + name); foreach (var s in shots) s.Dispose();
                 Console.WriteLine($"{name,-14} {frame:0.000} ms a frame, {things} calls, {sheets} sheets sent while moving, painted anew in {paint:0.0} ms"); if (things > 3) trouble.Add($"{name} needs {things} calls a frame");
-            }
         }
     }
 }
+
+namespace HorizonsHulls { static class ShipYard { public static bool Rests(Vintagestory.API.Common.ICoreAPI a) => false; } }

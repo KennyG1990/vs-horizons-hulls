@@ -1,0 +1,26 @@
+{
+  "trade": "shipwright",
+  "name": "shipwright",
+  "doing": "making ship parts",
+  "skill": "wood",
+  "makes": [
+    { "code": "planking-oak", "keep": 16 },
+    { "code": "planking-pine", "keep": 16 },
+    { "code": "plywood-oak", "keep": 16 },
+    { "code": "timber-oak", "keep": 8 },
+    { "code": "helm-north", "keep": 1 },
+    { "code": "capstan", "keep": 1 },
+    { "code": "rudder-north", "keep": 1 },
+    { "code": "propeller-north", "keep": 1 },
+    { "code": "hub-north", "keep": 1 },
+    { "code": "gearbox-north", "keep": 1 },
+    { "code": "crossgear", "keep": 1 },
+    { "code": "nacelle-north", "keep": 1 },
+    { "code": "stubwing-north", "keep": 2 },
+    { "code": "wingroot-north-right", "keep": 2 },
+    { "code": "millhead", "keep": 1 },
+    { "code": "ribwork", "keep": 4 },
+    { "code": "hoop", "keep": 4 },
+    { "code": "adze-copper", "keep": 1 }
+  ]
+}

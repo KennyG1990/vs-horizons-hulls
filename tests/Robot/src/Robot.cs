@@ -52,10 +52,10 @@ namespace HullsRobot
                 h.Prepare(() => (wait, run) = (0, (part switch
                 {
                     "a" => Float(), "b" => Ground("shore", 10), "c" => Rebuild(), "d" => Before(), "e" => Ground("cliff", -14), "f" => Ram(), "g" => Sailing(), "h" => Fly(), "i" => Land(), "j" => Roof(), "k" => BeforeAloft(), "l" => Limits(), "m" => Beside(),
-                    "ra" => Hanging(), "rb" => Mooring(), "rbb" => StillMoored(), "rc" => Draped(), "rd" => Balloon(), "re" => RopeCost(), "rf" => Strangers(), "rg" => OverTheRail(), "rh" => Tethered(), "ri" => Parting(), "rm" => Hauled(), "pk" => Parked(), "gr" => Meadow(), "tr" => Felled(), "trc" => CutUp(), "trw" => Afloat(), "trs" => OnSlopes(), "trn" => Counted(), "cl" => Clothes(), "cvs" => ByTheCorners(), "hang" => Drapery(a.Caller.Player as IServerPlayer), "sew" => SewnOn(), "fill" => Launderette(a.Caller.Player as IServerPlayer), "cloth" => Dressed(a.Caller.Player as IServerPlayer), "rn" => RoomToHang(), "rk" => Rigging(), "wn" => Shafted(), "wr" => Rowed(), "wa" => MillAboard(), "ws" => Shredded(), "cv" => Boatyard(), "ad" => Woodworking(), "mh" => Headed(), "ml" => HeadedAshore(), "bl" => Struck(), "al" => Skies(), "oa" => Feel(), "kg" => Heavy(), "ly" => Lying(), "hz" => Hold(2, 90), "hz2" => Hold(3.5, 60), "co" => CourseText(), "tour" => Tour(), "dr0" => OldHinge(), "dr1" => Lowered(), "dr2" => Braking(), "dr3" => Crossing(), "dr7" => Unwinding(), "dr8" => Creeping(), "dr9" => Milled(), "hb" => HarbourGate(), "hub" => Bladed(), "hub2" => Rotorcraft(), "hub3" => Helped(), "hub4" => Nacelles(), "hub5" => FromTheFrontPage(), "whirl" => Whirl(a.Caller.Player as IServerPlayer), "yaw" => Yaws(), "wing1" => Winged(), "wing2" => Glider(), "yaw2" => Slips(), "agl" => NearRocks(), "rl" => Relaunched(), "gate" => Gatehouse(), "dr4" => CutAndCost(), "dr5" => BeforeBridges(), "dr5b" => AfterBridges(), "dr6" => ByHand(), "rj" => Winching(), "na" => Walkers(false), "nb" => Walkers(true), "nc" => Rounds(), "nd" or "nd2" or "nd3" => Crowded(), "pl" => Planned(), "big1" => Bigger(30, 12, 1, 52000), "big2" => Bigger(44, 20, 2, 135000), "big3" => Bigger(64, 28, 3, 230000), "tower" => Tower(a.Caller.Player as IServerPlayer), "park" => Park(a.Caller.Player as IServerPlayer), "crew" => Crewed(a.Caller.Player as IServerPlayer),
-                    "scout" => Scout(), "film" => Film(), "lg" => LetGo(),
+                    "ra" => Hanging(), "rb" => Mooring(), "rbb" => StillMoored(), "rc" => Draped(), "rd" => Balloon(), "re" => RopeCost(), "rf" => Strangers(), "rg" => OverTheRail(), "rh" => Tethered(), "ri" => Parting(), "rm" => Hauled(), "pk" => Parked(), "gr" => Meadow(), "tr" => Felled(), "trc" => CutUp(), "trw" => Afloat(), "trs" => OnSlopes(), "trn" => Counted(), "bld" => BuildingsBasics(), "bld50" => BuildingsHouses(), "bld15k" => BuildingsCastle(), "sl" => SlidesTests(), "wt" => WaterTests(), "wtr" => BeforeWaterRestart(), "wtrb" => AfterWaterRestart(), "crewkg" => RiderWeightAndLayUp(), "hullshape" => HullShapeTests(), "cl" => Clothes(), "cvs" => ByTheCorners(), "chute" => SailAndParachute(), "mb" => MultiBalloonsAndBelts(), "mbr" => BeforeMultiBalloonRestart(), "mbrb" => AfterMultiBalloonRestart(), "hang" => Drapery(a.Caller.Player as IServerPlayer), "sew" => SewnOn(), "fill" => Launderette(a.Caller.Player as IServerPlayer), "cloth" => Dressed(a.Caller.Player as IServerPlayer), "rn" => RoomToHang(), "rk" => Rigging(), "wn" => Shafted(), "wr" => Rowed(), "wa" => MillAboard(), "ws" => Shredded(), "cv" => Boatyard(), "ad" => Woodworking(), "mh" => Headed(), "ml" => HeadedAshore(), "bl" => Struck(), "al" => Skies(), "oa" => Feel(), "kg" => Heavy(), "ly" => Lying(), "hz" => Hold(2, 90), "hz2" => Hold(3.5, 60), "co" => CourseText(), "tour" => Tour(), "dr0" => OldHinge(), "dr1" => Lowered(), "dr2" => Braking(), "dr3" => Crossing(), "dr7" => Unwinding(), "dr8" => Creeping(), "dr9" => Milled(), "dr10" => AirBridge(), "dr11" => BeforeAirRestart(), "dr11b" => AfterAirRestart(), "hb" => HarbourGate(), "hub" => Bladed(), "hub2" => Rotorcraft(), "hub3" => Helped(), "hub4" => Nacelles(), "hub5" => FromTheFrontPage(), "whirl" => Whirl(a.Caller.Player as IServerPlayer), "yaw" => Yaws(), "wing1" => Winged(), "wing2" => Glider(), "yaw2" => Slips(), "agl" => NearRocks(), "rl" => Relaunched(), "gate" => Gatehouse(), "dr4" => CutAndCost(), "dr5" => BeforeBridges(), "dr5b" => AfterBridges(), "dr6" => ByHand(), "rj" => Winching(), "na" => Walkers(false), "nb" => Walkers(true), "nc" => Rounds(), "nd" or "nd2" or "nd3" => Crowded(), "ne" => Boarding(), "bh" => BerthAndVoyage(), "bhr" => BeforeBerthRestart(), "bhrb" => AfterBerthRestart(), "norope" => StandaloneNoRope(), "noroper" => BeforeNoRopeRestart(), "noroperb" => AfterNoRopeRestart(), "pl" => Planned(), "big1" => Bigger(30, 12, 1, 52000), "big2" => Bigger(44, 20, 2, 135000), "big3" => Bigger(64, 28, 3, 230000), "tower" => Tower(a.Caller.Player as IServerPlayer), "park" => Park(a.Caller.Player as IServerPlayer), "crew" => Crewed(a.Caller.Player as IServerPlayer),
+                    "scout" => Scout(), "film" => Film(), "lg" => LetGo(), "anc" => Anchors(), "ancr" => BeforeAnchorRestart(), "ancrb" => AfterAnchorRestart(),
                     "ov" => OverAir(false), "ovr" => OverAir(true), "ovw" => OverWater(), "tip" => Tipping(), "ovb" => OverBuilds(), "ovc" => OverCost(), "ovd" => OverDump(),
-                    "n" => Laws(), "o" => Flood(), "p" => Gears(), "q" => Cost(), "x" => Look(), "r" => Moored(), "s" => Astride(), "t" => Workshop(), "u" => Stowed(), "v" => Everything(true), "zoo" => Everything(false), "stall" => Stall(), "gc" => Rubbish(), "idle" => Idle(), "land" => LandWaits(), "wood" => Woodlot(), "w" => Controls(), "w1" => FiveMinutes(), "trace" => Trace(), "fit" => Fit(), "y0" => Course(0), "y1" => Course(5), "y2" => Course(-5), "z0" => Hover(0, 0, 0), "z1" => Hover(2, 90, 0), "z2" => Hover(2.5, 0, 0), "z3" => Hover(4.5, 200, 0), "z4" => Hover(3.5, 60, .8), "z5" => Hover(.2, 200, 0, .5), "z6" => Hover(.7, 20, 0, 1), "z7" => Hover(.4, 90, .2, .3), "z8" => Hover(1.2, 150, .1), "z9" => Hover(.1, 120, 0, .5), "aboard" => Reopened(), "show" => Show(), "aloft" => Aloft(), "restart" => Restarted(), "raft" => Raft(a.Caller.Player as IServerPlayer), "deck" => Deck(a.Caller.Player as IServerPlayer), _ => Float()
+                    "n" => Laws(), "o" => Flood(), "p" => Gears(), "q" => Cost(), "x" => Look(), "r" => Moored(), "s" => Astride(), "t" => Workshop(), "u" => Stowed(), "v" => Everything(true), "zoo" => Everything(false), "stall" => Stall(), "gc" => Rubbish(), "idle" => Idle(), "land" => LandWaits(), "wood" => Woodlot(), "w" => Controls(), "w1" => FiveMinutes(), "trace" => Trace(), "fit" => Fit(), "y0" => Course(0), "y1" => Course(5), "y2" => Course(-5), "z0" => Hover(0, 0, 0), "z1" => Hover(2, 90, 0), "z2" => Hover(2.5, 0, 0), "z3" => Hover(4.5, 200, 0), "z4" => Hover(3.5, 60, .8), "z5" => Hover(.2, 200, 0, .5), "z6" => Hover(.7, 20, 0, 1), "z7" => Hover(.4, 90, .2, .3), "z8" => Hover(1.2, 150, .1), "z9" => Hover(.1, 120, 0, .5), "z10" => HoverTransitions(), "zp" => BeforePlaceRestart(), "zpb" => AfterPlaceRestart(), "aboard" => Reopened(), "show" => Show(), "aloft" => Aloft(), "restart" => Restarted(), "raft" => Raft(a.Caller.Player as IServerPlayer), "deck" => Deck(a.Caller.Player as IServerPlayer), _ => Float()
                 }).GetEnumerator()));
                 return TextCommandResult.Success("ok");
             });
@@ -247,6 +247,78 @@ namespace HullsRobot
                 var log = new List<string>(); for (int i = 0; i < 600; i++) { Run(1); t++; far = Math.Max(far, Off()); if (Off() > near) settled = t; if (i % 60 == 59) log.Add(FormattableString.Invariant($"{Off():0.0}{(adrift > 0 ? $" ({s.Body.Position.X - spot.X:0.0},{s.Body.Position.Z - spot.Z:0.0} at {s.Speed:0.00} heading {Heading(s):0} steam {s.Throttle * 100:0} rudder {s.Steer * 35:0})" : "")}")); if (i % 15 == 0) yield return .05; }
                 var off = new List<double>(); double worst = 0; for (int i = 0; i < 120; i++) { Run(1, () => { double d = Off(); off.Add(d); worst = Math.Max(worst, d); }); if (i % 15 == 0) yield return .05; }
                 Check($"stays over one spot, wind {speed:0.0} from {from:0}{(gust > 0 ? " with gusts" : "")}", worst < near && s.Man.On == Holds.Place, $"swung out {far:0.0} blocks while turning into the wind, back after {settled:0} s, then at most {worst:0.00} off in 2 minutes, usually {Rms(off):0.00}; steam {s.Throttle * 100:0}%, rudder {s.Steer * 35:0}, every minute: {string.Join(" ", log)}");
+            }
+            Blow(null); Clear();
+        }
+        /// <summary>Covers dynamic windy/calm boundary crossings (0.8 / 1.0 m/s), Failing alarm & recovery, and Recall NaN resilience (#35).</summary>
+        IEnumerable<double> HoverTransitions()
+        {
+            Clear(); clock = 0;
+            // Phase 1: calm -> windy (across 1.0, 140 deg reversal) -> calm (across 0.8), shifting direction.
+            Blow(_ =>
+            {
+                if (clock < 150) return new Vec3d(0.3, 0, 0.1);
+                if (clock < 600) return new Vec3d(1.6, 0, 1.4);     // ~2.13 m/s (windy = true)
+                return new Vec3d(-0.2, 0, 0.1);                      // ~0.22 m/s (windy = false)
+            });
+            var s = Flyer(45, h.Surface, 0); Up(s, 12); yield return .05;
+            s.Man.Hold(Holds.Place); var spot = s.Man.Place.Clone();
+            double Off() => Math.Sqrt(Math.Pow(s.Body.Position.X - spot.X, 2) + Math.Pow(s.Body.Position.Z - spot.Z, 2));
+            bool nan = false;
+            for (int i = 0; i < 780; i++)
+            {
+                Run(1);
+                if (!double.IsFinite(s.Steer) || !double.IsFinite(s.Throttle) || !double.IsFinite(s.Body.Position.X)) nan = true;
+                if (i % 30 == 0) yield return .02;
+            }
+            double worstCalm = 0;
+            for (int i = 0; i < 60; i++) { Run(1, () => worstCalm = Math.Max(worstCalm, Off())); if (i % 20 == 0) yield return .02; }
+            Check("crosses calm -> windy -> calm cleanly without NaN or stuck state", !nan && worstCalm < 14 && s.Man.On == Holds.Place && s.Man.Failing == Holds.None, $"worst after return to calm {worstCalm:0.00}, failing {s.Man.Failing}, steam {s.Throttle * 100:0}%");
+
+            // Phase 2: unholdable gale triggers Failing == Holds.Place, then calms to moderate breeze and recovers cleanly.
+            Blow(_ => new Vec3d(9.5, 0, 0));
+            for (int i = 0; i < 110; i++) { Run(1); if (i % 30 == 0) yield return .02; }
+            var galeFail = s.Man.Failing; double galeOff = Off();
+            Check("flags Failing == Holds.Place in an unholdable gale", galeFail == Holds.Place && galeOff > 15, $"off {galeOff:0.0}, failing {galeFail}");
+            Blow(_ => new Vec3d(2.0, 0, 0));
+            for (int i = 0; i < 420; i++) { Run(1); if (i % 30 == 0) yield return .02; }
+            double recOff = Off();
+            Check("recovers to station and clears Failing once gale subsides", recOff < 12 && s.Man.Failing == Holds.None, $"off {recOff:0.00}, failing {s.Man.Failing}");
+
+            // Phase 3: Recall finite-guard rejects malformed NaN in n[7].
+            var recallM = typeof(Ship).GetMethod("Recall", BindingFlags.Instance | BindingFlags.NonPublic);
+            s.Man.Release(Holds.Place);
+            recallM.Invoke(s, new object[] { "NaN;0.2;1.5;12;NaN;NaN;100;NaN" });
+            double trimHi = s.Trim;
+            recallM.Invoke(s, new object[] { "NaN;0.2;-1.5;12;NaN;NaN;100;NaN" });
+            Check("Recall rejects partial NaN Place, sanitizes Steer, and preserves +-1.5 Trim", s.Man.Place == null && double.IsFinite(s.Steer) && s.Steer == 0 && Math.Abs(trimHi - 1.5) < 1e-6 && Math.Abs(s.Trim + 1.5) < 1e-6, $"place={s.Man.Place}, steer={s.Steer}, trimHi={trimHi}, trimLo={s.Trim}");
+
+            Blow(null); Clear();
+        }
+        IEnumerable<double> BeforePlaceRestart()
+        {
+            Clear(); Blow(_ => new Vec3d(2.0, 0, 0));
+            var s = Flyer(45, h.Surface, 0); yield return .5; Up(s, 12);
+            s.Man.Hold(Holds.Place); var spot = s.Man.Place.Clone();
+            Run(15);
+            sapi.WorldManager.SaveGame.StoreData("hulls.placex", BitConverter.GetBytes(spot.X));
+            sapi.WorldManager.SaveGame.StoreData("hulls.placez", BitConverter.GetBytes(spot.Z));
+            Log($"BEFORE PLACE RESTART spot ({spot.X:0.00},{spot.Z:0.00}), on {s.Man.On}");
+            yield return .1;
+        }
+        IEnumerable<double> AfterPlaceRestart()
+        {
+            Blow(_ => new Vec3d(2.0, 0, 0)); yield return 2;
+            double sx = BitConverter.ToDouble(sapi.WorldManager.SaveGame.GetData("hulls.placex"), 0);
+            double sz = BitConverter.ToDouble(sapi.WorldManager.SaveGame.GetData("hulls.placez"), 0);
+            var b = atlas.GetAllBodies().FirstOrDefault(); var s = b == null ? null : yard.Get(b.Id);
+            bool okRestore = s != null && s.Man.On == Holds.Place && s.Man.Place != null && Math.Abs(s.Man.Place.X - sx) < .05 && Math.Abs(s.Man.Place.Z - sz) < .05;
+            Check("Holds.Place survives server restart", okRestore, $"on {s?.Man.On}, place ({s?.Man.Place?.X:0.00},{s?.Man.Place?.Z:0.00}) was ({sx:0.00},{sz:0.00})");
+            if (s != null && s.Man.Place != null)
+            {
+                double worst = 0;
+                for (int i = 0; i < 360; i++) { Run(1); if (i >= 300) worst = Math.Max(worst, Math.Sqrt(Math.Pow(s.Body.Position.X - sx, 2) + Math.Pow(s.Body.Position.Z - sz, 2))); if (i % 30 == 0) yield return .02; }
+                Check("keeps station after restart", worst < 12 && s.Man.Failing == Holds.None, $"worst {worst:0.00}, failing {s.Man.Failing}");
             }
             Blow(null); Clear();
         }

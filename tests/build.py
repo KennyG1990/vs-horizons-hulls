@@ -10,20 +10,25 @@ def age(v): n, _, pre = v.partition("-"); return [int(x) for x in n.split(".")],
 if age(have) < age(need): sys.exit(f"error: Horizons & Hulls needs Atlas Core {need} or newer, but {ATLAS} is {have}. Check out the right branch there or set ATLAS_CORE.")
 GAME = [G / "VintagestoryAPI.dll", G / "Lib/protobuf-net.dll", G / "Lib/cairo-sharp.dll", G / "Mods/VSSurvivalMod.dll"]
 HARMONY = G / "Lib/0Harmony.dll"
-def proj(name, src, refs):
+def ver(root):
+    raw = json.loads((root / "modinfo.json").read_text("utf-8"))["version"]
+    parts = (raw.partition("-")[0].split(".") + ["0", "0", "0", "0"])[:4]
+    return ".".join(parts), raw
+def proj(name, src, refs, root):
     d = W / "obj" / name; d.mkdir(parents=True, exist_ok=True)
-    (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>0.0.0.0</AssemblyVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
+    asm_v, info_v = ver(root)
+    (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>{asm_v}</AssemblyVersion><FileVersion>{asm_v}</FileVersion><InformationalVersion>{info_v}</InformationalVersion><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
     r = subprocess.run(["dotnet", "build", str(d), "-c", "Release", "-o", str(O / name), "--nologo", "-v", "q", "-p:UseSharedCompilation=false", "-nodeReuse:false"], capture_output=True, text=True)
     if r.returncode: sys.exit("\n".join(sorted({l.strip()[:300] for l in r.stdout.splitlines() if "error" in l})))
     return O / name / f"{name}.dll"
-atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")])
+atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")], ATLAS)
 ROPES = Path(os.environ.get("ROPEWERKS", REPO.parent / "vs-ropewerks")) / "RopeWerks"          # goes along when it is there
-ropes = proj("RopeWerks", ROPES / "src", GAME + [atlas]) if ROPES.exists() else None
+ropes = proj("RopeWerks", ROPES / "src", GAME + [atlas], ROPES) if ROPES.exists() else None
 WORLD = ATLAS.parent / "HeavyWorld"          # so does this one
-world = proj("HeavyWorld", WORLD / "src", GAME + [atlas, HARMONY]) if WORLD.exists() else None
-hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas])
-harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls])
-robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), *([world] if world else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"])
+world = proj("HeavyWorld", WORLD / "src", GAME + [atlas, HARMONY], WORLD) if WORLD.exists() else None
+hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas], REPO / "HorizonsHulls")
+harbour = proj("Harbour", T / "Harbour/src", GAME + [atlas, hulls], T / "Harbour")
+robot = proj("Robot", T / "Robot/src", GAME + [atlas, hulls, harbour, *([ropes] if ropes else []), *([world] if world else []), HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/OpenTK.Graphics.dll", G / "Lib/OpenTK.Mathematics.dll"], T / "Robot")
 def pack(dest, name, root, dll):
     with zipfile.ZipFile(dest / name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name); z.write(root / "modinfo.json", "modinfo.json")

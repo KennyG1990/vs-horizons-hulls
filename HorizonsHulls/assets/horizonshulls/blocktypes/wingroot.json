@@ -111,7 +111,15 @@
   }
  },
  "attributes": {
-  "atlasMass": 15
+  "atlasMass": 15,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-wingroot-use-title",
+     "text": "horizonshulls:hb-wingroot-use-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

@@ -27,7 +27,7 @@ namespace HorizonsHulls
             tryConnect(world, byPlayer, sel.Position, BlockFacing.DOWN); return true;
         }
 
-        public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer by, BlockSelection sel) => At(world, sel.Position)?.AddSails(by) == true || base.OnBlockInteractStart(world, by, sel);
+        public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer by, BlockSelection sel) => !ShipYard.Rests(world.Api) && (At(world, sel.Position)?.AddSails(by) == true || base.OnBlockInteractStart(world, by, sel));
 
         public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection sel, IPlayer by)
         {
@@ -58,6 +58,7 @@ namespace HorizonsHulls
         public override void Initialize(ICoreAPI api, JsonObject properties)
         {
             base.Initialize(api, properties); AxisSign = new[] { 0, 1, 0 };
+            if (ShipYard.Rests(api)) return;
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (api.Side == EnumAppSide.Server) { others = api.ModLoader.GetModSystem<ModSystemWindTurbulence>(); Spread(); }
             Feel(0); Blockentity.RegisterGameTickListener(Feel, 500, api.World.Rand.Next(500));
@@ -105,6 +106,7 @@ namespace HorizonsHulls
         /// <summary>As the game's own windmill: with all sails set it pulls hardest when it stands still, and nothing any more when it turns as fast as the wind can turn it.</summary>
         public override float GetTorque(long tick, float speed, out float resistance)
         {
+            if (Api != null && ShipYard.Rests(Api)) { resistance = GetResistance(); return 0; }
             capable += (Math.Min(Fastest, Wind) - capable) * .05; float way = propagationDir == BlockFacing.DOWN ? 1 : -1, strong = Sails / 4f * (crowded ? .5f : 1); double fast = Math.Abs(speed), over = fast - capable;
             if (way * speed < 0) { resistance = (float)(GetResistance() * strong * Math.Min(.8, fast * 400)); return (float)capable * strong * way; }
             resistance = over > 0 ? (float)(GetResistance() * Math.Min(.2, over * over * 80)) : 0; return (float)Math.Max(0, -over) * strong * way;

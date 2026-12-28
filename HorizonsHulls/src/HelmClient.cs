@@ -42,6 +42,7 @@ namespace HorizonsHulls
 
         public override void StartClientSide(ICoreClientAPI api)
         {
+            if (ShipYard.Rests(api)) return;
             capi = api;
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (atlas == null) return;
@@ -83,7 +84,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -109,11 +110,78 @@ namespace HorizonsHulls
                 if (fresh) { net.SendPacket(new HelmInput { LetGo = true }); status.Steering = false; }
                 return;
             }
-            if (Aimed() is not { } hit || !usable.Any(u => hit.Code.StartsWith("horizonshulls:" + u))) return;
-            handled = EnumHandling.PreventDefault;
-            if (!fresh) return;
-            net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
-            capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
+            if (Aimed() is { } hit && (usable.Any(u => hit.Code.StartsWith("horizonshulls:" + u))
+                || (hit.Code.StartsWith("horizonshulls:pulley-") && capi.World.Player.InventoryManager.ActiveHotbarSlot?.Empty == true && (Held("sneak") || capi.World.Player.Entity.Controls.Sneak))))
+            {
+                handled = EnumHandling.PreventDefault;
+                if (!fresh) return;
+                net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
+                capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
+                return;
+            }
+            // Standalone ship boarding-ladder grab & climb when RopeWerks is absent or switched off (#25).
+            if (fresh && !ShipYard.RopeWerksActive(capi) && TryGrabShipLadder())
+                handled = EnumHandling.PreventDefault;
+        }
+
+        /// <summary>True when the crosshair targets a boarding-ladder cleat block (aboard or ashore), so clicks always toggle/haul the cleat.</summary>
+        bool AimingBoardingLadderCleat()
+        {
+            var sel = capi.World.Player?.CurrentBlockSelection;
+            if (sel?.Position == null) return false;
+            if (atlas != null && atlas.TryFindAboard(sel.Position, out var body, out var cell))
+                return body.GetBlockCode(cell.X, cell.Y, cell.Z)?.StartsWith("horizonshulls:boardingladder-") == true;
+            return capi.World.BlockAccessor.GetBlock(sel.Position)?.Code?.Path?.StartsWith("boardingladder-") == true;
+        }
+
+        /// <summary>Finds a climbable ship boarding rope ladder in the crosshair when RopeWerks is inactive.</summary>
+        internal (IRope Rope, double Along)? AimedShipLadder()
+        {
+            var me = capi.World.Player?.Entity;
+            if (me == null || !me.Alive || atlas == null || atlas.Climbing != null || ShipYard.RopeWerksActive(capi)) return null;
+            if (AimingBoardingLadderCleat()) return null;
+            var eye = me.Pos.XYZ.AddCopy(me.LocalEyePos.X, me.LocalEyePos.Y, me.LocalEyePos.Z);
+            var view = me.Pos.GetViewVector();
+            var look = new Vec3d(view.X, view.Y, view.Z);
+            double reach = Math.Min(6.0, capi.World.Player.WorldData.PickingRange + 0.5);
+            double wall = reach;
+            if (me.BlockSelection is { } b)
+            {
+                var hitWorld = b.HitPosition is { } hp
+                    ? (atlas.TryFindAboard(b.Position, out var ship, out var c)
+                        ? ship.LocalToWorld(new Vec3d(c.X + hp.X, c.Y + hp.Y, c.Z + hp.Z))
+                        : new Vec3d(b.Position.X + hp.X, b.Position.InternalY + hp.Y, b.Position.Z + hp.Z))
+                    : b.Position.ToVec3d().Add(0.5, 0.5, 0.5);
+                wall = hitWorld.DistanceTo(eye);
+            }
+
+            IRope bestRope = null;
+            double bestAlong = 0, bestScore = 1.0;
+            foreach (var r in atlas.Ropes)
+            {
+                if (r.Spec.Grip != RopeGrip.Ladder || r.Spec.Straight || r.Length <= 0.2) continue;
+                if (!r.Nearest(eye, look, reach, out double s, out double away, out double beside)) continue;
+                if (r.Spec.Kind == BoardingLadder.Kind && s < 0.55) continue;          // near end A is the rail cleat
+                double wide = 0.28 + away * 0.025;
+                if (s < 0.3 || s > r.Length - 0.3) wide = Math.Max(wide, 0.22);
+                if (beside > wide || away > wall + 0.35 || beside / wide >= bestScore) continue;
+                bestScore = beside / wide;
+                bestRope = r;
+                bestAlong = s;
+            }
+            return bestRope != null ? (bestRope, bestAlong) : null;
+        }
+
+        /// <summary>Raycasts native ship boarding rope ladders (Atlas Core IRope with RopeGrip.Ladder) when RopeWerks is absent.</summary>
+        bool TryGrabShipLadder()
+        {
+            if (AimedShipLadder() is not { } found) return false;
+            if (atlas.GrabRope(found.Rope.Id, found.Along)) return true;
+
+            bool flat = Math.Abs(found.Rope.PointAt(Math.Min(found.Rope.Length, found.Along + 1)).Y - found.Rope.PointAt(Math.Max(0, found.Along - 1)).Y) < 0.5;
+            string key = flat ? "ladder-lies-flat" : "ladder-no-room";
+            capi.TriggerIngameError(this, "horizonshulls-" + key, L(key));
+            return true;
         }
 
         internal static string L(string key, params object[] a) => Lang.Get("horizonshulls:" + key, a);
@@ -129,7 +197,8 @@ namespace HorizonsHulls
             if (s.HasRudder) line.Add(L("hud-rudder", RudderText(s.Rudder)));
             line.Add(L("hud-speed", Num(s.Speed)));
             line.Add(L("hud-wind", Num(s.Wind), L(s.WindAlong > .5 ? "wind-astern" : s.WindAlong < -.5 ? "wind-ahead" : "wind-abeam")));
-            if (s.Anchored) line.Add(L("hud-anchored"));
+            if (s.Berthed) line.Add(L("hud-berthed"));
+            else if (s.Anchored) line.Add(L("hud-anchored"));
             if (!s.HasRudder) line.Add(L("hud-norudder"));
             text += string.Join("   ·   ", line);
             if (!s.CanFly) return text;
@@ -223,13 +292,18 @@ namespace HorizonsHulls
                 bool changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
                 (back, climb, row, wasUp, wasDown) = (b, c, r, up, down);
                 if (changed) Send(m);
-                hud.Show(dials ? (status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : Dials(), dials, dials ? board.Takes : 0);
+                hud.Show(dials ? (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
             atHelm = back = false;
             climb = row = 0;
             if (window.IsOpened()) window.TryClose();
             string hint = Aimed() is { } hit ? Lang.GetIfExists("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) ?? "" : canvas?.Hint ?? "";
+            if (!ShipYard.RopeWerksActive(capi))
+            {
+                if (atlas.Climbing != null) hint = L("ladder-hint-climbing");
+                else if (string.IsNullOrEmpty(hint) && AimedShipLadder() != null) hint = L("ladder-hint-grab");
+            }
             hud.Show(hint, false, 0);
         }
 

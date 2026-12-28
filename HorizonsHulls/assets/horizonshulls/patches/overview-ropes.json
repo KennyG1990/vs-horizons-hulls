@@ -1,0 +1,9 @@
+[
+  {
+    "op": "replace",
+    "path": "/text",
+    "value": "horizonshulls:handbook-overview-text-ropes",
+    "file": "horizonshulls:config/handbook/17-overview.json",
+    "dependsOn": [{ "modid": "ropewerks" }]
+  }
+]

@@ -39,6 +39,7 @@ namespace HorizonsHulls
 
         public override void OnHeldInteractStart(ItemSlot slot, EntityAgent by, BlockSelection sel, EntitySelection entity, bool first, ref EnumHandHandling handling)
         {
+            if (ShipYard.Rests(api)) return;
             if (sel == null || (by as EntityPlayer)?.Player is not { } player || !Woodwork.Takes(api, sel.Position, player)) { base.OnHeldInteractStart(slot, by, sel, entity, first, ref handling); return; }
             if ((Cut)GetToolMode(slot, player, sel) >= Cut.Copy && by.Controls.ShiftKey)
             {
@@ -66,6 +67,7 @@ namespace HorizonsHulls
 
         public override bool OnHeldInteractStep(float seconds, ItemSlot slot, EntityAgent by, BlockSelection sel, EntitySelection entity)
         {
+            if (ShipYard.Rests(api)) return false;
             if (!slot.Empty && (by as EntityPlayer)?.Player is { } player) Work(seconds, slot, by, player, sel); return !slot.Empty;
         }
 
@@ -84,7 +86,7 @@ namespace HorizonsHulls
             if (player.WorldData.CurrentGameMode != EnumGameMode.Creative && api.World.Rand.Next(6) == 0) DamageItem(api.World, by, slot);
         }
 
-        public override WorldInteraction[] GetHeldInteractionHelp(ItemSlot slot) => new[]
+        public override WorldInteraction[] GetHeldInteractionHelp(ItemSlot slot) => ShipYard.Rests(api) ? base.GetHeldInteractionHelp(slot) : new[]
         {
             new WorldInteraction { ActionLangCode = "horizonshulls:adze-help-" + ((Cut)slot.Itemstack.Attributes.GetInt(Mode)).ToString().ToLowerInvariant(), MouseButton = EnumMouseButton.Right },
             new WorldInteraction { ActionLangCode = "horizonshulls:adze-help-" + (slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? "take" : "mode"), HotKeyCode = slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? "shift" : "toolmodeselect", MouseButton = slot.Itemstack.Attributes.GetInt(Mode) >= (int)Cut.Copy ? EnumMouseButton.Right : EnumMouseButton.None },

@@ -52,7 +52,10 @@ namespace HorizonsHulls
         {
             get
             {
-                if (rotorClock - askedMost < 1) return mostRaised; askedMost = rotorClock; return mostRaised = Carriers(Drive, at => Hub(at).Hub, Body.AirDensity).Sum(c => c.Kg);
+                if (api == null) return 0;
+                if (rotorClock - askedMost < 1) return mostRaised;
+                askedMost = rotorClock;
+                return mostRaised = Carriers(Drive, at => Hub(at).Hub, Body.AirDensity).Sum(c => c.Kg);
             }
         }
 
@@ -140,6 +143,14 @@ namespace HorizonsHulls
         void Hover(double dt, IBlockAccessor ba)
         {
             double rise = Climb != 0 ? 0 : Trim, most = MostRaised; TooHeavy = (Climb > 0 || rise > 0) && most < Mass * 1.03; if (!Flying && (Climb > 0 || rise > 0) && !TooHeavy) { SetFlying(true); eased = 0; } if (!Flying) { Raise = Math.Max(0, Raise - dt / 2); return; }
+            if (Trip.ActiveBerth)
+            {
+                hold = Body.Position.Y - Keel; eased = landing = 0;
+                double needB = Mass - Winged;
+                double valveB = Math.Pow(GameMath.Clamp(needB / Math.Max(1, most), 0, 1.3), 1.5) + 1.5 * (needB - Raised) / Math.Max(1, most);
+                Raise += GameMath.Clamp(GameMath.Clamp(valveB, 0, 1) - Raise, -dt / .6, dt / .6);
+                return;
+            }
             Body.Wake(); double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want; if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -1.2; }
             else { if (rise != 0) hold = double.NaN; else if (double.IsNaN(hold)) { hold = y + vy * 1.5; double air = Height(ba); if (air < 1.5 && asked > 0) hold = y + 3 - air; else if (air < .5 && asked < 0) { SetFlying(false); return; } } want = rise != 0 ? rise : GameMath.Clamp((hold - y) * .4, -1.2, 1.2); }
             // Down through its own stream a rotor loses its grip, so near the ground it comes down slowly.

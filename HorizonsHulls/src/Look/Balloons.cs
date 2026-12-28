@@ -30,7 +30,9 @@ namespace HorizonsHulls
 
         public override void StartClientSide(ICoreClientAPI api)
         {
-            capi = api; atlas = api.ObjectCache["atlasphysics.api"] as IAtlasPhysicsApi;
+            if (ShipYard.Rests(api)) return;
+            capi = api; atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
+            if (atlas == null) return;
             listener = api.Event.RegisterGameTickListener(_ => Look(), 100);
             api.Event.LeaveWorld += Forget;
         }

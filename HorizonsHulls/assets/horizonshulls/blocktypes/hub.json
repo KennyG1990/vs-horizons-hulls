@@ -157,6 +157,14 @@
  },
  "entityClass": "HorizonsHulls.Hub",
  "attributes": {
-  "atlasMass": 25
+  "atlasMass": 25,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-hub-hookup-title",
+     "text": "horizonshulls:hb-hub-hookup-text"
+    }
+   ]
+  }
  }
 }

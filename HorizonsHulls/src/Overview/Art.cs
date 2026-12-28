@@ -57,12 +57,12 @@ namespace HorizonsHulls.Overview
         /// <summary>One line: a heading, or a name with what it is. Bad ones are red, and a bar shows a share.</summary>
         public readonly record struct Line(string Name, string Is = null, bool Heading = false, bool Bad = false, double Bar = -1);
 
-        public static List<Line> Table(OverviewReport r, System.Func<string, string> name, bool air)
+        public static List<Line> Table(OverviewReport r, System.Func<string, string> name, bool air, bool withRopes = true)
         {
             var t = new List<Line>(); void H(string key) => t.Add(new(L("over-" + key), Heading: true)); void A(string key, string v, bool bad = false) => t.Add(new(L("over-" + key), v, Bad: bad));
             bool x = r.Bow is "east" or "west"; double Side(float[] b, int i) => b[i + 3] - b[i]; string Len(double v) => Num(v, Math.Abs(v - Math.Round(v)) < .3 ? "0" : "0.0"); bool lifted = r.MostLift > 0, bag = r.MostLift > r.MostRotors + .5; string Both(int i) => bag ? L("over-hull-and-all", Len(Side(r.Hull, i)), Len(Side(r.All, i))) : L("over-blocks-long", Len(Side(r.Hull, i)));
             H("size"); A("length", Both(x ? 0 : 2)); A("width", Both(x ? 2 : 0)); A("height", Both(1)); A("blocks", Num(r.Blocks, "#,0"));
-            H("weight"); A("empty", Kg(r.Empty)); A("load", Kg(r.Load)); A("weighs", Kg(r.Weighs));
+            H("weight"); A("empty", Kg(r.Empty)); A(withRopes ? "load" : "load-water", Kg(r.Load)); A("weighs", Kg(r.Weighs));
             if (lifted)
             {
                 H("lift"); if (r.Ship != null && bag) A("lift-now", Kg(r.LiftNow)); if (bag) A("lift-most", Kg(r.MostLift - r.MostRotors)); if (r.MostRotors > 0) A("lift-rotors", Kg(r.MostRotors));

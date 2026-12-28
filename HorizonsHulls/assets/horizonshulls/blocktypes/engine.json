@@ -53,7 +53,15 @@
   }
  },
  "attributes": {
-  "atlasMass": 250
+  "atlasMass": 250,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-engine-hookup-title",
+     "text": "horizonshulls:hb-engine-hookup-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

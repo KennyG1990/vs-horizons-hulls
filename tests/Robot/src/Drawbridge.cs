@@ -338,5 +338,360 @@ namespace HullsRobot
             Build(NoTail); bridge = Rig(1); walls = Count(Wall); foreach (var w in Hoist(bridge, 5, 6)) yield return w; bool came = Loose(bridge); Check("without room below, the gatehouse floor is no counterweight, and 17 t are too much for one crank", came && bridge.Up < 1 && Count(Wall) == walls && bridge.Winches[0].By.Told.Contains("ropewerks-winch-too-heavy"), $"{(came ? $"{bridge.Deck.BlockCount} blocks, {bridge.Deck.Mass / 1000:0.0} t, {bridge.Up:0.0} degrees" : "still blocks")}, {walls - Count(Wall)} blocks of floor gone, told {bridge.Winches[0].By.Told.LastOrDefault()}");
             Click(bridge, 0); Run(20); for (int i = 0; i < 100 && Loose(bridge); i++) yield return .1; Check("and let go it is blocks again", !Loose(bridge), $"{atlas.GetAllBodies().Count} bodies"); Unbuild(bridge); atlas.RopeBroke -= snap; Check("no chain broke in all of this", snapped == 0, $"{snapped}"); yield return .1;
         }
+
+        // ------------------------------------------------------------ #9: drawbridge in the air (level stop & inter-mod API)
+
+        /// <summary>Builds a skyport drawbridge 20 blocks above ground with no far bank, level-stopped hinge row, counterweight pit, and winch+chain.</summary>
+        (BlockPos Hinge, BlockPos Winch, BlockPos Foot) BuildAirBridge(int ox, int oz, int heightAboveSurface = 22)
+        {
+            var ba = sapi.World.BlockAccessor;
+            int wall = h.Id("game:stonebricks-granite"), board = h.Id(Halves), hingeId = h.Id("ropewerks:hinge-east");
+            var foot = new BlockPos(h.O.X + ox, h.Surface + heightAboveSurface, h.O.Z + oz, 0);
+            BlockPos P(int i, int j, int k) => foot.AddCopy(i, j, k);
+            // Clear air around the skyport pier and 20-block drop beneath the span.
+            for (int i = -6; i <= 12; i++) for (int k = -2; k <= 5; k++) for (int j = -4; j <= 11; j++) ba.SetBlock(0, P(i, j, k));
+            // Skyport pier behind the hinge (x = -5..-1) with solid sub-floor under x = -5..-3 so only the 2-row counterweight pit (x = -1..-2) swings,
+            // plus solid cheeks flanking the hinge row (k = -1, 4).
+            for (int i = -5; i <= -1; i++) for (int k = -1; k <= 4; k++)
+            {
+                bool cheek = k is -1 or 4;
+                if (cheek || i <= -3) { ba.SetBlock(wall, P(i, 0, k)); if (i <= -3) ba.SetBlock(wall, P(i, -1, k)); }
+                if (i == -1)
+                {
+                    for (int j = 1; j <= 8; j++) if (cheek || j >= 5) ba.SetBlock(wall, P(i, j, k));
+                }
+            }
+            foreach (int k in new[] { -1, 4 }) ba.SetBlock(wall, P(0, 0, k));
+            // Hinge row at x = 0, k = 0..3; deck slabs x = 1..7, k = 0..3; stonebrick counterweight tail x = -1..-2, k = 0..3 (built masonry, not natural rock-*).
+            for (int k = 0; k < 4; k++) ba.SetBlock(hingeId, P(0, 0, k));
+            for (int i = 1; i <= 7; i++) for (int k = 0; k < 4; k++) ba.SetBlock(board, P(i, 0, k));
+            for (int i = 1; i <= 2; i++) for (int k = 0; k < 4; k++) ba.SetBlock(wall, P(-i, 0, k));
+
+            // Winch above the gatehouse with iron chain tied to outer deck edge (7, 0, 1).
+            var wPos = P(-1, 9, 1);
+            winchBlock = (BlockWinch)sapi.World.GetBlock(new AssetLocation("ropewerks:winch-east"));
+            ba.SetBlock(winchBlock.Id, wPos);
+            var who = Person("skykeeper", 990070);
+            who.Body.Pos.SetPos(wPos.X - 1, wPos.Y, wPos.Z + .5);
+            who.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-iron"))).Roll(20);
+            var sel = new BlockSelection { Position = wPos, Face = BlockFacing.EAST, HitPosition = new Vec3d(1, .5, .5) };
+            winchBlock.OnBlockInteractStart(sapi.World, who.Player, sel);
+            winchBlock.OnBlockInteractStop(.1f, sapi.World, who.Player, sel);
+            var winch = (WinchEntity)ba.GetBlockEntity(wPos);
+            var r = winch.Rope; var end = r.B; var drum = r.PointAt(99); atlas.RemoveRope(r.Id);
+            var knot = P(7, 0, 1).ToVec3d().Add(.5, .54, .5);
+            r = atlas.AddRope(r.Spec, RopeEnd.ToWorld(knot, P(7, 0, 1)), end, knot.DistanceTo(drum) + .2, r.Full, new[] { knot, drum });
+            r.Note = WinchEntity.Mark; winch.Brake(true);
+            return (P(0, 0, 1), wPos, foot);
+        }
+
+        /// <summary>dr10: drawbridge 20 blocks up in the air — level stop, API-only open/shut/state from hinge and winch, 5 walkers cross, ship bump does not move or push.</summary>
+        IEnumerable<double> AirBridge()
+        {
+            Clear(); Calm(); Blow(_ => new Vec3d()); yield return .2;
+            var ba = sapi.World.BlockAccessor;
+            var openFn = sapi.ObjectCache.TryGetValue("ropewerks.bridge.open", out var oRaw) ? oRaw as System.Func<BlockPos, string> : null;
+            var shutFn = sapi.ObjectCache.TryGetValue("ropewerks.bridge.shut", out var sRaw) ? sRaw as System.Func<BlockPos, string> : null;
+            var stateFn = sapi.ObjectCache.TryGetValue("ropewerks.bridge.state", out var stRaw) ? stRaw as System.Func<BlockPos, string[]> : null;
+            var stopFn = sapi.ObjectCache.TryGetValue("ropewerks.bridge.stop", out var spRaw) ? spRaw as System.Func<BlockPos, bool, string> : null;
+            Check("inter-mod bridge API is registered in ObjectCache without mod references", openFn != null && shutFn != null && stateFn != null && stopFn != null,
+                $"open={openFn != null}, shut={shutFn != null}, state={stateFn != null}, stop={stopFn != null}");
+            if (openFn == null || shutFn == null || stateFn == null || stopFn == null) yield break;
+
+            var (hinge, winchPos, foot) = BuildAirBridge(40, 0, 22);
+            yield return .3;
+            // Verify BlockHinge player interaction: held block passes through for normal building, empty hand toggles & syncs LevelStop across row.
+            var hingeBlk = (BlockHinge)ba.GetBlock(hinge);
+            var builder = Person("hinge-builder", 990071);
+            builder.Body.Pos.SetPos(hinge.X - 1, hinge.Y, hinge.Z + .5);
+            var hSel = new BlockSelection { Position = hinge, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, 1, .5) };
+            builder.Slot.Itemstack = new ItemStack(sapi.World.GetBlock(new AssetLocation(Halves)));
+            bool heldHandled = hingeBlk.OnBlockInteractStart(sapi.World, builder.Player, hSel);
+            bool stillOffAfterHeld = (ba.GetBlockEntity(hinge) as HingeEntity)?.LevelStop == false;
+            builder.Slot.Itemstack = null;
+            bool emptyHandled = hingeBlk.OnBlockInteractStart(sapi.World, builder.Player, hSel);
+            bool onAfterEmpty = Enumerable.Range(0, 4).All(k => (ba.GetBlockEntity(foot.AddCopy(0, 0, k)) as HingeEntity)?.LevelStop == true);
+            Check("BlockHinge passes through when holding a block and toggles row level stop with empty hand",
+                !heldHandled && stillOffAfterHeld && emptyHandled && onAfterEmpty,
+                $"heldHandled={heldHandled}, stillOff={stillOffAfterHeld}, emptyHandled={emptyHandled}, rowOn={onAfterEmpty}");
+
+            // Confirm API stop idempotently sets stop and initial state is down from both hinge and winch.
+            string stopErr = stopFn(hinge, true);
+            bool allStopped = Enumerable.Range(0, 4).All(k => (ba.GetBlockEntity(foot.AddCopy(0, 0, k)) as HingeEntity)?.LevelStop == true);
+            var st0 = stateFn(hinge);
+            var stW0 = stateFn(winchPos);
+            Check("level stop syncs across hinge row and initial state is down from both hinge and winch", stopErr == null && allStopped && st0[0] == "down" && stW0[0] == "down",
+                $"stopErr='{stopErr}', allStopped={allStopped}, hinge={st0[0]}, winch={stW0[0]}");
+
+            // Shut (raise) via API ONLY using the hinge position (no windmill -> automated hand crank).
+            string shutErr = shutFn(hinge);
+            yield return .6;
+            var stRaising = stateFn(hinge);
+            double t = 0;
+            while (stateFn(hinge)[0] == "moving" && t < 160) { yield return .25; t += .25; }
+            var stUp = stateFn(hinge);
+            var stUpW = stateFn(winchPos);
+            var bodyUp = atlas.GetAllBodies().FirstOrDefault(b => b.Name == "bridge");
+            double degUp = bodyUp == null ? 0 : Math.Atan2(bodyUp.DirectionToWorld(new Vec3d(1, 0, 0)).Y, bodyUp.DirectionToWorld(new Vec3d(1, 0, 0)).X) * GameMath.RAD2DEG;
+            Check("API shut raises air bridge without a player and reports moving -> up from hinge & winch",
+                shutErr == null && stRaising[0] == "moving" && stUp[0] == "up" && stUpW[0] == "up" && degUp >= 72,
+                $"shutErr='{shutErr}', raising={stRaising[0]}/{stRaising[1]}, up={stUp[0]}/{stUpW[0]}, angle={degUp:0.0} deg in {t:0.0} s");
+
+            // Negative: changing stop while raised (via world hinge pos OR berth pos OR empty-hand click on berth) is rejected cleanly.
+            var berthHinge = bodyUp != null ? atlas.LivePos(bodyUp.Id, 0, 0, 0) : null;
+            string stopWhileUp = stopFn(hinge, false);
+            string stopBerth = berthHinge != null ? stopFn(berthHinge, false) : "missing";
+            bool berthStopStillOn = berthHinge != null && (ba.GetBlockEntity(berthHinge) as HingeEntity)?.LevelStop == true;
+            if (berthHinge != null)
+                hingeBlk.OnBlockInteractStart(sapi.World, builder.Player, new BlockSelection { Position = berthHinge, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, 1, .5) });
+            bool berthUnchangedAfterClick = berthHinge != null && (ba.GetBlockEntity(berthHinge) as HingeEntity)?.LevelStop == true;
+            Check("level stop cannot be changed while bridge is raised (API world, API berth, and player berth click)",
+                stopWhileUp != null && stopBerth != null && berthStopStillOn && berthUnchangedAfterClick,
+                $"worldErr='{stopWhileUp}', berthErr='{stopBerth}', intact={berthUnchangedAfterClick}");
+
+            // Open (lower) via API ONLY using the hinge position (world block is currently AIR!).
+            string openErr = openFn(hinge);
+            yield return .4;
+            var stLower = stateFn(hinge);
+            t = 0; double lowestDeg = 99;
+            while ((stateFn(hinge)[0] == "moving" || atlas.GetAllBodies().Any(b => b.Name == "bridge")) && t < 60)
+            {
+                if (atlas.GetAllBodies().FirstOrDefault(b => b.Name == "bridge") is { } db)
+                {
+                    double d = Math.Atan2(db.DirectionToWorld(new Vec3d(1, 0, 0)).Y, db.DirectionToWorld(new Vec3d(1, 0, 0)).X) * GameMath.RAD2DEG;
+                    lowestDeg = Math.Min(lowestDeg, d);
+                }
+                yield return .1; t += .1;
+            }
+            var stDown = stateFn(hinge);
+            bool blocksBack = !atlas.GetAllBodies().Any(b => b.Name == "bridge") && ba.GetBlock(foot.AddCopy(7, 0, 1)).Id != 0 && (ba.GetBlockEntity(hinge) as HingeEntity)?.LevelStop == true;
+            Check("20 blocks up with open sky below: API open lowers to level (never dips below 0) and restores solid blocks",
+                openErr == null && stLower[0] == "moving" && stDown[0] == "down" && lowestDeg >= -0.5 && blocksBack,
+                $"openErr='{openErr}', lowering={stLower[0]}, end={stDown[0]}, lowest={lowestDeg:0.00} deg, blocksBack={blocksBack} in {t:0.0} s");
+
+            // Five walkers cross the cantilevered air bridge (20 blocks up!).
+            var walkers = new List<EntityAgent>();
+            int crossed = 0; double lowestFoot = 999;
+            for (int w = 0; w < 5; w++)
+            {
+                var type = sapi.World.EntityTypes.First(et => et.Code.Path.StartsWith("villager"));
+                var e = (EntityAgent)sapi.World.ClassRegistry.CreateEntity(type);
+                double z = foot.Z + 0.7 + (w % 3) * 1.1;
+                e.Pos.SetPos(foot.X - 3.5, foot.Y + 1.05, z);
+                e.PositionBeforeFalling.Set(e.Pos.X, e.Pos.Y, e.Pos.Z);
+                e.AlwaysActive = true; sapi.World.SpawnEntity(e);
+                if (legs == 0) legs = sapi.Event.RegisterGameTickListener(Walk, 20);
+                crew.Add(e);
+                var tasks = e.GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>().TaskManager;
+                tasks.StopTasks(); foreach (var tk in tasks.AllTasks.ToArray()) tasks.RemoveTask(tk);
+                walkers.Add(e);
+            }
+            yield return .4;
+            foreach (var e in walkers)
+            {
+                var target = new Vec3d(foot.X + 7.2, foot.Y + 0.55, e.Pos.Z);
+                foreach (var w in Stride(e, target, 12, () => lowestFoot = Math.Min(lowestFoot, e.Pos.Y))) yield return w;
+                if (e.Pos.X >= foot.X + 6.3 && e.Pos.Y >= foot.Y + 0.3) crossed++;
+            }
+            foreach (var e in walkers) e.Die(EnumDespawnReason.Removed);
+            Check("five walkers cross the level-stopped air bridge 20 blocks up without falling", crossed == 5 && lowestFoot >= foot.Y + 0.35,
+                $"{crossed}/5 crossed, lowest foot {lowestFoot - foot.Y:0.00} above hinge Y");
+
+            // Real ship contact test: hovering ship (gravity counteracted via upward force so Y stays exactly aligned with the deck!)
+            // bumps into (a) solid world-block bridge tip AND (b) both half-slab and full-plank sleeping level-stopped Axle bridges.
+            // Bridge must never move or wake, and ship must stop smoothly without bouncing/pushing away.
+            double shipY = foot.Y + 0.5;
+            var testShip = atlas.CreateBody("touch-ship", new Vec3d(foot.X + 9.75, shipY, foot.Z + 2.0));
+            for (int sx = 0; sx < 3; sx++) for (int sy = 0; sy < 2; sy++) for (int sz = 0; sz < 3; sz++) testShip.SetBlock(sx, sy, sz, "horizonshulls:planking-oak");
+            Place(testShip, new Vec3d(foot.X + 9.75, foot.Y + 0.95, foot.Z + 2.0)); // X_min = foot.X + 8.25, Y_min = foot.Y - 0.05 (spans [foot.Y-0.05, foot.Y+1.95])
+            testShip.LinearVelocity = new Vec3d(-0.6, 0, 0);
+            double minWorldX = 1e9, maxReboundWorldVx = -1e9;
+            Run(1.5, () =>
+            {
+                testShip.AddForce(new Vec3d(0, testShip.Mass * G, 0));
+                testShip.LinearVelocity = new Vec3d(testShip.LinearVelocity.X, 0, 0);
+                minWorldX = Math.Min(minWorldX, testShip.Position.X - 1.5);
+                maxReboundWorldVx = Math.Max(maxReboundWorldVx, testShip.LinearVelocity.X);
+            });
+            bool madeWorldContact = minWorldX <= foot.X + 8.05 && testShip.Position.X - 1.5 >= foot.X + 7.80 && maxReboundWorldVx < 0.25;
+            bool stillBlocksAfterTouch = !atlas.GetAllBodies().Any(b => b.Name == "bridge") && ba.GetBlock(foot.AddCopy(7, 0, 1)).Id != 0;
+            atlas.RemoveBody(testShip.Id);
+
+            bool axleCasesOk = true;
+            string axleSummary = "";
+            foreach (var (kind, blkCode) in new[] { ("slab", Halves), ("full", Boards) })
+            {
+                var axleDeck = atlas.CreateBody("axle-air-" + kind, foot.ToVec3d());
+                for (int i = 0; i <= 7; i++) for (int k = 0; k < 4; k++) axleDeck.SetBlock(i, 0, k, blkCode);
+                var piv = foot.ToVec3d().Add(.5, .5, 2);
+                Place(axleDeck, axleDeck.Position + (piv - axleDeck.LocalToWorld(new Vec3d(.5, .5, 2))));
+                atlas.TryCreateJoint(new JointSpec { Type = JointType.Axle, BodyAId = axleDeck.Id, LocalAnchorA = new Vec3d(.5, .5, 2), LocalAnchorB = piv, LocalAxisA = new Vec3d(0, 0, 1), LocalAxisB = new Vec3d(0, 0, 1), MinLimit = 0, MaxLimit = 80 * GameMath.DEG2RAD }, out var airAxle, out _);
+                Run(6);
+                double a0 = airAxle.CurrentAngleRad;
+                bool sleptBefore = axleDeck.IsSleeping;
+                var bumper = atlas.CreateBody("bumper-" + kind, new Vec3d(foot.X + 9.75, foot.Y + 0.95, foot.Z + 2.0));
+                for (int sx = 0; sx < 3; sx++) for (int sy = 0; sy < 2; sy++) for (int sz = 0; sz < 3; sz++) bumper.SetBlock(sx, sy, sz, "horizonshulls:planking-oak");
+                Place(bumper, new Vec3d(foot.X + 9.75, foot.Y + 0.95, foot.Z + 2.0));
+                bumper.LinearVelocity = new Vec3d(-0.6, 0, 0);
+                double minBumpX = 1e9, maxBumpVx = -1e9;
+                Run(1.5, () =>
+                {
+                    bumper.AddForce(new Vec3d(0, bumper.Mass * G, 0));
+                    bumper.LinearVelocity = new Vec3d(bumper.LinearVelocity.X, 0, 0);
+                    minBumpX = Math.Min(minBumpX, bumper.Position.X - 1.5);
+                    maxBumpVx = Math.Max(maxBumpVx, bumper.LinearVelocity.X);
+                });
+                double aDelta = Math.Abs(airAxle.CurrentAngleRad - a0) * GameMath.RAD2DEG;
+                bool axleSleeping = axleDeck.IsSleeping;
+                bool hitOk = minBumpX <= foot.X + 8.05 && bumper.Position.X - 1.5 >= foot.X + 7.80 && maxBumpVx < 0.25 && sleptBefore && axleSleeping && aDelta < 0.05;
+                axleCasesOk &= hitOk;
+                axleSummary += $" {kind}(minX={minBumpX - foot.X:0.00},endX={bumper.Position.X - 1.5 - foot.X:0.00},rebound={maxBumpVx:0.00},dAng={aDelta:0.000},sleep={sleptBefore}/{axleSleeping})";
+                atlas.RemoveBody(bumper.Id);
+                atlas.RemoveBody(axleDeck.Id);
+            }
+            Check("lowered air bridge (world blocks, slab Axle, full-plank Axle) is not moved/woken by real ship contact and does not push her",
+                stillBlocksAfterTouch && madeWorldContact && axleCasesOk,
+                $"world(intact={stillBlocksAfterTouch},minX={minWorldX - foot.X:0.00},rebound={maxReboundWorldVx:0.00}){axleSummary}");
+
+            // Negative cases: empty air AND a standalone non-bridge winch must be rejected consistently by open/shut/state.
+            var stNone = stateFn(foot.AddCopy(0, -15, 0));
+            var loneWinchPos = foot.AddCopy(-4, 1, 1);
+            ba.SetBlock(winchBlock.Id, loneWinchPos);
+            var lwSel = new BlockSelection { Position = loneWinchPos, Face = BlockFacing.EAST, HitPosition = new Vec3d(1, .5, .5) };
+            builder.Slot.Itemstack = ((ItemCoil)sapi.World.GetItem(new AssetLocation("ropewerks:coil-flax"))).Roll(12);
+            winchBlock.OnBlockInteractStart(sapi.World, builder.Player, lwSel);
+            winchBlock.OnBlockInteractStop(.1f, sapi.World, builder.Player, lwSel);
+            var lwState = stateFn(loneWinchPos);
+            string lwOpen = openFn(loneWinchPos), lwShut = shutFn(loneWinchPos);
+            bool lwStillBraked = (ba.GetBlockEntity(loneWinchPos) as WinchEntity)?.Braked == true;
+            ba.SetBlock(0, loneWinchPos);
+            Check("API rejects empty positions and non-bridge winches consistently across open/shut/state",
+                stNone[0] == "none" && lwState[0] == "none" && lwOpen != null && lwShut != null && lwStillBraked,
+                $"air={stNone[0]}, lone={lwState[0]}, open='{lwOpen}', shut='{lwShut}', braked={lwStillBraked}");
+
+            // Negative case: too-heavy bridge (temporarily remove counterweight) reports stuck/'too heavy', then API open clears AutoStuck.
+            for (int i = 1; i <= 2; i++) for (int k = 0; k < 4; k++) ba.SetBlock(0, foot.AddCopy(-i, 0, k));
+            shutFn(hinge);
+            t = 0;
+            while (stateFn(hinge)[0] == "moving" && t < 15) { yield return .25; t += .25; }
+            var stHeavy = stateFn(hinge);
+            string clearErr = openFn(hinge);
+            yield return .5;
+            while (atlas.GetAllBodies().Any(b => b.Name == "bridge") && t < 35) { yield return .25; t += .25; }
+            var stCleared = stateFn(hinge);
+            int wallId = h.Id("game:stonebricks-granite");
+            for (int i = 1; i <= 2; i++) for (int k = 0; k < 4; k++) ba.SetBlock(wallId, foot.AddCopy(-i, 0, k));
+            Check("too-heavy bridge reports stuck/too heavy via API and open clears stuck state",
+                stHeavy[0] == "stuck" && stHeavy[1] == "too heavy" && clearErr == null && stCleared[0] == "down",
+                $"heavy={stHeavy[0]}/{stHeavy[1]}, afterOpen={stCleared[0]}/{stCleared[1]}");
+
+            // Windmill-driven bridge API check: attach a windmill rotor + shaft to the winch, verify API shut/open work with mechanical power.
+            Gale(.6);
+            string whyW = "";
+            ba.SetBlock(h.Id("game:windmillrotor-wood-north"), winchPos.AddCopy(0, 0, -6));
+            var axleBlk = sapi.World.GetBlock(new AssetLocation("game:woodenaxle-ns"));
+            for (int z = -5; z < 0; z++) axleBlk.TryPlaceBlock(sapi.World, builder.Player, new ItemStack(axleBlk), new BlockSelection { Position = winchPos.AddCopy(0, 0, z), Face = BlockFacing.UP, HitPosition = new Vec3d(.5, 0, .5) }, ref whyW);
+            var wBlk = (BlockWinch)ba.GetBlock(winchPos);
+            wBlk.tryConnect(sapi.World, builder.Player, winchPos, WinchPower.End(wBlk));
+            wBlk.tryConnect(sapi.World, builder.Player, winchPos, WinchPower.End(wBlk).Opposite);
+            var rotor = ba.GetBlockEntity(winchPos.AddCopy(0, 0, -6))?.GetBehavior<Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor>();
+            var sailField = typeof(Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor).GetField("sailLength", (BindingFlags)62);
+            if (rotor != null) sailField?.SetValue(rotor, 4);
+            yield return .8;
+            string shutMill = shutFn(winchPos);
+            t = 0;
+            while (stateFn(winchPos)[0] == "moving" && t < 90) { if (rotor != null) sailField?.SetValue(rotor, 4); yield return .25; t += .25; }
+            var stMillUp = stateFn(winchPos);
+            string openMill = openFn(winchPos);
+            double tDown = 0;
+            while ((stateFn(winchPos)[0] == "moving" || atlas.GetAllBodies().Any(b => b.Name == "bridge")) && tDown < 60) { yield return .25; tDown += .25; }
+            var stMillDown = stateFn(winchPos);
+            gale = double.NaN;
+            for (int z = -6; z < 0; z++) ba.SetBlock(0, winchPos.AddCopy(0, 0, z));
+            Check("API shut & open work on a windmill-driven air bridge via winch position",
+                shutMill == null && stMillUp[0] == "up" && openMill == null && stMillDown[0] == "down",
+                $"shut='{shutMill}', up={stMillUp[0]}/{stMillUp[1]} in {t:0.0} s, open='{openMill}', down={stMillDown[0]}/{stMillDown[1]} in {tDown:0.0} s");
+
+            // Clean up.
+            ba.SetBlock(0, winchPos);
+            Clear();
+            for (int i = -6; i <= 12; i++) for (int k = -2; k <= 5; k++) for (int j = -4; j <= 11; j++) ba.SetBlock(0, foot.AddCopy(i, j, k));
+            yield return .1;
+        }
+
+        /// <summary>dr11 / dr11b: restart the server halfway while an API-ordered air bridge is raising AND with a second sleeping level-stopped Axle bridge (verifying Axle.Held reload + Doze order).</summary>
+        IEnumerable<double> BeforeAirRestart()
+        {
+            Clear(); Calm(); Blow(_ => new Vec3d()); yield return .2;
+            var shutFn = sapi.ObjectCache["ropewerks.bridge.shut"] as System.Func<BlockPos, string>;
+            var stopFn = sapi.ObjectCache["ropewerks.bridge.stop"] as System.Func<BlockPos, bool, string>;
+            var (hinge, winchPos, foot) = BuildAirBridge(40, 0, 22);
+            yield return .3;
+            stopFn(hinge, true);
+            shutFn(hinge);
+            // Second sleeping level-stopped Axle bridge in open sky to verify Axle.Held limit-stop restoration across restart.
+            var foot2 = new BlockPos(h.O.X + 40, h.Surface + 22, h.O.Z + 18, 0);
+            var sleptBridge = atlas.CreateBody("air-slept", foot2.ToVec3d());
+            for (int i = 0; i <= 7; i++) for (int k = 0; k < 4; k++) sleptBridge.SetBlock(i, 0, k, Halves);
+            var piv2 = foot2.ToVec3d().Add(.5, .5, 2);
+            Place(sleptBridge, sleptBridge.Position + (piv2 - sleptBridge.LocalToWorld(new Vec3d(.5, .5, 2))));
+            atlas.TryCreateJoint(new JointSpec { Type = JointType.Axle, BodyAId = sleptBridge.Id, LocalAnchorA = new Vec3d(.5, .5, 2), LocalAnchorB = piv2, LocalAxisA = new Vec3d(0, 0, 1), LocalAxisB = new Vec3d(0, 0, 1), MinLimit = 0, MaxLimit = 80 * GameMath.DEG2RAD }, out _, out _);
+            Run(6);
+            // Wait until the API-ordered bridge is roughly halfway up (25-55 degrees) and save right in the middle of motion!
+            double t = 0, deg = 0;
+            while (t < 80)
+            {
+                if (atlas.GetAllBodies().FirstOrDefault(b => b.Name == "bridge") is { } db)
+                {
+                    deg = Math.Atan2(db.DirectionToWorld(new Vec3d(1, 0, 0)).Y, db.DirectionToWorld(new Vec3d(1, 0, 0)).X) * GameMath.RAD2DEG;
+                    if (deg >= 32) break;
+                }
+                yield return .15; t += .15;
+            }
+            sapi.WorldManager.SaveGame.StoreData("robot.airbridge", System.Text.Encoding.UTF8.GetBytes($"{hinge.X} {hinge.Y} {hinge.Z} {winchPos.X} {winchPos.Y} {winchPos.Z} {deg:R} {sleptBridge.Id}"));
+            Log($"BEFORE AIR RESTART bridge at {deg:0.0} deg, autoOrder={((WinchEntity)sapi.World.BlockAccessor.GetBlockEntity(winchPos))?.AutoOrder}, sleptBridge.IsSleeping={sleptBridge.IsSleeping}");
+            yield return .2;
+        }
+
+        IEnumerable<double> AfterAirRestart()
+        {
+            var raw = sapi.WorldManager.SaveGame.GetData("robot.airbridge");
+            if (raw == null) { Check("saved air bridge state exists", false, $"missing"); yield break; }
+            var p = System.Text.Encoding.UTF8.GetString(raw).Split(' ');
+            var hinge = new BlockPos(int.Parse(p[0]), int.Parse(p[1]), int.Parse(p[2]), 0);
+            var winchPos = new BlockPos(int.Parse(p[3]), int.Parse(p[4]), int.Parse(p[5]), 0);
+            double savedDeg = double.Parse(p[6], System.Globalization.CultureInfo.InvariantCulture);
+            var sleptId = Guid.Parse(p[7]);
+            var openFn = sapi.ObjectCache["ropewerks.bridge.open"] as System.Func<BlockPos, string>;
+            var stateFn = sapi.ObjectCache["ropewerks.bridge.state"] as System.Func<BlockPos, string[]>;
+            yield return 2.5;
+            var sleptBody = atlas.GetBody(sleptId);
+            var sleptAxle = sleptBody == null ? null : atlas.GetAllJoints().FirstOrDefault(j => j.BodyAId == sleptId && j.Type == JointType.Axle);
+            double sleptDeg = sleptAxle?.CurrentAngleRad * GameMath.RAD2DEG ?? -99;
+            Check("sleeping level-stopped Axle bridge in open sky stays asleep at 0 deg after restart (Axle.Held limit stop)",
+                sleptBody != null && sleptBody.IsSleeping && Math.Abs(sleptDeg) < 0.2,
+                $"present={sleptBody != null}, sleeping={sleptBody?.IsSleeping}, angle={sleptDeg:0.00} deg");
+            if (sleptBody != null) atlas.RemoveBody(sleptId);
+
+            // Without calling shut again, the persisted AutoOrder resumes and finishes raising to 'up'!
+            double t = 0;
+            while (stateFn(hinge)[0] == "moving" && t < 160) { yield return .25; t += .25; }
+            var stUp = stateFn(hinge);
+            Check("after a restart halfway up, the air bridge automatically finishes raising to 'up'", savedDeg >= 20 && stUp[0] == "up",
+                $"saved at {savedDeg:0.0} deg, resumed to {stUp[0]}/{stUp[1]} in {t:0.0} s");
+
+            // Now lower back to level via API after restart and verify LevelStop survived and it becomes blocks!
+            openFn(hinge);
+            t = 0;
+            while ((stateFn(hinge)[0] == "moving" || atlas.GetAllBodies().Any(b => b.Name == "bridge")) && t < 60) { yield return .2; t += .2; }
+            var stDown = stateFn(hinge);
+            bool back = !atlas.GetAllBodies().Any(b => b.Name == "bridge") && (sapi.World.BlockAccessor.GetBlockEntity(hinge) as HingeEntity)?.LevelStop == true;
+            Check("after restart, API open lowers it to level stop and restores solid blocks", stDown[0] == "down" && back,
+                $"state={stDown[0]}/{stDown[1]}, blocksRestored={back} in {t:0.0} s");
+
+            sapi.World.BlockAccessor.SetBlock(0, winchPos);
+            Clear();
+            yield return .1;
+        }
     }
 }

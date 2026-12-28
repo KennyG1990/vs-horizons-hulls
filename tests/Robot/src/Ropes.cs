@@ -158,7 +158,9 @@ namespace HullsRobot
             Check("it turns, and the balloon turns with it", turned > 25 && yaw < 8 && atlas.Ropes.Count == ropes, $"{turned:0} degrees in a minute, balloon {yaw:0.0} degrees behind"); s.SetRudder(0); s.SetSteam(0); Run(120, () => Both(s)); yield return .05;
             // one stay cut: it flies on. All cut: the balloon is gone
             atlas.RemoveRope(atlas.Ropes.First().Id); Run(30, () => Both(s)); Check("with one rope less it still flies", s.Flying && Tilt(s.Body) < 8, $"tilt {Tilt(s.Body):0.0}, tightest {atlas.Ropes.Max(r => r.Strain) * 100:0} percent"); yield return .05;
-            { var p = s.Body.Position.Clone(); foreach (var b in new List<ISubGridBody>(s.Balloons) { s.Body }) Place(b, b.Position.AddCopy(h.O.X + 45 - p.X, 0, h.O.Z - p.Z)); } s.SetSteam(0); s.SetRudder(0); Run(30, () => Both(s)); { var p = s.Body.Position.Clone(); foreach (var b in new List<ISubGridBody>(s.Balloons) { s.Body }) Place(b, b.Position.AddCopy(h.O.X + 45 - p.X, 0, h.O.Z - p.Z)); } s.Climb = -1; for (int i = 0; i < 120 && s.Flying; i++) Run(1); s.Climb = 0; { string leans = ""; for (int i = 0; i < 20; i++) { leans += $" {Tilt(s.Body):0}/{s.Celsius:0}"; Run(1); } Log($"  landed at {s.Body.Position.X - h.O.X:0.0} {s.Body.Position.Y - h.Surface:0.0} {s.Body.Position.Z - h.O.Z:0.0}, tilt and air second by second:{leans}"); } double tl = Tilt(s.Body); int left = s.Body.BlockCount + bag.BlockCount; var capAt = s.Body.LocalToWorld(new Vec3d(.5, .5, .5)); bool laid = yard.LayUp(null, s); yield return .3; int back = 0; var cells = new HashSet<BlockPos>();
+            // Brake forward way with reverse steam (the streamlined curved hull glides farther in calm air) before descending into the harbour pool.
+            s.SetRudder(0); for (int k = 0; k < 25 && V(s) > .35; k++) { s.SetSteam(-.5); Run(1, () => Both(s)); } s.SetSteam(0);
+            { var p = s.Body.Position.Clone(); foreach (var b in new List<ISubGridBody>(s.Balloons) { s.Body }) Place(b, b.Position.AddCopy(h.O.X + 45 - p.X, 0, h.O.Z - p.Z)); } Run(20, () => Both(s)); { var p = s.Body.Position.Clone(); foreach (var b in new List<ISubGridBody>(s.Balloons) { s.Body }) Place(b, b.Position.AddCopy(h.O.X + 45 - p.X, 0, h.O.Z - p.Z)); } s.Climb = -1; for (int i = 0; i < 120 && s.Flying; i++) Run(1); s.Climb = 0; { string leans = ""; for (int i = 0; i < 20; i++) { leans += $" {Tilt(s.Body):0}/{s.Celsius:0}"; Run(1); } Log($"  landed at {s.Body.Position.X - h.O.X:0.0} {s.Body.Position.Y - h.Surface:0.0} {s.Body.Position.Z - h.O.Z:0.0}, tilt and air second by second:{leans}"); } double tl = Tilt(s.Body); int left = s.Body.BlockCount + bag.BlockCount; var capAt = s.Body.LocalToWorld(new Vec3d(.5, .5, .5)); bool laid = yard.LayUp(null, s); yield return .3; int back = 0; var cells = new HashSet<BlockPos>();
             ba.WalkBlocks(new BlockPos(h.O.X - 5, h.Surface, h.O.Z - 40, 0), new BlockPos(h.O.X + 125, h.Surface + 40, h.O.Z + 40, 0), (b, x, y, z) => { if (b.Code?.Domain == "horizonshulls" || b.Code?.Path.Contains("axle") == true || b.Code?.Path.Contains("angledgears") == true) back++; });
             Check("landed, both turn back into blocks and the ropes stay tied", laid && atlas.GetAllBodies().Count == 0 && atlas.Ropes.Count == ropes - 1 && atlas.Ropes.All(r => r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && Math.Abs(r.A.At.DistanceTo(r.B.At) - r.Length) < .05), $"laid up {laid}, tilt {tl:0.0}, {atlas.GetAllBodies().Count} bodies left, {atlas.Ropes.Count} ropes, {back} ship blocks near by of {left}"); yield return .05;
             if (!laid) yield break; BlockPos cap = null; ba.WalkBlocks(capAt.AsBlockPos.AddCopy(-4, -3, -4), capAt.AsBlockPos.AddCopy(4, 3, 4), (b, x, y, z) => { if (b.Code?.ToString() == "horizonshulls:capstan") cap = new BlockPos(x, y, z, 0); }); ok = cap != null && yard.CastOff(null, cap, out s); Check("and it can be launched again", ok && s.Balloons.Count == 1, $"capstan {cap}, balloons {s?.Balloons.Count}"); if (!ok) yield break;
@@ -189,7 +191,121 @@ namespace HullsRobot
             Parts("balloon on ropes", true); Check("a balloon on ropes costs the server little more than one built in", roped < 9, $"{whole:0.00} ms a tick in one piece, {roped:0.00} on twelve ropes, of 50"); Clear();
             var beam = new List<IRope>(); for (int i = 0; i < 20; i++) { var p = Stone(30 + i, 24, i % 5 * 3 - 6); beam.Add(atlas.AddRope(Flax(), RopeEnd.ToWorld(Mid(p, -.03), p), RopeEnd.Loose(), 30, 30)); } Run(3); double hang = Ms(200); yield return .05; Parts("twenty ropes", false);
             foreach (var r in beam) atlas.TieRope(r.Id, false, RopeEnd.Loose()); Run(40); double lie = Ms(300); Check("twenty long ropes in the wind, and lying about", hang < 9 && lie < 1.5, $"{hang:0.00} ms a tick hanging, {lie:0.00} once they lie still"); Clear();
-            for (int i = 0; i < 20; i++) sapi.World.BlockAccessor.SetBlock(0, At(30 + i, i % 5 * 3 - 6).AddCopy(0, 24, 0));
+            // #71 Idea #2 (distant coarse ropes) & Idea #5 (distant high-flying ships at 20 Hz)
+            var obsField = sys.GetType().GetField("TestObserverPositions", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            var skipProp = sys.GetType().GetProperty("DistantStepsSkipped", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            try
+            {
+                var beam2 = new List<IRope>(); for (int i = 0; i < 20; i++) { var p = At(30 + i, i % 5 * 3 - 6).AddCopy(0, 24, 0); beam2.Add(atlas.AddRope(Flax(), RopeEnd.ToWorld(Mid(p, -.03), p), RopeEnd.Loose(), 30, 30)); }
+                // Also test negative coarse guards: a winch/drum rope and a two-end tied rope must stay fine at distance.
+                var pDrum = Stone(52, 24, 0); var rDrum = atlas.AddRope(Flax(), RopeEnd.Loose(), RopeEnd.ToWorld(Mid(pDrum, -.03), pDrum), 30, 30);
+                atlas.DriveRope(rDrum.Id, new RopeDrive { Holds = 60, OutAtMost = 60 });
+                var pTieA = Stone(54, 24, 0); var pTieB = Stone(54, 1, 0);
+                var rTied = atlas.AddRope(Flax(), RopeEnd.ToWorld(Mid(pTieA, -.03), pTieA), RopeEnd.ToWorld(Mid(pTieB, .5), pTieB), 30, 30);
+                var ropeMid = At(40, 0).ToVec3d().Add(0, 12, 0);
+                obsField?.SetValue(null, (Func<IEnumerable<Vec3d>>)(() => new[] { ropeMid.AddCopy(110, 0, 0) }));
+                Run(2);
+                int PcsOf(IRope rr) => ((Array)rr.GetType().GetProperty("Line").GetValue(rr).GetType().GetField("P").GetValue(rr.GetType().GetProperty("Line").GetValue(rr))).Length - 1;
+                int farPcs = PcsOf(beam2[0]), drumFarPcs = PcsOf(rDrum), tiedFarPcs = PcsOf(rTied);
+                // Critical #2 regression: Pack while coarse (17 pcs), Unpack, and normalize/Along to fine piece count without truncating length.
+                var ropeType = beam2[0].GetType();
+                var packed = ropeType.GetMethod("Pack").Invoke(beam2[0], null);
+                var unpacked = (IRope)ropeType.GetMethod("Unpack", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public).Invoke(null, new[] { packed });
+                var uLine = unpacked.GetType().GetProperty("Line").GetValue(unpacked);
+                var uPts = (Array)uLine.GetType().GetField("P").GetValue(uLine);
+                int fineN = (int)uLine.GetType().GetMethod("PiecesFor", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public).Invoke(null, new object[] { 30.0, false, false });
+                var alongInt = ropeType.GetMethod("Along", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public, null, new[] { typeof(IReadOnlyList<>).MakeGenericType(uPts.GetType().GetElementType()), typeof(int) }, null);
+                var normPts = (Array)alongInt.Invoke(null, new object[] { uPts, fineN });
+                uLine.GetType().GetMethod("Lay").Invoke(uLine, new object[] { normPts });
+                double normArc = 0; for (int i = 0; i < fineN; i++) normArc += unpacked.PointAt(i * (unpacked.Length / fineN)).DistanceTo(unpacked.PointAt((i + 1) * (unpacked.Length / fineN)));
+                double tipErr = unpacked.PointAt(unpacked.Length).DistanceTo(beam2[0].PointAt(beam2[0].Length));
+                // Remove the two guard ropes before timing the 20 coarse hanging ropes apples-to-apples against `hang`.
+                atlas.RemoveRope(rDrum.Id); atlas.RemoveRope(rTied.Id);
+                double hangFar = Ms(200);
+                obsField?.SetValue(null, (Func<IEnumerable<Vec3d>>)(() => new[] { ropeMid.AddCopy(15, 0, 0) }));
+                Run(2);
+                int nearPcs = PcsOf(beam2[0]);
+                Check("distant hanging ropes switch to coarse pieces (> 48 b) and restore fine pieces up close (< 40 b)",
+                    farPcs <= 20 && nearPcs > 30 && hangFar < hang * 0.65,
+                    $"far {farPcs} pcs ({hangFar:0.00} ms/tick) vs near {nearPcs} pcs ({hang:0.00} ms/tick)");
+                Check("drum/winch and two-end tied ropes stay fine at range, and coarse unpack normalizes to full fine length",
+                    drumFarPcs > 30 && tiedFarPcs > 30 && normPts.Length == fineN + 1 && normArc > 28.0 && tipErr < 0.05,
+                    $"drumFar={drumFarPcs} pcs, tiedFar={tiedFarPcs} pcs, unpackedNorm={normPts.Length - 1} pcs arc={normArc:0.00} b tipErr={tipErr:0.000}");
+                Clear();
+                // Remove all floating stone anchor blocks at y+24 BEFORE launching the high-flying ship!
+                for (int i = 0; i < 20; i++) sapi.World.BlockAccessor.SetBlock(0, At(30 + i, i % 5 * 3 - 6).AddCopy(0, 24, 0));
+                sapi.World.BlockAccessor.SetBlock(0, pDrum);
+                sapi.World.BlockAccessor.SetBlock(0, pTieA);
+                sapi.World.BlockAccessor.SetBlock(0, pTieB);
+
+                // Idea #5: lone high-flying distant airship (> 128 + R from all players) runs at 20 Hz with lower CPU and exact flight parity
+                obsField?.SetValue(null, null);
+                var sf = Flyer(45, h.Surface, 0); sf.RaiseAnchor(); Up(sf, 24); sf.SetSteam(1.0); sf.SetRudder(0);
+                // Warm steam pressure first so both 40 Hz (near) and 20 Hz (far) 10s trials start with identical hot-engine thrust
+                Run(15);
+                var basePos = sf.Body.Position.Clone(); var baseRot = sf.Body.Rotation;
+                sf.Body.SetPose(basePos, baseRot);
+                Run(10);
+                double spdNear = sf.Speed, distNear = sf.Body.Position.DistanceTo(basePos), altNear = sf.Body.Position.Y;
+                double nearShipMs = Ms(200);
+                long sk0 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                sf.Body.SetPose(basePos, baseRot);
+                obsField?.SetValue(null, (Func<IEnumerable<Vec3d>>)(() => new[] { sf.Body.Position.AddCopy(260, 0, 0) }));
+                Run(10);
+                double spdFar = sf.Speed, distFar = sf.Body.Position.DistanceTo(basePos), altFar = sf.Body.Position.Y;
+                double farShipMs = Ms(200);
+                long sk1 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                obsField?.SetValue(null, (Func<IEnumerable<Vec3d>>)(() => new[] { sf.Body.Position.AddCopy(20, 0, 0) }));
+                long sk2a = (long)(skipProp?.GetValue(sys) ?? 0L);
+                Run(1);
+                long sk2b = (long)(skipProp?.GetValue(sys) ?? 0L);
+                Check("a lone high-flying distant airship steps at 20 Hz, saves CPU, matches flight, and reverts to 40 Hz up close",
+                    sk1 - sk0 >= 380 && sk2b == sk2a && farShipMs <= nearShipMs * 0.80 && Math.Abs(spdFar - spdNear) < 0.3 && Math.Abs(distFar - distNear) < 1.5 && Math.Abs(altFar - altNear) < 1.0,
+                    $"skipped={sk1 - sk0} (near +{sk2b - sk2a}), near={nearShipMs:0.000} ms/tick vs far={farShipMs:0.000} ms/tick, spd={spdNear:0.00}/{spdFar:0.00}, dist={distNear:0.0}/{distFar:0.0}, alt={altNear:0.0}/{altFar:0.0}");
+
+                // Idea #5 negative boundary checks: dry solid terrain (no water!), nearby body, and tethered rope must all block 20 Hz deferral.
+                sf.Body.SetPose(basePos, baseRot); sf.SetSteam(0);
+                obsField?.SetValue(null, (Func<IEnumerable<Vec3d>>)(() => new[] { sf.Body.Position.AddCopy(260, 0, 0) }));
+                // 1) Dry solid stone block 4 blocks beneath the hull (far above water!)
+                int dryX = (int)Math.Floor(sf.Body.Position.X), dryY = (int)Math.Floor(sf.Body.Position.Y - 4), dryZ = (int)Math.Floor(sf.Body.Position.Z);
+                var dryPos = new BlockPos(dryX, dryY, dryZ, 0);
+                sapi.World.BlockAccessor.SetBlock(h.Id("game:rock-granite"), dryPos);
+                long skDry0 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                Run(1);
+                long skDry1 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                sapi.World.BlockAccessor.SetBlock(0, dryPos);
+
+                // 2) Tethered rope attached to the distant ship
+                sf.Body.SetPose(basePos, baseRot);
+                var c0 = sf.Body.GetBlockPositions()[0];
+                var tether = atlas.AddRope(Flax(), RopeEnd.ToBody(sf.Body.Id, new Vec3d(c0.X + .5, c0.Y + .5, c0.Z + .5), c0), RopeEnd.Loose(), 10, 10);
+                long skRope0 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                Run(1);
+                long skRope1 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                atlas.RemoveRope(tether.Id);
+
+                // 3) Second body nearby (within Near() radius)
+                sf.Body.SetPose(basePos, baseRot);
+                var nearBody = atlas.CreateBody("near-probe", basePos.AddCopy(6, 0, 0));
+                nearBody.SetBlock(0, 0, 0, "game:rock-granite"); nearBody.IsAnchored = true;
+                long skNearB0 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                Run(1);
+                long skNearB1 = (long)(skipProp?.GetValue(sys) ?? 0L);
+                atlas.RemoveBody(nearBody.Id);
+
+                Check("Idea #5 deferral stops near dry solid terrain, with a tethered rope, or near another body",
+                    skDry1 == skDry0 && skRope1 == skRope0 && skNearB1 == skNearB0,
+                    $"drySolid=+{skDry1 - skDry0}, tethered=+{skRope1 - skRope0}, nearBody=+{skNearB1 - skNearB0}");
+                Clear();
+            }
+            finally
+            {
+                obsField?.SetValue(null, null);
+                for (int i = 0; i < 20; i++) sapi.World.BlockAccessor.SetBlock(0, At(30 + i, i % 5 * 3 - 6).AddCopy(0, 24, 0));
+                sapi.World.BlockAccessor.SetBlock(0, At(52, 0).AddCopy(0, 24, 0));
+                sapi.World.BlockAccessor.SetBlock(0, At(54, 0).AddCopy(0, 24, 0));
+                sapi.World.BlockAccessor.SetBlock(0, At(54, 0).AddCopy(0, 1, 0));
+            }
         }
 
         // ---- for the player robot
