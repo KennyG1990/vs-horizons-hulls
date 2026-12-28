@@ -30,8 +30,9 @@ namespace HorizonsHulls
 
         public override void Start(ICoreAPI api)
         {
-            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze)); api.RegisterItemClass("HorizonsHulls.Canvas", typeof(ItemCanvas)); api.RegisterItemClass("HorizonsHulls.Belt", typeof(ItemBelt));
+            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze)); api.RegisterItemClass("HorizonsHulls.Canvas", typeof(ItemCanvas)); api.RegisterItemClass("HorizonsHulls.Belt", typeof(ItemBelt)); api.RegisterItemClass("HorizonsHulls.Harness", typeof(ItemHarness));
             api.RegisterBlockClass("HorizonsHulls.ShipPart", typeof(BlockShipPart));
+            api.RegisterBlockClass("HorizonsHulls.DriverSeat", typeof(BlockDriverSeat));
             api.RegisterBlockClass("HorizonsHulls.BoardingLadder", typeof(BlockBoardingLadder));
             api.RegisterBlockClass("HorizonsHulls.Berth", typeof(BlockBerth));
             api.RegisterBlockEntityClass("HorizonsHulls.Berth", typeof(BlockEntityBerth));
@@ -72,7 +73,9 @@ namespace HorizonsHulls
                 .RegisterMessageType<OpenBeaconUi>()
                 .RegisterMessageType<UpdateBeaconConfig>()
                 .RegisterMessageType<OpenReceiverUi>()
-                .RegisterMessageType<TuneReceiver>();
+                .RegisterMessageType<TuneReceiver>()
+                .RegisterMessageType<DraftInput>()
+                .RegisterMessageType<DraftStatus>();
         }
 
         public override void StartServerSide(ICoreServerAPI api)
@@ -86,7 +89,16 @@ namespace HorizonsHulls
             net = api.Network.GetChannel("horizonshulls");
             net.SetMessageHandler<UsePart>((p, m) =>
             {
-                if (Guid.TryParse(m.Ship, out var id)) { if (Get(id) is { } ship) Use(p, ship, new BlockPos(m.X, m.Y, m.Z, 0), m.Sneak); return; }
+                if (Guid.TryParse(m.Ship, out var id))
+                {
+                    if (atlas.GetBody(id) is { } body && body.GetBlockCode(m.X, m.Y, m.Z)?.StartsWith("horizonshulls:driverseat-") == true)
+                    {
+                        sapi.ModLoader.GetModSystem<DraftSystem>()?.UseSeatAboard(p, body, new BlockPos(m.X, m.Y, m.Z, 0), m.Sneak);
+                        return;
+                    }
+                    if (Get(id) is { } ship) Use(p, ship, new BlockPos(m.X, m.Y, m.Z, 0), m.Sneak);
+                    return;
+                }
                 if (!string.IsNullOrEmpty(m.Ship)) return;
                 var at = new BlockPos(m.X, m.Y % BlockPos.DimensionBoundary, m.Z, m.Y / BlockPos.DimensionBoundary);
                 if (sapi.World.BlockAccessor.GetBlock(at) is BlockShipPart part && p.Entity != null && p.Entity.Pos.XYZ.DistanceTo(at.ToVec3d().Add(.5, .5, .5)) < p.WorldData.PickingRange + 3) UseInWorld(p, at, part, m.Sneak);

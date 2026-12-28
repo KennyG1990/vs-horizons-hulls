@@ -628,5 +628,25 @@
    "when": "villagersOff-horizonshulls",
    "isValue": "true"
   }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/harness.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/driverseat.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
  }
 ]
