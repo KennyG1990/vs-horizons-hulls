@@ -266,6 +266,36 @@ namespace HorizonsHulls
                     case Dial.Heading:
                         Put(Art("rose", Size, Size, (c, w, _) => GaugeArt.Rose(c, w)), x, y, Size, Size, 53, -Course);
                         if ((s.On & Holds.Heading) != 0 && !float.IsNaN(s.HeldHeading)) Put(bug, x, y, Size, Size, 54, s.HeldHeading - Course);
+                        if (s.HasReceiver && s.NavState == (int)BeaconSignalState.Locked)
+                        {
+                            if (!s.NavVorMode && !float.IsNaN(s.NavBearing))
+                            {
+                                Put(Art("navbug", Size, Size, (c, w, _) => GaugeArt.BeaconMarker(c, w)), x, y, Size, Size, 55, s.NavBearing - Course);
+                                Say(N(s.NavDistance, "0") + "b", mid, y + Size * .68, false, .5, .82);
+                            }
+                            else if (s.NavVorMode)
+                            {
+                                double rel = s.NavCourse - Course;
+                                double rad = rel * GameMath.DEG2RAD;
+                                double shift = GameMath.Clamp(s.NavCdi, -1, 1) * Size * .16;
+                                Put(Art("vorcourse", Size, Size, (c, w, _) => GaugeArt.VorCourse(c, w)), x, y, Size, Size, 54, rel);
+                                Put(Art("vorcdi", Size, Size, (c, w, _) => GaugeArt.VorCdiBar(c, w)), x + shift * Math.Cos(rad), y + shift * Math.Sin(rad), Size, Size, 55, rel);
+                                if (s.NavToFrom != 0)
+                                    Put(Art(s.NavToFrom > 0 ? "vorto" : "vorfrom", Size, Size, (c, w, _) => GaugeArt.VorToFrom(c, w, s.NavToFrom > 0)), x, y, Size, Size, 55, rel);
+                                Say(N(s.NavDistance, "0") + "b", mid, y + Size * .68, false, .5, .80);
+                            }
+                        }
+                        else if (s.HasReceiver && s.NavState >= (int)BeaconSignalState.Unpowered)
+                        {
+                            string tagKey = s.NavState switch
+                            {
+                                (int)BeaconSignalState.Unpowered => "nav-tag-unpowered",
+                                (int)BeaconSignalState.OutOfRange => "nav-tag-range",
+                                (int)BeaconSignalState.Private => "nav-tag-private",
+                                _ => "nav-tag-removed"
+                            };
+                            Say(HelmClient.L(tagKey), mid, y + Size * .68, false, .5, .78);
+                        }
                         Say(N(Math.Round(Course) % 360, "0") + degrees, mid, y + Size / 2 - 9, true, .5);
                         break;
                     case Dial.Climb:

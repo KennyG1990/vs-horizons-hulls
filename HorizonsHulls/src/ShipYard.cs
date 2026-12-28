@@ -20,6 +20,7 @@ namespace HorizonsHulls
         readonly Dictionary<Guid, Ship> ships = new();
         /// <summary>Who reads which instrument board without steering.</summary>
         readonly Dictionary<string, (Ship Ship, BlockPos Board)> readers = new();
+        public BeaconRegistry Beacons { get; private set; }
 
         public string ProviderId => "horizonshulls.ships";
         public override double ExecuteOrder() => 0.5;
@@ -48,6 +49,9 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.WingRoot", typeof(BlockWingRoot));
             api.RegisterBlockClass("HorizonsHulls.MillHead", typeof(BlockMillHead));
             api.RegisterBlockEntityBehaviorClass("HorizonsHulls.MillHead", typeof(MillHead));
+            api.RegisterBlockClass("HorizonsHulls.Beacon", typeof(BlockBeacon));
+            api.RegisterBlockEntityClass("HorizonsHulls.Beacon", typeof(BlockEntityBeacon));
+            api.RegisterBlockEntityBehaviorClass("HorizonsHulls.BeaconPower", typeof(BEBehaviorBeaconPower));
             api.RegisterBlockClass("HorizonsHulls.Burner", typeof(BlockBurner));
             api.RegisterBlockClass("HorizonsHulls.Mouth", typeof(BlockMouth));
             api.RegisterBlockEntityClass("HorizonsHulls.Mouth", typeof(MouthEntity));
@@ -55,7 +59,14 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.Planking", typeof(BlockPlanking));
             api.RegisterBlockClass("HorizonsHulls.Timber", typeof(BlockTimber));
             api.RegisterBlockClass("HorizonsHulls.BalloonCloth", typeof(BlockBalloonCloth));
-            api.Network.RegisterChannel("horizonshulls").RegisterMessageType<UsePart>().RegisterMessageType<HelmInput>().RegisterMessageType<HelmStatus>();
+            api.Network.RegisterChannel("horizonshulls")
+                .RegisterMessageType<UsePart>()
+                .RegisterMessageType<HelmInput>()
+                .RegisterMessageType<HelmStatus>()
+                .RegisterMessageType<OpenBeaconUi>()
+                .RegisterMessageType<UpdateBeaconConfig>()
+                .RegisterMessageType<OpenReceiverUi>()
+                .RegisterMessageType<TuneReceiver>();
         }
 
         public override void StartServerSide(ICoreServerAPI api)
@@ -75,6 +86,11 @@ namespace HorizonsHulls
                 if (sapi.World.BlockAccessor.GetBlock(at) is BlockShipPart part && p.Entity != null && p.Entity.Pos.XYZ.DistanceTo(at.ToVec3d().Add(.5, .5, .5)) < p.WorldData.PickingRange + 3) UseInWorld(p, at, part, m.Sneak);
             });
             net.SetMessageHandler<HelmInput>(Steer);
+            net.SetMessageHandler<UpdateBeaconConfig>(HandleBeaconConfig);
+            net.SetMessageHandler<TuneReceiver>(HandleTuneReceiver);
+            Beacons = new BeaconRegistry(api);
+            Beacons.Load();
+            api.Event.GameWorldSave += () => Beacons?.Save();
             api.ObjectCache["horizonshulls.ready"] = (System.Func<BlockPos, string, string[]>)((capstan, language) => Ready(capstan, language));
             api.ObjectCache["horizonshulls.go"] = (System.Func<Guid, Vec3d, double, string[]>)((id, pos, heading) => GoThere(id, pos, heading));
             api.ObjectCache["horizonshulls.goBerth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => GoToBerth(id, berthPos));
@@ -292,6 +308,7 @@ namespace HorizonsHulls
                 case "capstan": case "helm": case "instruments": Overlook.Show(by, pos); break;
                 case "steersman": Tell(by, "helm-ashore"); break;
                 case "alarmbell": Tell(by, "alarm-ashore"); break;
+                case "receiver": Tell(by, "receiver-ashore"); break;
                 case "sail":
                     sapi.World.BlockAccessor.ExchangeBlock(sapi.World.GetBlock(part.CodeWithVariant("state", Next(part.Variant["state"]))).Id, pos);
                     Sound("effect/ropestretch", pos.ToVec3d());
@@ -379,6 +396,7 @@ namespace HorizonsHulls
             ship = Get(body.Id);
             ship.Fill();
             ship.DropAnchor(ba, 32);            // the wind takes a free ship at once, so it lies at anchor until the crew is ready
+            StepBeacons();
             Sound("effect/latch", body.Position);
             Sound("block/creak/woodcreak_long1", body.Position);
             return true;
@@ -421,6 +439,14 @@ namespace HorizonsHulls
                 }
                 else Tell(by, "alarm-quiet");
                 if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+            }
+            else if (code.StartsWith("horizonshulls:receiver"))
+            {
+                OpenReceiverFor(by, ship);
+            }
+            else if (code == "horizonshulls:beacon")
+            {
+                UseBeaconAboard(by, ship, cell);
             }
             else if (code.StartsWith("horizonshulls:sail-"))
             {
@@ -572,6 +598,167 @@ namespace HorizonsHulls
 
         public void RunWatchHelms(float dt) => WatchHelms(dt);
 
+        public void StepBeacons()
+        {
+            alarmShipsBuf.Clear();
+            foreach (var s in ships.Values)
+                if (atlas.GetBody(s.Body.Id) != null) alarmShipsBuf.Add(s);
+            Beacons?.Step(alarmShipsBuf, sapi.World.BlockAccessor, atlas);
+        }
+
+        public void UseBeacon(IServerPlayer by, BlockPos pos)
+        {
+            if (by == null || pos == null || Beacons == null) return;
+            if (atlas != null && atlas.TryFindAboard(pos, out var body, out var cell) && Get(body.Id) is { } ship)
+            {
+                UseBeaconAboard(by, ship, cell);
+                return;
+            }
+            if (!sapi.World.Claims.TryAccess(by, pos, EnumBlockAccessFlags.Use)) return;
+            if (sapi.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityBeacon be) return;
+            be.EnsureId();
+            be.RefreshOwnerGroups(by);
+            be.SyncStatic(be.Power?.IsPowered == true, force: true);
+            bool canEdit = Beacons.CanEdit(be.OwnerUid, be.GroupUids, by);
+            int range = (int)Math.Round(BeaconMath.MaxRange(pos.Y + 0.5, sapi.World.SeaLevel, sapi.World.SeaLevel));
+            net.SendPacket(new OpenBeaconUi
+            {
+                BeaconId = be.BeaconId.ToString("N"),
+                ShipId = "",
+                X = pos.X, Y = pos.InternalY, Z = pos.Z,
+                Name = be.BeaconName,
+                IsPublic = be.IsPublic,
+                Powered = be.LastPowered,
+                CanEdit = canEdit,
+                Rpm = (int)Math.Round(be.Power?.Rpm ?? 0),
+                Range = range
+            }, by);
+        }
+
+        void UseBeaconAboard(IServerPlayer by, Ship ship, BlockPos cell)
+        {
+            if (by == null || ship == null || cell == null || Beacons == null) return;
+            var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
+            if (live == null || sapi.World.BlockAccessor.GetBlockEntity(live) is not BlockEntityBeacon be) return;
+            bool changed = be.BeaconId == Guid.Empty;
+            if (changed) be.EnsureId();
+            changed |= be.RefreshOwnerGroups(by);
+            if (changed) ship.Body.SetBlockEntityData(cell.X, cell.Y, cell.Z, be.ExportNbt());
+            var w = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
+            bool canEdit = Beacons.CanEdit(be.OwnerUid, be.GroupUids, by);
+            double shaftRad = ship.ShaftSpeedAt(cell.X, cell.Y - 1, cell.Z, BlockFacing.UP);
+            bool powered = be.Power?.IsPowered == true || shaftRad >= 0.5;
+            int rpm = (int)Math.Round(Math.Max(be.Power?.Rpm ?? 0, shaftRad * 60.0 / GameMath.TWOPI));
+            int range = (int)Math.Round(BeaconMath.MaxRange(w.Y, sapi.World.SeaLevel, sapi.World.SeaLevel));
+            net.SendPacket(new OpenBeaconUi
+            {
+                BeaconId = be.BeaconId.ToString("N"),
+                ShipId = ship.Body.Id.ToString(),
+                X = cell.X, Y = cell.Y, Z = cell.Z,
+                Name = be.BeaconName,
+                IsPublic = be.IsPublic,
+                Powered = powered,
+                CanEdit = canEdit,
+                Rpm = rpm,
+                Range = range
+            }, by);
+        }
+
+        public void HandleBeaconConfig(IServerPlayer by, UpdateBeaconConfig m)
+        {
+            if (by == null || m == null || Beacons == null) return;
+            BlockEntityBeacon be = null;
+            Ship aboardShip = null;
+            BlockPos aboardCell = null;
+            if (!string.IsNullOrEmpty(m.ShipId) && Guid.TryParse(m.ShipId, out var sid) && Get(sid) is { } ship)
+            {
+                var cell = new BlockPos(m.X, m.Y, m.Z, 0);
+                if (Away(by, ship, cell) > by.WorldData.PickingRange + 3.0) return;
+                var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
+                if (live != null) be = sapi.World.BlockAccessor.GetBlockEntity(live) as BlockEntityBeacon;
+                aboardShip = ship;
+                aboardCell = cell;
+            }
+            else
+            {
+                var pos = new BlockPos(m.X, m.Y % BlockPos.DimensionBoundary, m.Z, m.Y / BlockPos.DimensionBoundary);
+                if (by.Entity == null || by.Entity.Pos.XYZ.DistanceTo(pos.ToVec3d().Add(0.5, 0.5, 0.5)) > by.WorldData.PickingRange + 3.0) return;
+                if (!sapi.World.Claims.TryAccess(by, pos, EnumBlockAccessFlags.Use)) return;
+                be = sapi.World.BlockAccessor.GetBlockEntity(pos) as BlockEntityBeacon;
+            }
+            if (be == null) return;
+            if (!Beacons.CanEdit(be.OwnerUid, be.GroupUids, by)) { Tell(by, "beacon-ui-readonly"); return; }
+            be.EnsureId();
+            be.RefreshOwnerGroups(by);
+            be.Configure(m.Name, m.IsPublic);
+            if (aboardShip != null && aboardCell != null)
+            {
+                aboardShip.Body.SetBlockEntityData(aboardCell.X, aboardCell.Y, aboardCell.Z, be.ExportNbt());
+                var w = aboardShip.Body.LocalToWorld(new Vec3d(aboardCell.X + 0.5, aboardCell.Y + 0.5, aboardCell.Z + 0.5));
+                double shaftRad = aboardShip.ShaftSpeedAt(aboardCell.X, aboardCell.Y - 1, aboardCell.Z, BlockFacing.UP);
+                bool powered = be.Power?.IsPowered == true || shaftRad >= 0.5;
+                Beacons.UpsertAboard(be.BeaconId, aboardShip.Body.Id, aboardCell, w, be.BeaconName, be.OwnerUid, be.GroupUids, be.IsPublic, powered);
+            }
+            else
+            {
+                Beacons.UpdateConfig(be.BeaconId, be.BeaconName, be.IsPublic, be.GroupUids);
+            }
+            Tell(by, "beacon-ui-saved");
+        }
+
+        void OpenReceiverFor(IServerPlayer by, Ship ship)
+        {
+            if (by == null || ship == null || !ship.HasReceiver || Beacons == null) return;
+            var entries = Beacons.ListAudible(ship, by.PlayerUID, BeaconRegistry.GroupsOf(by), sapi.World.SeaLevel);
+            var f = ship.Forward;
+            float headDeg = (float)GameMath.Mod(Math.Atan2(f.X, -f.Z) * GameMath.RAD2DEG, 360.0);
+            net.SendPacket(new OpenReceiverUi
+            {
+                ShipId = ship.Body.Id.ToString(),
+                TunedId = ship.NavBeaconId == Guid.Empty ? "" : ship.NavBeaconId.ToString("N"),
+                VorMode = ship.NavVorMode,
+                CourseDeg = (float)ship.NavCourseDeg,
+                HeadingDeg = headDeg,
+                Entries = entries
+            }, by);
+        }
+
+        public void HandleTuneReceiver(IServerPlayer by, TuneReceiver m)
+        {
+            if (by == null || m == null || Beacons == null) return;
+            if (!Guid.TryParse(m.ShipId, out var sid) || Get(sid) is not { } ship || !ship.HasReceiver) return;
+            if (ship.Helmsman != by.PlayerUID && (ship.ReceiverCell == null || Away(by, ship, ship.ReceiverCell) > by.WorldData.PickingRange + 3.0)) return;
+            float course = float.IsFinite(m.CourseDeg) ? m.CourseDeg : 0f;
+            if (string.IsNullOrEmpty(m.TunedId))
+            {
+                ship.SetNav(Guid.Empty, m.VorMode, course, "");
+                Tell(by, "receiver-ui-cleared");
+            }
+            else
+            {
+                if (!Guid.TryParse(m.TunedId, out var bid) || !Beacons.TryGet(bid, out var rec) || rec.BodyId == ship.Body.Id || !Beacons.CanHear(rec, by.PlayerUID, BeaconRegistry.GroupsOf(by)))
+                {
+                    Tell(by, "receiver-ui-denied");
+                    return;
+                }
+                bool alreadyTuned = bid == ship.NavBeaconId;
+                if (!alreadyTuned)
+                {
+                    double dx = rec.X - ship.Body.Position.X, dz = rec.Z - ship.Body.Position.Z;
+                    double dist = Math.Sqrt(dx * dx + dz * dz);
+                    double maxRange = BeaconMath.MaxRange(rec.Y, ship.Body.Position.Y, sapi.World.SeaLevel);
+                    if (!rec.Powered || dist > maxRange)
+                    {
+                        Tell(by, "receiver-ui-denied");
+                        return;
+                    }
+                }
+                ship.SetNav(bid, m.VorMode, course, rec.Name, rec.IsPublic, rec.OwnerUid, rec.GroupUids);
+                Tell(by, "receiver-ui-tuned", rec.Name);
+            }
+            if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+        }
+
         internal bool NotifyAnchorDrag(Ship ship, long nowMs, IEnumerable<IServerPlayer> players)
         {
             if (ship == null || !ship.AnchorDragging) return false;
@@ -603,6 +790,7 @@ namespace HorizonsHulls
             Blades();
             long nowMs = sapi.World.ElapsedMilliseconds;
             StepAlarms(dt, nowMs / 1000.0);
+            Beacons?.Step(alarmShipsBuf, sapi.World.BlockAccessor, atlas);
             if (lastDragWarn.Count > 0)
                 foreach (var id in lastDragWarn.Keys.ToList())
                     if (!ships.ContainsKey(id)) lastDragWarn.Remove(id);
@@ -624,6 +812,7 @@ namespace HorizonsHulls
 
         void SendStatus(IServerPlayer p, Ship ship)
         {
+            var nav = Beacons != null ? Beacons.EvaluateNav(ship, p.PlayerUID, BeaconRegistry.GroupsOf(p), sapi.World.SeaLevel) : BeaconNavResult.Empty;
             net.SendPacket(new HelmStatus
             {
                 Steering = ship.Helmsman == p.PlayerUID, Watching = ship.Helmsman != p.PlayerUID, Ship = ship.Body.Id.ToString(), Speed = (float)ship.Speed, Climb = (float)ship.Body.LinearVelocity.Y,
@@ -634,7 +823,8 @@ namespace HorizonsHulls
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (double.IsNaN(ship.HeldHeight) ? 0 : Holds.Height), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius,
-                AlarmLevel = (int)ship.Alarm.Level, AlarmText = ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced
+                AlarmLevel = (int)ship.Alarm.Level, AlarmText = ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
+                HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom
             }, p);
         }
 

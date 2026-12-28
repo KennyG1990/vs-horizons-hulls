@@ -1,0 +1,69 @@
+{
+ "code": "beacon",
+ "class": "HorizonsHulls.Beacon",
+ "entityClass": "HorizonsHulls.Beacon",
+ "entityBehaviors": [
+  {
+   "name": "HorizonsHulls.BeaconPower"
+  }
+ ],
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 3.0,
+ "maxstacksize": 4,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/anvil",
+  "hit": "game:block/anvil",
+  "walk": "game:walk/stone",
+  "break": "game:block/anvil"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "shape": {
+  "base": "block/beacon"
+ },
+ "attributes": {
+  "atlasMass": 35,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-beacon-use-title",
+     "text": "horizonshulls:hb-beacon-use-text"
+    }
+   ]
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "collisionSelectionBox": {
+  "x1": 0.15,
+  "y1": 0,
+  "z1": 0.15,
+  "x2": 0.85,
+  "y2": 1.0,
+  "z2": 0.85
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "beacon"
+  }
+ ]
+}
