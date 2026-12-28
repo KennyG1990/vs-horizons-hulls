@@ -1,6 +1,6 @@
 # Blades and wings you shape yourself
 
-Requested on 2026-12-26: "I want people to be able to build their own airfoil, like your own wing, and then slap that thing onto whatever the fuck you want. [...] They can make a rotor or a propeller or a wing as long and wide as they want, but it should mean something." Steps 1 to 5 below are built. Pitch from the helm comes next.
+Players can build and mount wings, rotors and propellers. Span and width must affect performance. Steps 1 to 5 below are built. Pitch from the helm comes next.
 
 **Goal:** a player works a blade out of wood, puts it on a hub, a nacelle or the hull, and it does what a blade of that shape does. No list of finished propellers. One kind of part, many uses.
 

@@ -1,6 +1,6 @@
 """Puts the whole trailer together in Director: g.py FILMDIR [voice]"""
 import json,sys,os,glob; sys.path.insert(0,sys.argv[1]); import dir as D
-W="G:/DEV_ENV/projects/Mods/Vintage Story/vs-horizons-hulls/run/film/"; sys.path.insert(0,W); import cut, titles
+W=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "run", "film", ""); sys.path.insert(0,W); import cut, titles
 d=D.Director(); slug="build-the-sky-vintage-story"
 def ok(r,what):
     if r.startswith("ERROR") or '"error"' in r[:300]: print("!!",what,r[:400])
