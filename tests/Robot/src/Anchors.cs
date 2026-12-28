@@ -213,13 +213,13 @@ namespace HullsRobot
                 Clear();
             }
 
-            // ------------------------------------------------------------ 4. Wall (> 8 blocks) stays fixed as a tie-down ring
+            // ------------------------------------------------------------ 4. Wall (> 64 blocks) stays fixed as a tie-down ring
             {
-                // Build a 4x3 (12 blocks > 8) granite wall and bolt an iron ring to it
-                for (int x = 0; x < 4; x++)
-                    for (int y = 2; y < 5; y++)
-                        ba.SetBlock(GraniteId, At(122 + x, -6).UpCopy(y));
-                var wallRing = At(123, -5).UpCopy(3);
+                // Build a 9x8 (72 blocks > 64) granite wall and bolt an iron ring to it
+                for (int x = 0; x < 9; x++)
+                    for (int y = 2; y < 10; y++)
+                        ba.SetBlock(GraniteId, At(116 + x, -6).UpCopy(y));
+                var wallRing = At(120, -5).UpCopy(3);
                 ba.SetBlock(RingId("south"), wallRing);
                 // Tie a chain to an anchor body pulling 15 kN horizontally on the wall ring
                 var tugBody = atlas.CreateBody("tugger", new Vec3d(wallRing.X + .5, wallRing.Y + .5, wallRing.Z + 6.0));
@@ -235,10 +235,10 @@ namespace HullsRobot
                 rBlock.OnBlockInteractStart(sapi.World, who.Player, new BlockSelection { Position = wallRing, Face = BlockFacing.SOUTH });
                 who.Body.Controls.ShiftKey = false;
                 bool refusedCast = atlas.GetAllBodies().Count == 1 && ba.GetBlock(wallRing) is BlockRing;
-                Check("an iron ring bolted to a >8-block wall stays fixed under load and refuses cast-off",
+                Check("an iron ring bolted to a >64-block wall stays fixed under load and refuses cast-off",
                     wallStillSolid && refusedCast,
                     $"bodies={atlas.GetAllBodies().Count}, blockStillRing={ba.GetBlock(wallRing) is BlockRing}");
-                Scrub(121, 126, 2, 6, -7, -4);
+                Scrub(115, 126, 2, 11, -7, -4);
                 Clear();
             }
 
@@ -364,7 +364,7 @@ namespace HullsRobot
                         parted = true;
                         tagsClean = ancBody.Tags.ContainsKey("atlasLoose") && !ancBody.Tags.ContainsKey(Ship.BowTag) && !ancBody.Tags.ContainsKey(Ship.AnchorTag);
                         if (gripProp != null) partedAncGrip = (double)gripProp.GetValue(ancBody);
-                        if (hitAt < 0 && ancBody.OnGround) hitAt = clock;
+                        if (hitAt < 0 && ancBody.OnGround && ancBody.Position.Y < h.Surface - 2) hitAt = clock;
                         if (hitAt >= 0 && !brakedBow && clock - hitAt >= 0.30) { brakedBow = true; winch?.Brake(true); break; }
                     }
                     else if (parted) break;
