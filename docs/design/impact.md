@@ -24,4 +24,4 @@
 - **Layer-0 Dependency — [Atlas Core — Movable & Articulated Grid Physics Engine](https://github.com/KennyG1990/vs-atlas-core):** All walkable hulls, pivoting carriage front bogies, live elk/horse draft hitches, hinged gangplanks, airship gimbal frames, and carriage-on-ferry nested transfers consume Atlas Core's physics & joint API cleanly rather than duplicating custom Harmony collision code.
 - **With `Watershed`:** Lock gates, dredged river channels, and seasonal floods directly govern which rivers barges can navigate year-round vs only during spring melt.
 - **With `Iron & Axle`:** Dockside mechanical gantry cranes, minecart-to-barge tipplers, and steam paddle-wheel retrofits link factories cleanly to coastlines.
-- **With `Edge & Sinew`:** Narrow companionways, swaying decks, and shipboard crossbows/harpoons create unforgettable close-quarters naval boarding defense.
+- **With `Fang & Forge`:** Narrow companionways, swaying decks, and shipboard crossbows/harpoons create unforgettable close-quarters naval boarding defense.
