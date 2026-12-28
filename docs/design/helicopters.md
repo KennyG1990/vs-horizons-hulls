@@ -1,5 +1,6 @@
 # Real helicopters: single-rotor and tandem Chinook
 
+Requested on 2026-12-27 (approved as queued spec to build after current backlog): build both a **true single-main-rotor helicopter** (with a counter-thrust tail rotor) and a **twin-rotor counter-rotating tandem helicopter** (Chinook-style), with real blade flapping, gyroscopic precession, full collective/cyclic/pedal flight controls, modular mechanical drivetrain parts (drive shafts, directional/reversing gearboxes, freewheel clutches), and heavy-lift helicopter gameplay — with **server performance as top priority** and **strict role balance against hot-air airships**.
 
 Builds directly on [Blades and wings you shape yourself](blades-you-shape.md) and [Controls that stay put, and holds](flight-controls.md). Existing airships, balloons, boats, coaxial rigs, and quad-rotors stay 100% compatible.
 
