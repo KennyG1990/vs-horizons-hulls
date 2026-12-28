@@ -18,19 +18,63 @@ namespace HorizonsHulls.Overview
 
         public static Balance Of(IAtlasPhysicsApi atlas, Ship ship)
         {
-            var hull = ship.Body; var t = new Tackle(); var number = new Dictionary<Guid, int> { [hull.Id] = -1 }; var ropes = atlas.Ropes; var pulls = new List<(Guid On, double Kg, Vec3d At)>();
+            var hull = ship.Body; var t = new Tackle(); var number = new Dictionary<Guid, int> { [hull.Id] = -1 }; var ropes = atlas.Ropes;
             foreach (var b in ship.Balloons) { number[b.Id] = t.Parts.Count; t.Parts.Add(new RigPart(b, hull)); } t.Balloons = t.Parts.Count;
             // What hangs from her: free, and from nothing else, it weighs what it weighs, however it swings. Resting on something it counts with what it really pulls.
             static bool Leads(RopeEnd e, Guid to) => e.Tie == RopeTie.Body && e.BodyId == to;
+            // Hoist ropes leading from the hull to a free end that may carry a lifting hook with sling legs.
+            var hullHooks = new Dictionary<(Guid RopeId, bool EndB), (IRope Parent, RopeEnd HullEnd)>();
+            foreach (var r in ropes)
+            {
+                if (Leads(r.A, hull.Id) && r.B.Tie == RopeTie.Loose) hullHooks[(r.Id, true)] = (r, r.A);
+                else if (Leads(r.B, hull.Id) && r.A.Tie == RopeTie.Loose) hullHooks[(r.Id, false)] = (r, r.B);
+            }
+            bool LeadsHullOrHook(RopeEnd e, out (IRope Parent, RopeEnd HullEnd) hook)
+            {
+                hook = default;
+                if (Leads(e, hull.Id)) return true;
+                return e.Tie == RopeTie.Hook && hullHooks.TryGetValue((e.HookRopeId, e.HookEndB), out hook);
+            }
+            // Direct-slung bodies (tied directly to the hull or a hull-mounted BlockHook).
             foreach (var r in ropes) foreach (var (here, there) in new[] { (r.A, r.B), (r.B, r.A) })
             {
                 if (!Leads(here, hull.Id) || there.Tie != RopeTie.Body || number.ContainsKey(there.BodyId) || atlas.GetBody(there.BodyId) is not { IsAnchored: false, OnGround: false, SubmergedBlocks: <= 0 } other || other.Bags.Count > 0) continue;
                 if (ropes.Any(q => Leads(q.A, other.Id) && q.B.Tie != RopeTie.Loose && !Leads(q.B, hull.Id) || Leads(q.B, other.Id) && q.A.Tie != RopeTie.Loose && !Leads(q.A, hull.Id))) continue;
                 number[other.Id] = t.Parts.Count; t.Parts.Add(new RigPart(other, hull));
+                foreach (var (kg, local) in atlas.RidersOn(other.Id)) t.Loads.Add((kg, t.Parts[number[other.Id]].Into(local)));
+            }
+            // Hook-slung bodies (hanging via 1..4 sling ropes from a hoist rope's lifting hook below the hull).
+            var accountedHoists = new HashSet<Guid>();
+            var accountedSlings = new HashSet<Guid>();
+            var hookBodies = new HashSet<Guid>();
+            foreach (var r in ropes) foreach (var (here, there) in new[] { (r.A, r.B), (r.B, r.A) })
+            {
+                if (here.Tie != RopeTie.Hook || !hullHooks.TryGetValue((here.HookRopeId, here.HookEndB), out var hk)) continue;
+                if (there.Tie != RopeTie.Body || number.ContainsKey(there.BodyId) || hookBodies.Contains(there.BodyId)) continue;
+                if (atlas.GetBody(there.BodyId) is not { IsAnchored: false, OnGround: false, SubmergedBlocks: <= 0 } other || other.Bags.Count > 0) continue;
+                // Only count full static weight when every non-loose rope on the load leads back to this hull / its hooks.
+                if (ropes.Any(q => (Leads(q.A, other.Id) && q.B.Tie != RopeTie.Loose && !LeadsHullOrHook(q.B, out _)) || (Leads(q.B, other.Id) && q.A.Tie != RopeTie.Loose && !LeadsHullOrHook(q.A, out _)))) continue;
+                hookBodies.Add(other.Id);
+                double loadKg = other.Mass + atlas.RidersOn(other.Id).Sum(x => x.Kg);
+                var atHull = hk.HullEnd.At;
+                t.Loads.Add((loadKg, atHull));
+                if (accountedHoists.Add(hk.Parent.Id))
+                    t.Loads.Add((hk.Parent.Length * hk.Parent.Spec.KgPerBlock + 25.0, atHull));
+                foreach (var q in ropes)
+                {
+                    if ((Leads(q.A, other.Id) && LeadsHullOrHook(q.B, out var hk2)) || (Leads(q.B, other.Id) && LeadsHullOrHook(q.A, out hk2)))
+                    {
+                        var qAt = hk2.Parent != null ? hk2.HullEnd.At : (Leads(q.A, hull.Id) ? q.A.At : q.B.At);
+                        if (accountedSlings.Add(q.Id)) t.Loads.Add((q.Length * q.Spec.KgPerBlock, qAt));
+                        if (hk2.Parent != null && accountedHoists.Add(hk2.Parent.Id))
+                            t.Loads.Add((hk2.Parent.Length * hk2.Parent.Spec.KgPerBlock + 25.0, hk2.HullEnd.At));
+                    }
+                }
             }
             Vec3d In(RopeEnd e, int n) => n < 0 ? e.At : t.Parts[n].Into(e.At);
             foreach (var r in ropes)
             {
+                if (accountedHoists.Contains(r.Id) || accountedSlings.Contains(r.Id)) continue;
                 int Of(RopeEnd e) => e.Tie == RopeTie.Body && number.TryGetValue(e.BodyId, out int n) ? n : -2; int a = Of(r.A), b = Of(r.B); double half = r.Length * r.Spec.KgPerBlock * .5;
                 if (a >= -1 && b >= -1) { t.Loads.Add((half, In(r.A, a))); t.Loads.Add((half, In(r.B, b))); if (a != b) t.Ropes.Add(new RigRope { A = a, B = b, AtA = r.A.At, AtB = r.B.At, Length = r.Length, Spec = r.Spec }); continue; }        // each end carries half of the rope itself
                 if (a < -1 && b < -1) continue; var (own, far, n, end) = a >= -1 ? (r.A, r.B, a, 0.0) : (r.B, r.A, b, 1.0);
