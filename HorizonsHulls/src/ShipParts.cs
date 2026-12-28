@@ -137,5 +137,8 @@ namespace HorizonsHulls
         [ProtoMember(43)] public float Shakes;
         [ProtoMember(44)] public bool HasBalloon;
         [ProtoMember(45)] public bool Berthed;
+        [ProtoMember(46)] public int AlarmLevel;
+        [ProtoMember(47)] public string AlarmText;
+        [ProtoMember(48)] public bool AlarmSilenced;
     }
 }

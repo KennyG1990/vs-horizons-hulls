@@ -84,7 +84,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -292,7 +292,14 @@ namespace HorizonsHulls
                 bool changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
                 (back, climb, row, wasUp, wasDown) = (b, c, r, up, down);
                 if (changed) Send(m);
-                hud.Show(dials ? (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : Dials(), dials, dials ? board.Takes : 0);
+                string alarmLine = "";
+                if (!dials && status.AlarmLevel > 0 && !string.IsNullOrEmpty(status.AlarmText))
+                {
+                    string bodyText = status.AlarmSilenced ? L("alarm-muted-tag", status.AlarmText) : status.AlarmText;
+                    string prefixKey = status.AlarmLevel >= 3 ? "alarm-prefix-danger" : status.AlarmLevel == 2 ? "alarm-prefix-caution" : "alarm-prefix-notice";
+                    alarmLine = L(prefixKey, bodyText) + "\n";
+                }
+                hud.Show(dials ? (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
             atHelm = back = false;
@@ -325,8 +332,8 @@ namespace HorizonsHulls
         public ShipHud(ICoreClientAPI capi) : base(capi) => Build();
         void Build()
         {
-            var text = ElementBounds.Fixed(0, 0, wide, 78);
-            var box = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, low && wide > 800 ? -92 : -130, wide, 78);
+            var text = ElementBounds.Fixed(0, 0, wide, 96);
+            var box = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, low && wide > 800 ? -92 : -148, wide, 96);
             SingleComposer?.Dispose();
             SingleComposer = capi.Gui.CreateCompo("horizonshulls-hud", box)
                 .AddDynamicText("", CairoFont.WhiteSmallText().WithOrientation(EnumTextOrientation.Center).WithStroke(new double[] { 0, 0, 0, 0.8 }, 2), text, "line").Compose();

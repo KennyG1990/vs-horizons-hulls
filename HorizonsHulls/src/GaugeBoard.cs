@@ -285,6 +285,35 @@ namespace HorizonsHulls
             }
             var lamp = Art("lamp", 10, 10, (c, w, _) => GaugeArt.Dot(c, w / 2, w / 2, w * .42, GaugeArt.White));
             for (int i = 0; i < lamps.Length; i++) Put(lamp, i * Wide / 4 + 1, High - 12, 10, 10, 53, 0, (s.On & lamps[i]) == 0 ? GaugeArt.LampOff : (s.Failing & lamps[i]) != 0 ? GaugeArt.LampBad : GaugeArt.LampOn);
+            if (s.AlarmLevel > 0 && !string.IsNullOrEmpty(s.AlarmText))
+            {
+                // Crew alerting annunciator bar (flips below board if dragged near top of screen, and shrinks text to fit compact 2-dial width).
+                var fillTex = Art("fill", 4, 4, (c, w, h) => { c.SetSourceRGBA(1, 1, 1, 1); c.Paint(); });
+                double by = top - (Pad + 24) * scale >= 2 ? -Pad - 24 : High + Pad + 3;
+                bool pulse = s.AlarmLevel >= 3 && !s.AlarmSilenced && ((capi.ElapsedMilliseconds / 350) & 1) == 0;
+                Vec4f bg = s.AlarmSilenced ? alarmMuted
+                    : s.AlarmLevel >= 3 ? (pulse ? alarmRedHi : alarmRed)
+                    : s.AlarmLevel == 2 ? alarmYellow
+                    : alarmNotice;
+                double barW = Wide + 2 * Pad;
+                Put(fillTex, -Pad, by, barW, 21, 55, 0, bg);
+                string tag = s.AlarmSilenced ? HelmClient.L("alarm-muted-tag", s.AlarmText) : s.AlarmText;
+                var tex = Words(tag, 10.5, false);
+                if (tex != null)
+                {
+                    double maxPx = (barW - 8) * scale;
+                    float drawW = tex.Width, drawH = tex.Height;
+                    if (drawW > maxPx && drawW > 1)
+                    {
+                        float ratio = (float)(maxPx / drawW);
+                        drawW *= ratio;
+                        drawH *= ratio;
+                    }
+                    float tx = left + (float)((Wide / 2) * scale) - drawW * 0.5f;
+                    float ty = top + (float)((by + 10.5) * scale) - drawH * 0.5f;
+                    capi.Render.Render2DTexturePremultipliedAlpha(tex.TextureId, tx, ty, drawW, drawH, 56);
+                }
+            }
             double took = watch.Elapsed.TotalMilliseconds;
             if (painted) Painting = Math.Max(Painting, took); else Cost += (took - Cost) * .02;
             painted = false;
@@ -352,6 +381,7 @@ namespace HorizonsHulls
             Say(say, BarLeft + BarWide + 6, y, false, 0);
         }
         static readonly Vec4f brass = new(.62f, .47f, .27f, 1), warm = new(.85f, .45f, .15f, 1), bad = new(.7f, .2f, .15f, 1);
+        static readonly Vec4f alarmNotice = new(.22f, .20f, .16f, .92f), alarmYellow = new(.68f, .50f, .08f, .94f), alarmRed = new(.72f, .12f, .10f, .95f), alarmRedHi = new(.90f, .18f, .14f, .98f), alarmMuted = new(.30f, .28f, .25f, .88f);
 
         // ------------------------------------------------------------ dragging
 

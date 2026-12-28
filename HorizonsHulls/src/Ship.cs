@@ -54,6 +54,7 @@ namespace HorizonsHulls
         string set = "";
         public readonly Steersman Man;
         public readonly Voyage Trip;
+        public readonly ShipAlarm Alarm;
         readonly Dictionary<string, (double Speed, double Angle)> shafts = new();
         (Vec3d At, double Rope)? anchor;
 
@@ -62,12 +63,16 @@ namespace HorizonsHulls
         public Shafts Drive { get; private set; } = new();
         List<BlockPos> burners = new(), rudders = new();
         List<(BlockPos At, double Share)> sails = new();
-        BlockPos capstanAt, helmCell;
-        double length = 10;
+        BlockPos capstanAt, helmCell, alarmCell;
+        double length = 10, hullWidth = 5, topRelKeel = 4;
         int low;
         /// <summary>From the middle of its weight down to its lowest plank.</summary>
         public double Keel => Body.LocalCenterOfMass.Y - low;
         public double Low => low;
+        public double HullHalfLength => length * 0.5;
+        public double HullHalfWidth => hullWidth * 0.5;
+        public double HullHalfSpan => Math.Max(length, hullWidth) * 0.5;
+        public double TopRelKeel => topRelKeel;
         /// <summary>Local deck walking height (feet Y of capstan/helm).</summary>
         public int DeckY => (capstanAt ?? helmCell)?.Y ?? (low + 1);
         public bool Berthed => Trip.ActiveBerth;
@@ -127,6 +132,7 @@ namespace HorizonsHulls
             }
             Man = new Steersman(this);
             Trip = new Voyage(this);
+            Alarm = new ShipAlarm(this);
             Look(); version = -1;          // wings are measured from the live blocks, which only the first step can reach
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
             if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
@@ -239,6 +245,9 @@ namespace HorizonsHulls
         public double RudderFlow { get; private set; }
         public bool HasSteersman { get; private set; }
         public bool HasBoard { get; private set; }
+        public bool HasAlarm => alarmCell != null;
+        public Vec3d AlarmWorldPos => alarmCell != null ? Body.LocalToWorld(Middle(alarmCell)) : Body.Position;
+        internal int PropulsionCount => Drive.All.Sum(s => s.Propellers.Count + s.Rotors.Count);
         /// <summary>The height it keeps, measured at the keel, or not a number while it climbs, sinks or lies still.</summary>
         public double HeldHeight => Flying ? hold : double.NaN;
         /// <summary>How warm the air in the bag has to be to carry the ship.</summary>
@@ -254,13 +263,16 @@ namespace HorizonsHulls
             version = Body.BlocksVersion;
             var cells = Body.GetBlockPositions();
             Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt);
-            burners = new(); rudders = new(); sails = new(); capstanAt = helmCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
-            int lo = int.MaxValue, hi = int.MinValue;
+            burners = new(); rudders = new(); sails = new(); capstanAt = helmCell = alarmCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
+            int lo = int.MaxValue, hi = int.MinValue, alo = int.MaxValue, ahi = int.MinValue, yHi = int.MinValue;
             low = cells.Count == 0 ? 0 : cells.Min(p => p.Y);
             foreach (var p in cells)
             {
                 int along = Bow.Axis == EnumAxis.X ? p.X : p.Z;
+                int across = Bow.Axis == EnumAxis.X ? p.Z : p.X;
                 lo = Math.Min(lo, along); hi = Math.Max(hi, along);
+                alo = Math.Min(alo, across); ahi = Math.Max(ahi, across);
+                if (p.Y > yHi) yHi = p.Y;
                 string c = Body.GetBlockCode(p.X, p.Y, p.Z);
                 if (c == null || !c.StartsWith("horizonshulls:")) continue;
                 if (c.StartsWith("horizonshulls:burner")) burners.Add(p);
@@ -270,6 +282,7 @@ namespace HorizonsHulls
                 else if (c.StartsWith("horizonshulls:helm-")) helmCell = p;
                 else if (c.StartsWith("horizonshulls:steersman")) HasSteersman = true;
                 else if (c.StartsWith("horizonshulls:instruments")) HasBoard = true;
+                else if (c.StartsWith("horizonshulls:alarmbell")) alarmCell = p;
                 else if (c.StartsWith("horizonshulls:wingroot-")) { roots.Add(p); smooth.Add((p.X, p.Y, p.Z)); }
                 else if (c.StartsWith("horizonshulls:stubwing-") || c.StartsWith("horizonshulls:nacelle-")) smooth.Add((p.X, p.Y, p.Z));
             }
@@ -283,7 +296,9 @@ namespace HorizonsHulls
                 foreach (var k in bagBounds.Keys.Where(k => !liveBags.Contains(k)).ToList()) bagBounds.Remove(k);
                 foreach (var k in bagKeep.Keys.Where(k => !liveBags.Contains(k)).ToList()) bagKeep.Remove(k);
             }
-            length = Math.Max(1, hi - lo + 1);
+            length = cells.Count == 0 ? 1 : Math.Max(1, hi - lo + 1);
+            hullWidth = cells.Count == 0 ? 1 : Math.Max(1, ahi - alo + 1);
+            topRelKeel = cells.Count == 0 ? 2 : Math.Max(2, yHi + 1 - low);
         }
 
         internal void RefreshDrive() => version = -1;
