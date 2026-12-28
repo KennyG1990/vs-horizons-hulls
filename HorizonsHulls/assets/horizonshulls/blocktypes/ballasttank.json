@@ -1,0 +1,71 @@
+{
+ "code": "ballasttank",
+ "class": "HorizonsHulls.BallastTank",
+ "entityClass": "HorizonsHulls.BallastTankEntity",
+ "sidesolid": {
+  "all": true
+ },
+ "sideopaque": {
+  "all": true
+ },
+ "sideao": {
+  "all": true
+ },
+ "rainPermeable": false,
+ "lightAbsorption": 99,
+ "replaceable": 900,
+ "resistance": 4.5,
+ "maxstacksize": 8,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "shape": {
+  "base": "block/ballasttank"
+ },
+ "attributes": {
+  "canChisel": false,
+  "atlasMass": 120,
+  "atlasCrushDepth": 120,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-ballasttank-use-title",
+     "text": "horizonshulls:hb-ballasttank-use-text"
+    }
+   ]
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*"
+  ],
+  "mechanics": [
+   "*"
+  ]
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "ballasttank"
+  }
+ ],
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 0.95,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ }
+}

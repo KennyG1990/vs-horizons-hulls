@@ -1,0 +1,127 @@
+{
+ "code": "hatch",
+ "class": "HorizonsHulls.Hatch",
+ "sidesolidByType": {
+  "*-closed": {
+   "up": true,
+   "down": true,
+   "horizontals": false
+  },
+  "*-open": {
+   "all": false
+  }
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeableByType": {
+  "*-closed": false,
+  "*-open": true
+ },
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 4.0,
+ "maxstacksize": 8,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "variantgroups": [
+  {
+   "code": "state",
+   "states": [
+    "closed",
+    "open"
+   ]
+  }
+ ],
+ "shapeByType": {
+  "*-closed": {
+   "base": "block/hatch-closed"
+  },
+  "*-open": {
+   "base": "block/hatch-open"
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*-closed"
+  ],
+  "mechanics": [
+   "*-closed"
+  ]
+ },
+ "collisionSelectionBoxByType": {
+  "*-closed": {
+   "x1": 0.0,
+   "y1": 0.75,
+   "z1": 0.0,
+   "x2": 1.0,
+   "y2": 1.0,
+   "z2": 1.0
+  },
+  "*-open": {
+   "x1": 0.0,
+   "y1": 0.75,
+   "z1": 0.0,
+   "x2": 0.16,
+   "y2": 1.0,
+   "z2": 1.0
+  }
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 0.95,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ },
+ "attributesByType": {
+  "*-closed": {
+   "atlasMass": 45,
+   "atlasCrushDepth": 120,
+   "atlasWatertight": true,
+   "handbook": {
+    "groupBy": [
+     "hatch-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-hatch-use-title",
+      "text": "horizonshulls:hb-hatch-use-text"
+     }
+    ]
+   }
+  },
+  "*-open": {
+   "atlasMass": 45,
+   "atlasCrushDepth": 120,
+   "atlasWatertight": false,
+   "handbook": {
+    "groupBy": [
+     "hatch-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-hatch-use-title",
+      "text": "horizonshulls:hb-hatch-use-text"
+     }
+    ]
+   }
+  }
+ }
+}

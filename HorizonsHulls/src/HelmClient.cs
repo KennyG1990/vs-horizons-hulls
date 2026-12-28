@@ -90,7 +90,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot", "ballastpump", "hatch" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -209,7 +209,12 @@ namespace HorizonsHulls
             string nav = NavLine(s);
             if (!string.IsNullOrEmpty(nav)) line.Add(nav);
             text += string.Join("   ·   ", line);
-            if (!s.CanFly) return text;
+            if (!s.CanFly)
+            {
+                if (!s.CanDive) return text;
+                string limit = s.CrushDepth > 0 ? "   ·   " + L("hud-sub-crush", Num(s.CrushDepth, "0")) : "";
+                return text + "\n" + L("hud-sub", Num(s.Depth, "0.0"), Num(s.BallastShare * 100, "0"), Num(s.CabinAir * 100, "0")) + limit;
+            }
             string rotors = s.MostRotors > 0 ? "\n" + L(s.Shakes > .3 ? "hud-shakes" : "hud-rotors", Num(s.Rotors), Num(s.MostRotors), Num(s.Shakes * 100, "0")) : "";
             if (!s.HasBalloon && s.MostRotors <= 0 && s.HasWings)
             {
@@ -224,7 +229,7 @@ namespace HorizonsHulls
         /// <summary>How far above the sea the balloon can just carry the ship when it is as hot as it gets. Up there the air is thinner. Rounded to ten blocks, since the weather has a say in it too.</summary>
         double Highest(HelmStatus s) => Body == null || s.Weight <= 0 ? 0 : Math.Round(Math.Max(0, s.KeelAt(Body) - capi.World.SeaLevel + AtlasCore.Physics.Air.Climbs(s.MostLift / s.Weight, s.Outside, 120, Body.Position.Y, capi.World.BlockAccessor.MapSizeY, s.Warmer)) / 10) * 10;
 
-        string Keys(HelmStatus s) => Together(L(s.CanFly ? "hud-keys-air" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power"), Name("toolmodeselect")));
+        string Keys(HelmStatus s) => Together(L(s.CanFly ? "hud-keys-air" : s.CanDive ? "hud-keys-sub" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power"), Name("toolmodeselect")));
         /// <summary>Where the line is too long for the screen it breaks between two keys, not within one.</summary>
         static string Together(string line) => string.Join("\u00a0\u00a0\u00a0·   ", line.Split("   ·   ").Select(part => part.Replace(' ', '\u00a0')));
 
@@ -301,7 +306,7 @@ namespace HorizonsHulls
                     b = down && (back || !wasDown && status.Sails < 0.01);
                     if (b && !back) m.Sail = 0;
                 }
-                int c = !status.CanFly ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0), r = (left ? 1 : 0) - (right ? 1 : 0);
+                int c = !(status.CanFly || status.CanDive) ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0), r = (left ? 1 : 0) - (right ? 1 : 0);
                 bool changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
                 (back, climb, row, wasUp, wasDown) = (b, c, r, up, down);
                 if (changed) Send(m);

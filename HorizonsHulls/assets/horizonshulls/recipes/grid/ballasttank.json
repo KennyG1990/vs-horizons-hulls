@@ -1,0 +1,59 @@
+{
+ "ingredientPattern": "H_S,MPM,MNM",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "S": {
+   "type": "item",
+   "tags": [
+    "tool-saw"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "P": {
+   "type": "item",
+   "code": "game:plank-*",
+   "quantity": 2
+  },
+  "M": {
+   "type": "item",
+   "code": "game:metalplate-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ]
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ],
+   "quantity": 2
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "ballasttank"
+ }
+}

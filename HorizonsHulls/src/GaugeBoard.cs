@@ -65,7 +65,7 @@ namespace HorizonsHulls
         int Columns => small ? 2 : 3;
         double Wide => Columns * Size + (Columns - 1) * Gap;
         double DialsHigh => Math.Ceiling(Shown.Length / (double)Columns) * (Head + Size + 4);
-        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? new[] { "rudder", "steam" } : !helm.Status.HasBalloon ? (helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "rotors", "lift" } : new[] { "rudder", "steam", "lift" }) : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift" } : new[] { "rudder", "steam", "heat", "lift" };
+        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? (helm.Status.CanDive ? new[] { "rudder", "steam", "ballast", "air" } : new[] { "rudder", "steam" }) : !helm.Status.HasBalloon ? (helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "rotors", "lift" } : new[] { "rudder", "steam", "lift" }) : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift" } : new[] { "rudder", "steam", "heat", "lift" };
         /// <summary>The bars it was laid out with. The game may draw it anew at any time, for another interface size, and by then the ship may be another one.</summary>
         string[] Rows = Array.Empty<string>(); int rows => Rows.Length;
         const double WindSize = 58;
@@ -409,6 +409,14 @@ namespace HorizonsHulls
                     Fill(0, GameMath.Clamp(s.Lift / top, 0, 1), !wingOnly && s.MostLift < s.Weight ? bad : brass);
                     Mark(s.Weight / top, false);
                     say = N(s.Lift, "0.0") + " / " + N(s.Weight, "0.0") + tons;
+                    break;
+                case "ballast":
+                    Fill(0, GameMath.Clamp(s.BallastShare, 0, 1), s.HullStrain >= 0.75 ? bad : brass);
+                    say = N(s.BallastShare * 100, "0") + "% · " + N(s.Depth, "0") + "m";
+                    break;
+                case "air":
+                    Fill(0, GameMath.Clamp(s.CabinAir, 0, 1), s.CabinAir <= 0.25 ? bad : brass);
+                    say = N(s.CabinAir * 100, "0") + "%";
                     break;
             }
             Say(say, BarLeft + BarWide + 6, y, false, 0);

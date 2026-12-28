@@ -1,0 +1,127 @@
+{
+ "code": "ballastpump",
+ "class": "HorizonsHulls.BallastPump",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 3.5,
+ "maxstacksize": 4,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "variantgroups": [
+  {
+   "code": "side",
+   "states": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ]
+  }
+ ],
+ "shapeByType": {
+  "*-north": {
+   "base": "block/ballastpump",
+   "rotateY": 0
+  },
+  "*-east": {
+   "base": "block/ballastpump",
+   "rotateY": 270
+  },
+  "*-south": {
+   "base": "block/ballastpump",
+   "rotateY": 180
+  },
+  "*-west": {
+   "base": "block/ballastpump",
+   "rotateY": 90
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*-north"
+  ],
+  "mechanics": [
+   "*-north"
+  ]
+ },
+ "collisionSelectionBoxByType": {
+  "*-north": {
+   "x1": 0.08,
+   "y1": 0.0,
+   "z1": 0.0,
+   "x2": 0.92,
+   "y2": 0.92,
+   "z2": 1.0,
+   "rotateY": 0
+  },
+  "*-east": {
+   "x1": 0.08,
+   "y1": 0.0,
+   "z1": 0.0,
+   "x2": 0.92,
+   "y2": 0.92,
+   "z2": 1.0,
+   "rotateY": 270
+  },
+  "*-south": {
+   "x1": 0.08,
+   "y1": 0.0,
+   "z1": 0.0,
+   "x2": 0.92,
+   "y2": 0.92,
+   "z2": 1.0,
+   "rotateY": 180
+  },
+  "*-west": {
+   "x1": 0.08,
+   "y1": 0.0,
+   "z1": 0.0,
+   "x2": 0.92,
+   "y2": 0.92,
+   "z2": 1.0,
+   "rotateY": 90
+  }
+ },
+ "guiTransform": {
+  "rotation": {
+   "x": -22.6,
+   "y": 30,
+   "z": 0
+  },
+  "scale": 0.95,
+  "origin": {
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  }
+ },
+ "attributes": {
+  "atlasMass": 65,
+  "atlasCrushDepth": 120,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-ballastpump-use-title",
+     "text": "horizonshulls:hb-ballastpump-use-text"
+    }
+   ]
+  }
+ }
+}

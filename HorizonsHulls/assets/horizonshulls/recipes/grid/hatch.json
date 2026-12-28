@@ -1,0 +1,68 @@
+{
+ "ingredientPattern": "H_C,MMM,NRN",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "C": {
+   "type": "item",
+   "tags": [
+    "tool-chisel"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "M": {
+   "type": "item",
+   "code": "game:metalplate-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ]
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel",
+    "brass"
+   ],
+   "quantity": 2
+  },
+  "R": {
+   "type": "item",
+   "code": "game:rod-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ]
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "hatch-closed"
+ }
+}

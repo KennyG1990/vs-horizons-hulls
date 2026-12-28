@@ -598,5 +598,35 @@
    "when": "villagersOff-horizonshulls",
    "isValue": "true"
   }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/ballasttank.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/ballastpump.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/hatch.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
  }
 ]

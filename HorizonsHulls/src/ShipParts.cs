@@ -154,5 +154,12 @@ namespace HorizonsHulls
         [ProtoMember(58)] public bool HasWings;
         [ProtoMember(59)] public bool HasFlaps;
         [ProtoMember(60)] public float Flaps;
+        [ProtoMember(61)] public bool CanDive;
+        [ProtoMember(62)] public bool Submerged;
+        [ProtoMember(63)] public float Depth;
+        [ProtoMember(64)] public float BallastShare;
+        [ProtoMember(65)] public float CabinAir;
+        [ProtoMember(66)] public float HullStrain;
+        [ProtoMember(67)] public float CrushDepth;
     }
 }

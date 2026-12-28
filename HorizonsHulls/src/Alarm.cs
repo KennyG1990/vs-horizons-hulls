@@ -20,7 +20,9 @@ namespace HorizonsHulls
         AnchorDrag = 6,
         RotorShake = 7,
         Damage = 8,
-        NoticeHold = 9
+        NoticeHold = 9,
+        Air = 10,
+        Crush = 11
     }
 
     /// <summary>
@@ -204,6 +206,19 @@ namespace HorizonsHulls
                 CheckLift(dt, v.Y, Consider);
             else
                 heavyFor = 0;
+
+            // 4b. Submarine cabin oxygen & hull crush pressure
+            if (ship.HasBallast || ship.CabinAir < 0.99 || ship.HullStrain >= 0.75)
+            {
+                if (ship.HullStrain >= 0.92)
+                    Consider(AlarmLevel.Danger, AlarmCause.Crush, 0.98, 0, "alarm-crush-danger");
+                else if (ship.HullStrain >= 0.75)
+                    Consider(AlarmLevel.Caution, AlarmCause.Crush, 0.78, 0, "alarm-crush-caution");
+                if (ship.CabinAir <= 0.10)
+                    Consider(AlarmLevel.Danger, AlarmCause.Air, 0.95, 0, "alarm-air-danger");
+                else if (ship.CabinAir <= 0.25)
+                    Consider(AlarmLevel.Caution, AlarmCause.Air, 0.70, 0, "alarm-air-caution");
+            }
 
             // 5. System cautions & notices (anchor drag, failing hold, rotor shake, damage, hold dropped)
             if (ship.AnchorDragging)
