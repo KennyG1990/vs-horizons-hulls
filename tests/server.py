@@ -39,6 +39,13 @@ def go(part, port):
     once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 280, out)
     if part == "k": once(data, port, env, ["/robot aloft"], "[robot] DONE", 40, out)
     if part == "dr5": once(data, port, env, ["/robot dr5b"], "[robot] DONE", 40, out)
+    if part == "dr11": once(data, port, env, ["/robot dr11b"], "[robot] DONE", 180, out)
+    if part == "zp": once(data, port, env, ["/robot zpb"], "[robot] DONE", 120, out)
+    if part == "bhr": once(data, port, env, ["/robot bhrb"], "[robot] DONE", 80, out)
+    if part == "noroper": once(data, port, env, ["/robot noroperb"], "[robot] DONE", 80, out)
+    if part == "wtr": once(data, port, env, ["/robot wtrb"], "[robot] DONE", 80, out)
+    if part == "mbr": once(data, port, env, ["/robot mbrb"], "[robot] DONE", 100, out)
+    if part == "ancr": once(data, port, env, ["/robot ancrb"], "[robot] DONE", 80, out)
     if part == "rb": once(data, port, env, ["/robot rbb"], "[robot] DONE", 40, out)
     if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
@@ -53,6 +60,6 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "na", "nb", "nc", "nd", "pl", "gr"]
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
         for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)

@@ -41,7 +41,148 @@ namespace HullsRobot
                 var at = s.Body.LocalToWorld(new Vec3d(.5, .5, .5)); var told = Person("mooring hand", 990051); bool laid = yard.LayUp(told.Player, s); yield return .2; if (!laid) { Log($"  {what}: cannot be laid up there, {lies}, told {told.Told.LastOrDefault()}"); if (Tilt(s.Body) < 25 && s.Balloons.Count == 1) Up(s, 12); continue; }
                 BlockPos cap = null; ba.WalkBlocks(at.AsBlockPos.AddCopy(-9, -5, -9), at.AsBlockPos.AddCopy(9, 5, 9), (b, bx, by, bz) => { if (b.Code?.ToString() == "horizonshulls:capstan") cap = new BlockPos(bx, by, bz, 0); }); int tied = atlas.Ropes.Count(r => r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World); ok = cap != null && yard.CastOff(null, cap, out s); if (!ok || s.Balloons.Count != 1) { Check($"{what}: launched again with its balloon", false, $"launched {ok}, capstan {cap}, balloons {s?.Balloons.Count}, {tied} of {ropes} ropes tied to blocks, now {string.Join(" ", atlas.Ropes.Select(r => $"{r.A.Tie}-{r.B.Tie}"))}, {lies}"); yield break; }
                 int torn = 0; bag = s.Balloons[0]; void Tore(IRope one, IRope two) { if (torn++ < 2) Log($"  TORE: strain {one.Strain:0.00} {two.Strain:0.00}, lengths {one.Length:0.00} {two.Length:0.00}, hull at {s.Body.Position.X - h.O.X:0.0} {s.Body.Position.Y - h.Surface:0.0} {s.Body.Position.Z - h.O.Z:0.0} moves {s.Body.LinearVelocity.Length():0.00} tilt {Tilt(s.Body):0.0}, balloon at {bag.Position.X - h.O.X:0.0} {bag.Position.Y - h.Surface:0.0} {bag.Position.Z - h.O.Z:0.0} moves {bag.LinearVelocity.Length():0.00} tilt {Tilt(bag):0.0}, air {s.Celsius:0}, lifts {s.Lift:0} of {s.Mass:0} kg"); } atlas.RopeBroke += Tore;
-                s.RaiseAnchor(); double y0 = s.Body.Position.Y; Up(s, 12); int longer = 0; for (; longer < 120 && s.Balloons.Count == 1 && s.Height(ba) <= 8; longer++) { s.Climb = 1; Run(1); } s.Climb = 0;      /* she may have slid off the rim first, or hang over the cliff: then it takes her longer */ atlas.RopeBroke -= Tore; lies = $"now {s.Body.BlockCount} blocks, {s.Body.Mass:0} kg, was " + lies; bool good = s.Balloons.Count == 1 && torn == 0 && s.Height(ba) > 8; /* off a rim she may slide down first, and climb from there */ if (what.StartsWith("balanced")) { Log($"  {what}: {torn} ropes torn, {s.Height(ba):0.0} up, {lies}"); if (s.Balloons.Count == 0) { Clear(); yield return .1; Room(); h.Airship(c, 1, 0, true); yard.CastOff(null, c.AddCopy(6, 1, 0), out s); s.RaiseAnchor(); Up(s, 12); } continue; } Check($"{what}: down, blocks, launched and up again", good, $"{torn} ropes torn, {s.Body.Position.Y - y0:0.0} higher, {s.Height(ba):0.0} above what is below, {longer} s longer, balloons {s.Balloons.Count}, {lies}"); if (!good && s.Balloons.Count == 0) { Clear(); yield return .1; Room(); h.Airship(c, 1, 0, true); yard.CastOff(null, c.AddCopy(6, 1, 0), out s); s.RaiseAnchor(); Up(s, 12); } went++; yield return .05;
+                s.RaiseAnchor(); double y0 = s.Body.Position.Y; Up(s, 12); int longer = 0; for (; longer < 120 && s.Balloons.Count == 1 && s.Height(ba) <= 8; longer++) { s.Climb = 1; Run(1); } s.Climb = 0;      /* she may have slid off the rim first, or hang over the cliff: then it takes her longer */ atlas.RopeBroke -= Tore; lies = $"now {s.Body.BlockCount} blocks, {s.Body.Mass:0} kg, was " + lies; bool good = s.Balloons.Count == 1 && torn == 0 && s.Height(ba) > 8 && s.Body.BlockCount == had; /* off a rim she may slide down first, and climb from there */ if (what.StartsWith("balanced")) { Log($"  {what}: {torn} ropes torn, {s.Height(ba):0.0} up, {lies}"); if (s.Balloons.Count == 0) { Clear(); yield return .1; Room(); h.Airship(c, 1, 0, true); yard.CastOff(null, c.AddCopy(6, 1, 0), out s); s.RaiseAnchor(); Up(s, 12); } continue; } Check($"{what}: down, blocks, launched and up again", good, $"{torn} ropes torn, {s.Body.Position.Y - y0:0.0} higher, {s.Height(ba):0.0} above what is below, {longer} s longer, balloons {s.Balloons.Count}, {lies}"); if (!good && s.Balloons.Count == 0) { Clear(); yield return .1; Room(); h.Airship(c, 1, 0, true); yard.CastOff(null, c.AddCopy(6, 1, 0), out s); s.RaiseAnchor(); Up(s, 12); } went++; yield return .05;
+            }
+            // Dedicated #39 regression: a boat moored flush against a wooden jetty lays up with a block of water between them and never takes the jetty along.
+            Clear(); yield return .1;
+            {
+                var jetty = new List<BlockPos>();
+                int jx0 = h.O.X + 40, jx1 = h.O.X + 58, jz = h.O.Z - 4;
+                int planks = h.Id("game:planks-aged-ud"), post = h.Id("game:log-placed-oak-ud");
+                // Launch the boat in open water first so building the boat never overlaps the jetty.
+                var boat = Launch(50, -14, 6, out int builtCount); Run(8);
+                for (int x = jx0; x <= jx1; x++)
+                {
+                    var top = new BlockPos(x, h.Surface + 1, jz, 0); ba.SetBlock(planks, top); jetty.Add(top);
+                    if ((x - jx0) % 4 == 0) for (int y = h.Surface - 2; y <= h.Surface; y++) { var p = new BlockPos(x, y, jz, 0); ba.SetBlock(post, p); jetty.Add(p); }
+                }
+                int maxZ = boat.Body.GetBlockPositions().Max(p => p.Z);
+                var maxZWorld = boat.Body.LocalToWorld(new Vec3d(0, 0, maxZ + 1));
+                double flushDz = (jz - 0.05) - maxZWorld.Z;
+                Place(boat.Body, boat.Body.Position.AddCopy(0, 0, flushDz));
+                boat.Body.LinearVelocity = new Vec3d(); boat.Body.AngularVelocity = new Vec3d();
+                int beforeCount = boat.Body.BlockCount;
+                var hand = Person("jetty-hand", 990052);
+                bool laidFlush = yard.LayUp(hand.Player, boat); yield return .2;
+                BlockPos capFlush = null;
+                ba.WalkBlocks(new BlockPos(jx0 - 5, h.Surface - 2, jz - 16, 0), new BlockPos(jx1 + 5, h.Surface + 6, jz + 2, 0), (b, bx, by, bz) => { if (b.Code?.ToString() == "horizonshulls:capstan") capFlush = new BlockPos(bx, by, bz, 0); });
+                HorizonsHulls.Ship afterBoat = null;
+                bool relaunchedFlush = laidFlush && capFlush != null && yard.CastOff(null, capFlush, out afterBoat);
+                int jettyLeft = jetty.Count(p => ba.GetBlock(p).Id != 0);
+                Check("flush against a wooden jetty: lays up clear and never takes the jetty along", laidFlush && relaunchedFlush && afterBoat.Body.BlockCount == beforeCount && jettyLeft == jetty.Count,
+                    $"laid={laidFlush}, relaunched={relaunchedFlush}, blocks {beforeCount}->{afterBoat?.Body.BlockCount}, jetty {jettyLeft}/{jetty.Count}");
+                Clear();
+                foreach (var p in jetty) ba.SetBlock(0, p);
+                yield return .1;
+            }
+            // #39 edge 1: sewn-to-sewn edge-diagonal boat (planking next to planking on a diagonal edge must clear outerEdge).
+            {
+                int plankId = h.Id("horizonshulls:planking-oak");
+                var boat = Launch(50, -14, 6, out _); Run(8);
+                int maxZ = boat.Body.GetBlockPositions().Max(p => p.Z);
+                int minY = boat.Body.GetBlockPositions().Min(p => p.Y);
+                var edgeWorld = boat.Body.LocalToWorld(new Vec3d(0, minY, maxZ + 1));
+                int ez = (int)Math.Floor(edgeWorld.Z) + 1, ey = (int)Math.Floor(edgeWorld.Y) - 1;
+                var neighbor = new List<BlockPos>();
+                for (int x = h.O.X + 44; x <= h.O.X + 56; x++) { var p = new BlockPos(x, ey, ez, 0); ba.SetBlock(plankId, p); neighbor.Add(p); }
+                // Position the boat's outer bottom planking edge diagonally adjacent to `neighbor`.
+                double dzDiag = (ez - 0.15) - boat.Body.LocalToWorld(new Vec3d(0, 0, maxZ + 1)).Z;
+                Place(boat.Body, boat.Body.Position.AddCopy(0, 0, dzDiag));
+                boat.Body.LinearVelocity = new Vec3d(); boat.Body.AngularVelocity = new Vec3d();
+                int before = boat.Body.BlockCount;
+                bool laid = yard.LayUp(null, boat); yield return .2;
+                BlockPos cap = null;
+                ba.WalkBlocks(new BlockPos(h.O.X + 35, h.Surface - 2, ez - 16, 0), new BlockPos(h.O.X + 65, h.Surface + 6, ez + 4, 0), (b, bx, by, bz) => { if (b.Code?.ToString() == "horizonshulls:capstan") cap = new BlockPos(bx, by, bz, 0); });
+                HorizonsHulls.Ship after = null;
+                bool rel = laid && cap != null && yard.CastOff(null, cap, out after);
+                int intact = neighbor.Count(p => ba.GetBlock(p).Id == plankId);
+                Check("sewn-to-sewn diagonal hull edge: lays up clear without fusing to neighbor planking", laid && rel && after.Body.BlockCount == before && intact == neighbor.Count,
+                    $"laid={laid}, rel={rel}, blocks {before}->{after?.Body.BlockCount}, neighbor {intact}/{neighbor.Count}");
+                Clear();
+                foreach (var p in neighbor) ba.SetBlock(0, p);
+                yield return .1;
+            }
+            // #39 edge 2: land-claim boundary — jetty on +Z and another player's protected claim on -Z must never shift into the claim.
+            {
+                int planks = h.Id("game:planks-aged-ud");
+                var boat = Launch(50, -14, 6, out _); Run(8);
+                int maxZ = boat.Body.GetBlockPositions().Max(p => p.Z);
+                int minZ = boat.Body.GetBlockPositions().Min(p => p.Z);
+                int jz = h.O.Z - 4;
+                var jetty = new List<BlockPos>();
+                for (int x = h.O.X + 40; x <= h.O.X + 58; x++) { var p = new BlockPos(x, h.Surface + 1, jz, 0); ba.SetBlock(planks, p); jetty.Add(p); }
+                Place(boat.Body, boat.Body.Position.AddCopy(0, 0, (jz - 0.05) - boat.Body.LocalToWorld(new Vec3d(0, 0, maxZ + 1)).Z));
+                boat.Body.LinearVelocity = new Vec3d(); boat.Body.AngularVelocity = new Vec3d();
+                int boatMinZWorld = (int)Math.Floor(boat.Body.LocalToWorld(new Vec3d(0, 0, minZ)).Z);
+                int boatMaxZWorld = (int)Math.Floor(boat.Body.LocalToWorld(new Vec3d(0, 0, maxZ)).Z);
+                var claimBox = new Cuboidi(h.O.X + 36, h.Surface - 4, boatMinZWorld - 6, h.O.X + 64, h.Surface + 8, boatMinZWorld);
+                var upperClaimBox = new Cuboidi(h.O.X + 36, h.Surface - 4, boatMaxZWorld + 2, h.O.X + 64, h.Surface + 8, boatMaxZWorld + 6);
+                var claim = new LandClaim { OwnedByPlayerUid = "other-harbour-master", LastKnownOwnerName = "Stranger", Description = "Protected", ProtectionLevel = 1, Areas = new List<Cuboidi> { claimBox, upperClaimBox } };
+                sapi.World.Claims.Add(claim);
+                var visitor = Person("visitor-hand", 990053);
+                bool laid = yard.LayUp(visitor.Player, boat); yield return .2;
+                int insideClaim = 0;
+                foreach (var cb in new[] { claimBox, upperClaimBox })
+                    ba.WalkBlocks(new BlockPos(cb.X1, cb.Y1, cb.Z1, 0), new BlockPos(cb.X2 - 1, cb.Y2 - 1, cb.Z2 - 1, 0), (b, _, _, _) => { if (b.Code?.Domain == "horizonshulls") insideClaim++; });
+                Check("claim-protected side (+Z and -Z boundaries): LayUp succeeds outside claims and never places blocks inside another player's claim", laid && insideClaim == 0,
+                    $"laid={laid}, shipBlocksInsideClaim={insideClaim}");
+                sapi.World.Claims.Remove(claim);
+                Clear();
+                ba.WalkBlocks(new BlockPos(h.O.X + 36, h.Surface - 2, jz - 20, 0), new BlockPos(h.O.X + 64, h.Surface + 6, jz + 4, 0), (b, bx, by, bz) => { if (b.Code?.Domain == "horizonshulls") ba.SetBlock(0, new BlockPos(bx, by, bz, 0)); });
+                foreach (var p in jetty) ba.SetBlock(0, p);
+                yield return .1;
+            }
+            // #39 edge 3: narrow wooden slip — non-flying boat surrounded on both sides stays in water (dy == 0), never lifted out of water into unlaunchable hovering.
+            {
+                int planks = h.Id("game:planks-aged-ud");
+                var boat = Launch(50, -14, 5, out _); Run(8);
+                int minZ = boat.Body.GetBlockPositions().Min(p => p.Z), maxZ = boat.Body.GetBlockPositions().Max(p => p.Z);
+                int minY = boat.Body.GetBlockPositions().Min(p => p.Y);
+                int keelBefore = (int)Math.Floor(boat.Body.LocalToWorld(new Vec3d(0, minY + .5, 0)).Y);
+                int zSouth = (int)Math.Floor(boat.Body.LocalToWorld(new Vec3d(0, 0, maxZ + 1)).Z);
+                int zNorth = (int)Math.Floor(boat.Body.LocalToWorld(new Vec3d(0, 0, minZ)).Z) - 1;
+                var slip = new List<BlockPos>();
+                for (int x = h.O.X + 42; x <= h.O.X + 58; x++)
+                    foreach (int z in new[] { zNorth, zSouth })
+                        for (int y = h.Surface; y <= h.Surface + 1; y++)
+                        {
+                            var p = new BlockPos(x, y, z, 0);
+                            if (ba.GetBlock(p).Id == 0) { ba.SetBlock(planks, p); slip.Add(p); }
+                        }
+                boat.Body.LinearVelocity = new Vec3d(); boat.Body.AngularVelocity = new Vec3d();
+                bool laid = yard.LayUp(null, boat); yield return .2;
+                int keelAfter = int.MaxValue;
+                ba.WalkBlocks(new BlockPos(h.O.X + 40, h.Surface - 3, zNorth - 2, 0), new BlockPos(h.O.X + 60, h.Surface + 6, zSouth + 2, 0), (b, bx, by, bz) => { if (b.Code?.Path.StartsWith("planking-") == true && by < keelAfter) keelAfter = by; });
+                bool stayedInWater = laid && keelAfter <= keelBefore && ba.GetBlock(new BlockPos(h.O.X + 50, keelAfter - 1, (zNorth + zSouth) / 2, 0), BlockLayersAccess.Fluid).IsLiquid();
+                Check("narrow wooden boat slip: stays at dy = 0 in the water rather than hovering out of water", stayedInWater,
+                    $"laid={laid}, keelY {keelBefore}->{keelAfter}");
+                Clear();
+                ba.WalkBlocks(new BlockPos(h.O.X + 40, h.Surface - 3, zNorth - 2, 0), new BlockPos(h.O.X + 60, h.Surface + 6, zSouth + 2, 0), (b, bx, by, bz) => { if (b.Code?.Domain == "horizonshulls") ba.SetBlock(0, new BlockPos(bx, by, bz, 0)); });
+                foreach (var p in slip) ba.SetBlock(0, p);
+                yield return .1;
+            }
+            // #39 edge 4: 2,200+ block airship LayUp performance stays <= 50 ms on a server tick.
+            {
+                Clear(); Room(); yield return .1;
+                var bigOrigin = new BlockPos(h.O.X + 45, h.Surface, h.O.Z, 0);
+                h.Airship(bigOrigin, 1.35, 0, false);
+                var cap0 = bigOrigin.AddCopy(6, 1, 0);
+                bool cast = yard.CastOff(null, cap0, out var big);
+                if (cast)
+                {
+                    big.RaiseAnchor(); Run(2);
+                    big.Body.LinearVelocity = new Vec3d(); big.Body.AngularVelocity = new Vec3d();
+                    int blocks = big.Body.BlockCount;
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    bool laidBig = yard.LayUp(null, big);
+                    double ms = sw.Elapsed.TotalMilliseconds;
+                    Check("2,200+ block ship LayUp shift search stays within 50 ms server tick budget", laidBig && blocks >= 2200 && ms <= 50.0,
+                        $"laid={laidBig}, blocks={blocks}, took={ms:0.0} ms");
+                }
+                else Check("2,200+ block ship launches for LayUp timing", false, $"CastOff failed");
+                Clear();
+                ba.WalkBlocks(new BlockPos(h.O.X + 10, h.Surface - 4, h.O.Z - 26, 0), new BlockPos(h.O.X + 85, h.Surface + 42, h.O.Z + 26, 0), (b, bx, by, bz) => { if (b.Code?.Domain == "horizonshulls" || b.Code?.Path.StartsWith("woodenaxle") == true || b.Code?.Path.StartsWith("angledgears") == true) ba.SetBlock(0, new BlockPos(bx, by, bz, 0)); });
+                yield return .1;
             }
             Clear();
         }

@@ -139,6 +139,14 @@
  },
  "class": "HorizonsHulls.Gearbox",
  "attributes": {
-  "atlasMass": 60
+  "atlasMass": 60,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-gearbox-hookup-title",
+     "text": "horizonshulls:hb-gearbox-hookup-text"
+    }
+   ]
+  }
  }
 }

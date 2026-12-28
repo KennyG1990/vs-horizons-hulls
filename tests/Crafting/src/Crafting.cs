@@ -178,8 +178,8 @@ namespace HullsCrafting
                     Lay(r, i => Fits(i)[0]); foreach (var s in Enumerable.Range(0, 9).Select(i => grid[i])) if (s.Itemstack?.Collectible is RopeWerks.ItemCoil) s.Itemstack.Attributes.SetDouble("blocks", lengths[n++]);
                     grid.OnItemSlotModified(grid[0]); return Made == null ? 0 : RopeWerks.ItemCoil.LengthOf(Made) * Made.StackSize;
                 }
-                double join = Try("join", 12, 9.5), over = Try("join", 40, 30), cut = Try("halve", 21), bit = Try("halve", .8);
-                Check($"{c.Code} can be joined and cut", join == 21.5 && over == 0 && cut == 21 && bit == 0, $"12 + 9.5 gives {join}, 40 + 30 gives {over} (60 is the most), 21 cut in half gives {cut} in all, 0.8 cut gives {bit}");
+                double join = Try("join", 12, 9.5), longJoin = Try("join", 40, 30), over = Try("join", 60, 50), cut = Try("halve", 21), bit = Try("halve", .8);
+                Check($"{c.Code} can be joined and cut", join == 21.5 && longJoin == 70 && over == 0 && cut == 21 && bit == 0, $"12 + 9.5 gives {join}, 40 + 30 gives {longJoin}, 60 + 50 gives {over} ({RopeWerks.ItemCoil.Longest:0} is the most), 21 cut in half gives {cut} in all, 0.8 cut gives {bit}");
                 // a short piece from little, and never more rope from the same stuff than a whole coil gives
                 var whole = Makes(c).First(q => q.Name.Path is not "join" and not "halve" && !q.Name.Path.StartsWith("short") && !q.Name.Path.StartsWith("lay")); double Stuff(GridRecipe q) => q.ResolvedIngredients.Where(i => i != null && !i.IsTool).Sum(i => i.Quantity);
                 if (!c.Ladder)

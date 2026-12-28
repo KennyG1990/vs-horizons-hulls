@@ -184,6 +184,287 @@ namespace HullsRobot
             ba.SetBlock(door.Id, at, new ItemStack(door)); var be = ba.GetBlockEntity(at).GetBehavior<BEBehaviorDoor>(); be.RotateYRad = GameMath.PIHALF;
             typeof(BEBehaviorDoor).GetMethod("SetupRotationsAndColSelBoxes", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(be, new object[] { true }); door.GetBehavior<BlockBehaviorDoor>().placeMultiblockParts(sapi.World, at); be.Blockentity.MarkDirty(true); ba.MarkBlockDirty(at);
         }
+
+        // ------------------------------------------------------------ #74: Land <-> Ship & Drawbridge Body Pathing
+
+        EntityAgent ComeWorld(string code, Vec3d worldPos)
+        {
+            var type = sapi.World.EntityTypes.First(t => t.Code.Path.StartsWith(code));
+            var e = (EntityAgent)sapi.World.ClassRegistry.CreateEntity(type);
+            e.Pos.SetPos(worldPos.X, worldPos.Y + .05, worldPos.Z);
+            e.PositionBeforeFalling.Set(worldPos.X, worldPos.Y, worldPos.Z);
+            e.AlwaysActive = true;
+            sapi.World.SpawnEntity(e);
+            if (legs == 0) legs = sapi.Event.RegisterGameTickListener(Walk, 20);
+            crew.Add(e);
+            var tasks = e.GetBehavior<EntityBehaviorTaskAI>().TaskManager;
+            tasks.StopTasks();
+            foreach (var t in tasks.AllTasks.ToArray()) tasks.RemoveTask(t);
+            return e;
+        }
+
+        IEnumerable<double> SendWorld(EntityAgent e, Vec3d worldTarget, double most, Action during = null, float speed = .02f, float near = .4f)
+        {
+            told = "nothing"; lowest = double.MaxValue;
+            var way = e.GetBehavior<EntityBehaviorTaskAI>().PathTraverser;
+            double t0 = sapi.World.ElapsedMilliseconds;
+            string trail = ""; int n = 0;
+            way.NavigateTo_Async(worldTarget.Clone(), speed, near, () => told = "there", () => told = "stuck", () => told = "no way");
+            while (told == "nothing" && (took = (sapi.World.ElapsedMilliseconds - t0) / 1000) < most)
+            {
+                lowest = Math.Min(lowest, e.Pos.Y);
+                if (n++ % 10 == 0) trail += FormattableString.Invariant($" {e.Pos.X:0.0},{e.Pos.Y:0.0},{e.Pos.Z:0.0}");
+                during?.Invoke();
+                yield return .05;
+            }
+            if (told != "there")
+                Log(FormattableStringFactory($"  world {told} after {took:0.0}s, trail{trail}, FindWay={atlas.FindWay(e, worldTarget)?.Count}"));
+            way.Stop();
+        }
+
+        /// <summary>A moored two-deck ship with a wide gangway opening on its -X rail, an upper main deck (feet y=4), 3-step stairs down to a real covered hold below deck (feet y=1, headroom 2 blocks under y=3 deck).</summary>
+        ISubGridBody TwoDeckShip(Vec3d worldOrigin)
+        {
+            const string plank = "horizonshulls:planking-oak";
+            string stepW = Wood(q => q.Code.Path.StartsWith("plankstairs") && q.Code.Path.Contains("up") && q.CollisionBoxes?.Length > 1 && q.CollisionBoxes.Any(c => c.Y1 > .4 && c.X2 < .6) && !q.CollisionBoxes.Any(c => c.Y1 > .4 && c.X2 > .6));
+            var b = atlas.CreateBody("twodeck", worldOrigin);
+            // Hull bottom at y=0 (feet y=1), hull sides at y=1..3, main deck at y=3 (feet y=4).
+            for (int i = 0; i <= 9; i++)
+                for (int k = 0; k <= 6; k++)
+                {
+                    b.SetBlock(i, 0, k, plank);
+                    if (i is 0 or 9 || k is 0 or 6) for (int j = 1; j <= 3; j++) b.SetBlock(i, j, k, plank);
+                }
+            // Main deck at y=3 covering the aft hold (i=7..8 has real ceiling overhead!) and forward deck (i=1..2), leaving stairwell open at i=3..6, k=2..4.
+            for (int i = 1; i <= 8; i++)
+                for (int k = 1; k <= 5; k++)
+                    if (!(i >= 3 && i <= 6 && k >= 2 && k <= 4))
+                        b.SetBlock(i, 3, k, plank);
+            // Rail at y=4 all round EXCEPT gangway opening on -X side (i=0, k=2..4).
+            for (int i = 0; i <= 9; i++)
+                for (int k = 0; k <= 6; k++)
+                    if ((i is 0 or 9 || k is 0 or 6) && !(i == 0 && k >= 2 && k <= 4))
+                        b.SetBlock(i, 4, k, plank);
+            // Wide 3-step stairs from main deck (i=2, feet y=4) down to covered below-deck hold (i=6..8, feet y=1).
+            for (int k = 2; k <= 4; k++)
+            {
+                b.SetBlock(3, 1, k, plank); b.SetBlock(3, 2, k, plank); b.SetBlock(3, 3, k, stepW);
+                b.SetBlock(4, 1, k, plank); b.SetBlock(4, 2, k, stepW);
+                b.SetBlock(5, 1, k, stepW);
+            }
+            return b;
+        }
+
+        /// <summary>Atlas Core #74: villager & wolf board over a plank to below deck and back; over a moving Axle drawbridge body and back; stop safely if ship leaves 3 steps away.</summary>
+        IEnumerable<double> Boarding()
+        {
+            Clear(); Blow(_ => new Vec3d());
+            var ba = sapi.World.BlockAccessor;
+            int rock = h.Id("game:rock-granite"), plankId = h.Id("game:planks-aged-ud");
+
+            // Build a dry quay platform 1 block above water (x = -5..0, z = qz-4..qz+4, top at Surface + 2) so the drawbridge hangs dry in air above the water.
+            int qz = -11;
+            for (int x = -5; x <= 0; x++)
+                for (int z = qz - 4; z <= qz + 4; z++)
+                {
+                    ba.SetBlock(rock, At(x, z));
+                    ba.SetBlock(rock, At(x, z).AddCopy(0, 1, 0));
+                    for (int y = 2; y <= 6; y++) ba.SetBlock(0, At(x, z).AddCopy(0, y, 0));
+                }
+            // Clear air above water out to x = 22 around qz.
+            for (int x = 1; x <= 22; x++)
+                for (int z = qz - 5; z <= qz + 5; z++)
+                    for (int y = 1; y <= 8; y++) ba.SetBlock(0, At(x, z).AddCopy(0, y, 0));
+
+            // ---- Part 1: 1-block-wide world plank from quay (x=0) across x=1..4 at y=Surface+1 (top at Surface+2) to moored ship at x=5 ----
+            for (int x = 1; x <= 4; x++)
+                ba.SetBlock(plankId, At(x, qz).AddCopy(0, 1, 0));
+            // Ship moored steady & anchored with main deck gangway (local x=0, y=4, z=3.5) flush with plank east end (x=5.05, y=Surface+2, z=qz+0.5).
+            var ship = TwoDeckShip(new Vec3d(h.O.X + 10, h.Surface + 1, h.O.Z + qz));
+            void Align(ISubGridBody body, Vec3d localAnchor, Vec3d worldTarget) => Place(body, body.Position + (worldTarget - body.LocalToWorld(localAnchor)));
+            Align(ship, new Vec3d(0, 4.0, 3.5), new Vec3d(h.O.X + 5.05, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            var shipOrigin = ship.Position.Clone();
+            ship.IsAnchored = true;
+            yield return 1;
+            Log($"#74 ship gangway world={ship.LocalToWorld(new Vec3d(0.5, 4.0, 3.5))}, hold world={ship.LocalToWorld(new Vec3d(7.5, 1.0, 3.5))}, plank tip=({h.O.X + 4.5},{h.Surface + 2.0},{h.O.Z + qz + 0.5})");
+
+            var quayGoal = new Vec3d(h.O.X - 2.5, h.Surface + 2.0, h.O.Z + qz + 0.5);
+            var holdLocal = new Vec3d(7.5, 1.0, 3.5);
+            var holdWorld = ship.LocalToWorld(holdLocal);
+            bool NearW(Entity e, Vec3d w, double d = 1.1) => Math.Abs(e.Pos.Y - w.Y) < .7 && Math.Sqrt(Math.Pow(e.Pos.X - w.X, 2) + Math.Pow(e.Pos.Z - w.Z, 2)) < d;
+
+            // 1a. Villager: Land -> plank -> ship -> below deck -> back to Land (with targetDistance=0.8f to verify C1!).
+            var man = ComeWorld("villager", quayGoal);
+            yield return .5;
+            var wayManIn = atlas.FindWay(man, holdWorld);
+            Check("FindWay finds land -> plank -> below deck", wayManIn != null && wayManIn.Count >= 4, $"steps={wayManIn?.Count}");
+            foreach (var q in SendWorld(man, holdWorld, 30, near: .8f)) yield return q;
+            Check("villager walks over plank onto ship and below deck (near=0.8)", told == "there" && atlas.Aboard(man)?.Id == ship.Id && NearW(man, holdWorld, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(man)?.Name}, local={ship.WorldToLocal(man.Pos.XYZ)}");
+            var wayManOut = atlas.FindWay(man, quayGoal);
+            Check("FindWay finds below deck -> plank -> land", wayManOut != null && wayManOut.Count >= 4, $"steps={wayManOut?.Count}");
+            foreach (var q in SendWorld(man, quayGoal, 30, near: .8f)) yield return q;
+            Check("villager walks back from below deck to land (near=0.8)", told == "there" && atlas.Aboard(man) == null && NearW(man, quayGoal, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(man)?.Name}, pos={man.Pos.XYZ}");
+
+            // 1b. Wolf: Land -> plank -> ship -> below deck -> back to Land.
+            var wolf = ComeWorld("wolf-eurasian-adult", quayGoal.AddCopy(0, 0, -1));
+            yield return .5;
+            var wolfToPlank = atlas.FindWay(wolf, new Vec3d(h.O.X + 4.5, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            var wolfToDeck = atlas.FindWay(wolf, ship.LocalToWorld(new Vec3d(1.5, 4.0, 3.5)));
+            var wolfToHold = atlas.FindWay(wolf, holdWorld);
+            Log($"#74 wolf diag (plank): toPlank={wolfToPlank?.Count}, toDeck={wolfToDeck?.Count}, toHold={wolfToHold?.Count}");
+            foreach (var q in SendWorld(wolf, holdWorld, 30)) yield return q;
+            Check("wolf walks over plank onto ship and below deck", told == "there" && atlas.Aboard(wolf)?.Id == ship.Id && NearW(wolf, holdWorld, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}, local={ship.WorldToLocal(wolf.Pos.XYZ)}");
+            foreach (var q in SendWorld(wolf, quayGoal, 30)) yield return q;
+            Check("wolf walks back from below deck to land", told == "there" && atlas.Aboard(wolf) == null && NearW(wolf, quayGoal, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}, pos={wolf.Pos.XYZ}");
+
+            // 1c. M1 & C3 & M2 regression checks: 0.65-block open-water gap rejected; non-flush wolf embark/disembark (-0.35 drop and +0.80 step-up).
+            Align(ship, new Vec3d(0, 4.0, 3.5), new Vec3d(h.O.X + 5.65, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            yield return .2;
+            Check("0.65-block open-water gap rejected by FindWay", atlas.FindWay(man, ship.LocalToWorld(holdLocal)) == null, $"got {atlas.FindWay(man, ship.LocalToWorld(holdLocal))?.Count}");
+
+            Align(ship, new Vec3d(0, 4.0, 3.5), new Vec3d(h.O.X + 5.05, h.Surface + 1.65, h.O.Z + qz + 0.5)); // deck 0.35 below plank (C3 drop-in)
+            yield return .3;
+            var lowDeck = ship.LocalToWorld(new Vec3d(2.0, 4.0, 3.5));
+            foreach (var q in SendWorld(wolf, lowDeck, 25)) yield return q;
+            Check("wolf boards lower deck (-0.35) without straddle deadlock", told == "there" && atlas.Aboard(wolf)?.Id == ship.Id, $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+            foreach (var q in SendWorld(wolf, quayGoal, 25)) yield return q;
+            Check("wolf disembarks from lower deck (+0.35 step) back to land", told == "there" && atlas.Aboard(wolf) == null, $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+
+            Align(ship, new Vec3d(0, 4.0, 3.5), new Vec3d(h.O.X + 5.05, h.Surface + 2.80, h.O.Z + qz + 0.5)); // deck 0.80 above plank (M2 > 0.65 wolf step-up)
+            yield return .3;
+            var highDeck = ship.LocalToWorld(new Vec3d(2.0, 4.0, 3.5));
+            foreach (var q in SendWorld(wolf, highDeck, 25)) yield return q;
+            Check("wolf boards higher deck (+0.80 step-up) without wall deadlock", told == "there" && atlas.Aboard(wolf)?.Id == ship.Id, $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+            foreach (var q in SendWorld(wolf, quayGoal, 25)) yield return q;
+            Check("wolf disembarks from higher deck (-0.80 drop) back to land", told == "there" && atlas.Aboard(wolf) == null, $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+
+            // Restore ship flush for Part 2.
+            Align(ship, new Vec3d(0, 4.0, 3.5), new Vec3d(h.O.X + 5.05, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            yield return .2;
+
+            // ---- Part 2: Remove world plank; span quay -> ship with a dry moving Axle drawbridge body! ----
+            for (int x = 1; x <= 4; x++) ba.SetBlock(0, At(x, qz).AddCopy(0, 1, 0));
+            yield return .2;
+            // Verify negative check with open water gap: FindWay returns null!
+            Check("FindWay returns null across open water gap", atlas.FindWay(man, holdWorld) == null, $"got {atlas.FindWay(man, holdWorld)?.Count}");
+
+            // Create a dry 4x3 drawbridge body on an Axle joint at the quay edge (local (0,1,1.5) aligned to world (O.X+1.0, Surface+2.0, O.Z+qz+0.5), level stop MinLimit=0).
+            var bridge = atlas.CreateBody("drawbridge", new Vec3d(h.O.X + 3, h.Surface + 1, h.O.Z + qz));
+            for (int i = 0; i <= 3; i++) for (int k = 0; k <= 2; k++) bridge.SetBlock(i, 0, k, "horizonshulls:planking-oak");
+            Align(bridge, new Vec3d(0, 1.0, 1.5), new Vec3d(h.O.X + 1.0, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            var bridgeOrigin = bridge.Position.Clone();
+            atlas.TryCreateJoint(new JointSpec
+            {
+                Type = JointType.Axle, BodyAId = bridge.Id,
+                LocalAnchorA = new Vec3d(0, 1, 1.5),
+                LocalAnchorB = new Vec3d(h.O.X + 1.0, h.Surface + 2.0, h.O.Z + qz + 0.5),
+                LocalAxisA = new Vec3d(0, 0, 1), LocalAxisB = new Vec3d(0, 0, 1),
+                MinLimit = 0, MaxLimit = 1.4
+            }, out var axleHandle, out var jErr);
+            yield return 1;
+            Log($"#74 bridge west={bridge.LocalToWorld(new Vec3d(0.5, 1.0, 1.5))}, east={bridge.LocalToWorld(new Vec3d(3.5, 1.0, 1.5))}");
+
+            var wayBrIn = atlas.FindWay(man, holdWorld);
+            Check("FindWay crosses moving drawbridge body (Land -> Bridge -> Ship)", wayBrIn != null && wayBrIn.Count >= 5 && atlas.GetBody(bridge.Id) != null, $"steps={wayBrIn?.Count}, axleErr={jErr}");
+
+            // 2a. Villager over drawbridge body to below deck and back.
+            foreach (var q in SendWorld(man, holdWorld, 35)) yield return q;
+            Check("villager walks over drawbridge body to below deck", told == "there" && atlas.Aboard(man)?.Id == ship.Id && NearW(man, holdWorld, 1.2), $"{told} in {took:0.0}s, aboard={atlas.Aboard(man)?.Name}");
+            foreach (var q in SendWorld(man, quayGoal, 35)) yield return q;
+            Check("villager walks back over drawbridge body to land", told == "there" && atlas.Aboard(man) == null && NearW(man, quayGoal, 1.2), $"{told} in {took:0.0}s, aboard={atlas.Aboard(man)?.Name}");
+
+            // 2b. Wolf over drawbridge body to below deck and back.
+            Log($"#74 wolf diag (bridge): toDeck={atlas.FindWay(wolf, ship.LocalToWorld(new Vec3d(1.5, 4.0, 3.5)))?.Count}, toHold={atlas.FindWay(wolf, holdWorld)?.Count}");
+            foreach (var q in SendWorld(wolf, holdWorld, 35)) yield return q;
+            Check("wolf walks over drawbridge body to below deck", told == "there" && atlas.Aboard(wolf)?.Id == ship.Id && NearW(wolf, holdWorld, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+            foreach (var q in SendWorld(wolf, quayGoal, 35)) yield return q;
+            Check("wolf walks back over drawbridge body to land", told == "there" && atlas.Aboard(wolf) == null && NearW(wolf, quayGoal, 1.3), $"{told} in {took:0.0}s, aboard={atlas.Aboard(wolf)?.Name}");
+
+            // ---- Part 3: Ship leaves while villager is ~3 steps away -> stops safely (both Land->Ship and Ship->Land!) ----
+            // 3a. Land -> Ship: villager starts 3.5 blocks from quay edge; ship pulls away when villager is ~3 steps from the ship seam.
+            man.Pos.SetPos(h.O.X - 3.5, h.Surface + 2.05, h.O.Z + qz + 0.5);
+            yield return .4;
+            bool departed = false;
+            var deckTarget = ship.LocalToWorld(new Vec3d(2.5, 4.0, 3.5));
+            foreach (var q in SendWorld(man, deckTarget, 15, () =>
+            {
+                if (!departed && man.Pos.X > h.O.X - 2.0)
+                {
+                    departed = true;
+                    ship.IsAnchored = false;
+                    ship.Wake();
+                    ship.LinearVelocity = new Vec3d(1.6, 0, 0);
+                }
+                else if (departed) ship.LinearVelocity = new Vec3d(1.6, 0, 0);
+            })) yield return q;
+            yield return .5;
+            bool stoppedSafeLand = departed && told == "stuck" && man.Pos.Y >= h.Surface + 1.9 && !man.Swimming && atlas.Aboard(man) == null;
+            Check("ship leaves 3 steps away (Land -> Ship): villager stops dry on quay/bridge", stoppedSafeLand, $"departed={departed}, told={told}, pos=({man.Pos.X - h.O.X:0.00},{man.Pos.Y - h.Surface:0.00}), swim={man.Swimming}, aboard={atlas.Aboard(man)?.Name}");
+
+            // 3b. Ship -> Land: re-moor ship & level bridge cleanly, place villager 3.5 steps back from rail on deck, send ashore, ship leaves!
+            Place(ship, shipOrigin); ship.LinearVelocity = new Vec3d(); ship.AngularVelocity = new Vec3d(); ship.IsAnchored = true;
+            Place(bridge, bridgeOrigin); bridge.GetType().GetProperty("RotationQuat").SetValue(bridge, AtlasCore.Math.QuaternionD.Identity); bridge.LinearVelocity = new Vec3d(); bridge.AngularVelocity = new Vec3d();
+            yield return .5;
+            var deckStart = ship.LocalToWorld(new Vec3d(2.5, 4.0, 3.5));
+            man.Pos.SetPos(deckStart.X, deckStart.Y + .05, deckStart.Z);
+            yield return .6;
+            departed = false;
+            foreach (var q in SendWorld(man, quayGoal, 15, () =>
+            {
+                var loc = ship.WorldToLocal(man.Pos.XYZ);
+                if (!departed && loc.X < 2.2)
+                {
+                    departed = true;
+                    ship.IsAnchored = false;
+                    ship.Wake();
+                    ship.LinearVelocity = new Vec3d(1.6, 0, 0);
+                }
+                else if (departed) ship.LinearVelocity = new Vec3d(1.6, 0, 0);
+            })) yield return q;
+            yield return .5;
+            var endLoc = ship.WorldToLocal(man.Pos.XYZ);
+            bool stoppedSafeShip = departed && told == "stuck" && atlas.Aboard(man)?.Id == ship.Id && endLoc.Y >= 3.8 && !man.Swimming;
+            Check("ship leaves 3 steps away (Ship -> Land): villager stops safely aboard", stoppedSafeShip, $"departed={departed}, told={told}, local=({endLoc.X:0.00},{endLoc.Y:0.00}), swim={man.Swimming}, aboard={atlas.Aboard(man)?.Name}");
+
+            // 3c. Negative check: raised drawbridge (tilted > 40 deg) is rejected by FindWay and NavigateTo_Async.
+            Place(ship, shipOrigin); ship.LinearVelocity = new Vec3d(); ship.AngularVelocity = new Vec3d(); ship.IsAnchored = true;
+            var raisedQ = new AtlasCore.Math.QuaternionD(0, 0, Math.Sin(0.45), Math.Cos(0.45)); // ~51.5 deg raised
+            bridge.GetType().GetProperty("RotationQuat").SetValue(bridge, raisedQ);
+            man.Pos.SetPos(quayGoal.X, quayGoal.Y + .05, quayGoal.Z);
+            yield return .4;
+            Check("raised drawbridge body rejected by FindWay", atlas.FindWay(man, holdWorld) == null, $"got {atlas.FindWay(man, holdWorld)?.Count}");
+
+            // 3d. M9: Land -> Bridge -> Land across a moat (even when a long 18-block land detour exists around the moat!).
+            // Build an east bank at x=5..8, z=qz-4..qz+4 and a long 1-wide detour causeway along z=qz+5 connecting x=0..5.
+            for (int x = 5; x <= 8; x++)
+                for (int z = qz - 4; z <= qz + 4; z++)
+                { ba.SetBlock(rock, At(x, z)); ba.SetBlock(rock, At(x, z).AddCopy(0, 1, 0)); }
+            for (int x = 0; x <= 5; x++) { ba.SetBlock(rock, At(x, qz + 5)); ba.SetBlock(rock, At(x, qz + 5).AddCopy(0, 1, 0)); }
+            for (int z = qz - 4; z <= qz + 5; z++) { ba.SetBlock(rock, At(0, z).AddCopy(0, 1, 0)); ba.SetBlock(rock, At(5, z).AddCopy(0, 1, 0)); }
+            // Move ship away so bridge lands directly on east bank at x=5.
+            Place(ship, shipOrigin.AddCopy(30, 0, 0));
+            Place(bridge, bridgeOrigin); bridge.GetType().GetProperty("RotationQuat").SetValue(bridge, AtlasCore.Math.QuaternionD.Identity);
+            yield return .4;
+            var eastBank = new Vec3d(h.O.X + 6.5, h.Surface + 2.0, h.O.Z + qz + 0.5);
+            var bridgeCross = atlas.FindWay(man, eastBank);
+            Check("Land -> Bridge -> Land prefers lowered bridge over detour", bridgeCross != null && bridgeCross.Count < 14, $"steps={bridgeCross?.Count}");
+            foreach (var q in SendWorld(man, eastBank, 25, near: .8f)) yield return q;
+            Check("villager crosses Land -> Bridge -> Land", told == "there" && atlas.Aboard(man) == null && NearW(man, eastBank, 1.3), $"{told} in {took:0.0}s, pos={man.Pos.XYZ}");
+
+            // 3e. C2: Multi-ship unreachable performance budget (< 12 ms for 3 moored ships + walled-off goal).
+            var s2 = TwoDeckShip(shipOrigin.AddCopy(0, 0, 12)); s2.IsAnchored = true;
+            var s3 = TwoDeckShip(shipOrigin.AddCopy(0, 0, -12)); s3.IsAnchored = true;
+            yield return .3;
+            var swPerf = System.Diagnostics.Stopwatch.StartNew();
+            var noRoute = atlas.FindWay(man, new Vec3d(h.O.X + 40, h.Surface + 2.0, h.O.Z + qz + 0.5));
+            swPerf.Stop();
+            Check("multi-ship unreachable FindWay bounded (< 12 ms)", noRoute == null && swPerf.Elapsed.TotalMilliseconds < 12.0, $"null={noRoute == null}, ms={swPerf.Elapsed.TotalMilliseconds:0.00}");
+
+            man.Die(EnumDespawnReason.Removed);
+            wolf.Die(EnumDespawnReason.Removed);
+            Clear();
+            yield return .1;
+        }
     }
     internal static class Turned { public static double Turns(this Ship s) => s.ShaftSpeed / GameMath.TWOPI * 60; public static double Yaw(this ISubGridBody b) { var f = b.DirectionToWorld(new Vec3d(1, 0, 0)); return Math.Atan2(-f.Z, f.X); } }
 }

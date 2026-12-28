@@ -53,7 +53,15 @@
   }
  },
  "attributes": {
-  "atlasMass": 35
+  "atlasMass": 35,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-propeller-custom-title",
+     "text": "horizonshulls:hb-propeller-custom-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

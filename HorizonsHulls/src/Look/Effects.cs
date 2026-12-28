@@ -21,6 +21,7 @@ namespace HorizonsHulls
 
         public override void StartClientSide(ICoreClientAPI api)
         {
+            if (ShipYard.Rests(api)) return;
             capi = api;
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (atlas == null) return;

@@ -1,0 +1,61 @@
+{
+ "code": "sheet-flat",
+ "sidesolid": {
+  "all": true
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": true
+ },
+ "rainPermeable": false,
+ "lightAbsorption": 99,
+ "replaceable": 900,
+ "resistance": 4,
+ "maxstacksize": 64,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/plate",
+  "hit": "game:block/plate",
+  "walk": "game:walk/stone",
+  "break": "game:block/plate"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "class": "HorizonsHulls.Planking",
+ "variantgroups": [
+  {
+   "code": "metal",
+   "states": [
+    "iron",
+    "steel",
+    "copper"
+   ]
+  }
+ ],
+ "shape": {
+  "base": "game:block/basic/cube"
+ },
+ "textures": {
+  "all": {
+   "base": "game:block/metal/riveted/{metal}3"
+  }
+ },
+ "attributes": {
+  "canChisel": false,
+  "atlasMass": 11,
+  "atlasSewn": true,
+  "atlasHullShape": "flat",
+  "handbook": {
+   "exclude": true
+  }
+ },
+ "creativeinventory": {},
+ "drops": [
+  {
+   "type": "block",
+   "code": "sheet-{metal}"
+  }
+ ]
+}

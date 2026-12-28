@@ -115,6 +115,7 @@ namespace HorizonsHulls.Course
             ["graph"] = Graph.For,
             ["forces"] = Forces.For,
             ["disc"] = Disc.For,
+            ["build"] = RotorGuide.For,
         };
 
         internal static Picture Make(Dictionary<string, string> set, string words = "")

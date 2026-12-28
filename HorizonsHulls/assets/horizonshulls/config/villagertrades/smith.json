@@ -1,0 +1,12 @@
+{
+  "trade": "smith",
+  "makes": [
+    { "code": "sheet-copper", "keep": 6 },
+    { "code": "sheet-iron", "keep": 6 },
+    { "code": "sheet-steel", "keep": 6 },
+    { "code": "mouth", "keep": 1 },
+    { "code": "engine-north", "keep": 1 },
+    { "code": "instruments-north", "keep": 1 },
+    { "code": "steersman-north", "keep": 1 }
+  ]
+}

@@ -28,7 +28,15 @@
   "base": "block/crossgear"
  },
  "attributes": {
-  "atlasMass": 60
+  "atlasMass": 60,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-crossgear-hookup-title",
+     "text": "horizonshulls:hb-crossgear-hookup-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

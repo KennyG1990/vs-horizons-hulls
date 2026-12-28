@@ -1,0 +1,12 @@
+{
+  "trade": "sailmaker",
+  "name": "sailmaker",
+  "doing": "sewing sails and cloth",
+  "skill": "cloth",
+  "makes": [
+    { "code": "rigging", "keep": 8 },
+    { "code": "sail-furled-north", "keep": 1 },
+    { "code": "balloon-plain", "keep": 64 },
+    { "code": "canvas-plain", "keep": 8 }
+  ]
+}

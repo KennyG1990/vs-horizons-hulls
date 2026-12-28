@@ -56,9 +56,16 @@
   "atlasBoard": 0.012,
   "atlasMass": 1,
   "atlasSewn": true,
+  "atlasHullShape": "curved",
   "handbook": {
    "groupBy": [
     "plywood-*"
+   ],
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-planking-shape-title",
+     "text": "horizonshulls:hb-planking-shape-text"
+    }
    ]
   }
  },
@@ -69,5 +76,11 @@
   "mechanics": [
    "*"
   ]
- }
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "plywood-{wood}"
+  }
+ ]
 }

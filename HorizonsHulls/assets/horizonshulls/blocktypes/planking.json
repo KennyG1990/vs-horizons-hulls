@@ -55,9 +55,16 @@
   "canChisel": false,
   "atlasBoard": 0.06,
   "atlasSewn": true,
+  "atlasHullShape": "curved",
   "handbook": {
    "groupBy": [
     "planking-*"
+   ],
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-planking-shape-title",
+     "text": "horizonshulls:hb-planking-shape-text"
+    }
    ]
   }
  },
@@ -68,5 +75,11 @@
   "mechanics": [
    "*"
   ]
- }
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "planking-{wood}"
+  }
+ ]
 }

@@ -52,7 +52,7 @@ namespace HorizonsHulls
                 var f = last.Select(BlockFacing.FromFirstLetter).ToArray();
                 return f.Length == 2 && f[0] == f[1] ? new[] { f[0], f[0].Opposite } : f;
             }
-            if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-")) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
+            if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-") || BlockPulley.IsPulley(code)) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
             if (code.StartsWith("horizonshulls:engine-")) return new[] { BlockFacing.FromCode(last).Opposite };
             if (code == "horizonshulls:crossgear") return BlockFacing.ALLFACES;
             // In a nacelle and its stub wing the shaft runs along the wing, across the way they look. The nacelle passes it on up, down and ahead, but not to its tail.
@@ -84,7 +84,7 @@ namespace HorizonsHulls
             return new AssetLocation(s.Substring(0, cut) + t);
         }
 
-        public static Shafts Find(IEnumerable<BlockPos> cells, System.Func<int, int, int, string> code)
+        public static Shafts Find(IEnumerable<BlockPos> cells, System.Func<int, int, int, string> code, System.Func<int, int, int, IEnumerable<BlockPos>> belts = null)
         {
             var found = new Shafts();
             var engines = cells.Where(p => code(p.X, p.Y, p.Z)?.StartsWith("horizonshulls:engine-") == true).OrderBy(p => p.Y).ThenBy(p => p.Z).ThenBy(p => p.X).ToList();
@@ -93,11 +93,11 @@ namespace HorizonsHulls
                 if (found.turning.ContainsKey((e.X, e.Y, e.Z))) continue;
                 var shaft = new Shaft { Key = "shaft" + found.All.Count };
                 found.All.Add(shaft);
-                var todo = new Queue<(BlockPos At, BlockFacing Into, double Spin)>();
-                todo.Enqueue((e, null, 1));
+                var todo = new Queue<(BlockPos At, BlockFacing Into, double Spin, bool ByBelt)>();
+                todo.Enqueue((e, null, 1, false));
                 while (todo.TryDequeue(out var t))
                 {
-                    var (p, into, s) = t;
+                    var (p, into, s, byBelt) = t;
                     if (found.turning.ContainsKey((p.X, p.Y, p.Z))) continue;
                     string c = code(p.X, p.Y, p.Z);
                     var ends = Ends(c);
@@ -107,11 +107,32 @@ namespace HorizonsHulls
                     {
                         // Two gears that mesh at a corner, and the two ends of a straight shaft, both turn opposite ways seen from outside.
                         // In a cross gear three shafts run through each other and turn alike, each about its own length: the two ends of one look opposite ways, so from outside they seem to turn opposite ways.
-                        if (into != null && c == "horizonshulls:crossgear") spin[f.Index] = -s * Sense(into) * Sense(f);
+                        // A belt drives the pulley rim directly, so both shaft ports are outputs turning in the same physical direction as the driver pulley.
+                        if (byBelt) spin[f.Index] = f == into ? s : -s;
+                        else if (into != null && c == "horizonshulls:crossgear") spin[f.Index] = -s * Sense(into) * Sense(f);
                         else spin[f.Index] = into == null ? s : f == into ? -s : s * Pace(c, f) / Pace(c, into);
-                        if (f != into) todo.Enqueue((p.AddCopy(f), f.Opposite, spin[f.Index]));
+                        if (byBelt || f != into) todo.Enqueue((p.AddCopy(f), f.Opposite, spin[f.Index], false));
                     }
                     found.turning[(p.X, p.Y, p.Z)] = (shaft, spin);
+                    if (belts != null && BlockPulley.IsPulley(c) && BlockPulley.SideOf(c) is { } pSide)
+                    {
+                        var posFace = pSide.Axis == EnumAxis.X ? BlockFacing.EAST : pSide.Axis == EnumAxis.Y ? BlockFacing.UP : BlockFacing.SOUTH;
+                        double sAlong = spin[posFace.Index];
+                        double rA = BlockPulley.RadiusOf(c);
+                        foreach (var q in belts(p.X, p.Y, p.Z) ?? Array.Empty<BlockPos>())
+                        {
+                            if (q == null || found.turning.ContainsKey((q.X, q.Y, q.Z))) continue;
+                            string qc = code(q.X, q.Y, q.Z);
+                            if (!BlockPulley.IsPulley(qc) || BlockPulley.SideOf(qc)?.Axis != pSide.Axis) continue;
+                            int dx = q.X - p.X, dy = q.Y - p.Y, dz = q.Z - p.Z;
+                            if (dx * posFace.Normali.X + dy * posFace.Normali.Y + dz * posFace.Normali.Z != 0) continue;
+                            double dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                            if (dist < .99 || dist > BlockPulley.MaxSpan + .01) continue;
+                            double ratio = rA / BlockPulley.RadiusOf(qc);
+                            shaft.Gears++;
+                            todo.Enqueue((q, posFace, sAlong * ratio, true));
+                        }
+                    }
                     if (c.StartsWith("horizonshulls:engine-")) { shaft.Engines.Add(p); shaft.Paces.Add(Math.Abs(s)); }
                     else if (c.StartsWith("game:angledgears-") || c == "horizonshulls:crossgear" || c.StartsWith("horizonshulls:gearbox-") || c.StartsWith("horizonshulls:nacelle-")) shaft.Gears++;
                     else if (c.StartsWith("horizonshulls:propeller-"))

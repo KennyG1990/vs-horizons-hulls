@@ -40,6 +40,7 @@ namespace HorizonsHulls
 
         public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
         {
+            if (ShipYard.Rests(world.Api)) return false;
             if (byPlayer is IServerPlayer sp) world.Api.ModLoader.GetModSystem<ShipYard>().Use(sp, blockSel.Position, this);
             else world.Api.ModLoader.GetModSystem<HelmClient>()?.UseAshore(blockSel.Position);
             return true;
@@ -47,6 +48,7 @@ namespace HorizonsHulls
 
         public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world, BlockSelection selection, IPlayer forPlayer)
         {
+            if (ShipYard.Rests(world.Api)) return System.Array.Empty<WorldInteraction>();
             var use = new WorldInteraction { ActionLangCode = "horizonshulls:use-" + Part, MouseButton = EnumMouseButton.Right };
             return Part == "capstan" ? new[] { use, new WorldInteraction { ActionLangCode = "horizonshulls:use-look", MouseButton = EnumMouseButton.Right, HotKeyCode = "shift", RequireFreeHand = true } } : new[] { use };
         }
@@ -134,5 +136,6 @@ namespace HorizonsHulls
         /// <summary>How hard the worst hub shakes, against what its bolts hold.</summary>
         [ProtoMember(43)] public float Shakes;
         [ProtoMember(44)] public bool HasBalloon;
+        [ProtoMember(45)] public bool Berthed;
     }
 }

@@ -49,7 +49,15 @@
   }
  },
  "attributes": {
-  "atlasMass": 80
+  "atlasMass": 80,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-nacelle-hookup-title",
+     "text": "horizonshulls:hb-nacelle-hookup-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

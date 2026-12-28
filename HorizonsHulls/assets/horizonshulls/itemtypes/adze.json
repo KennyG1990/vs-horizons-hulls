@@ -127,6 +127,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -160,6 +166,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -193,6 +205,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -226,6 +244,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -259,6 +283,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -292,6 +322,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -325,6 +361,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -358,6 +400,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -391,6 +439,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {
@@ -424,6 +478,12 @@
    "handbook": {
     "groupBy": [
      "adze-*"
+    ],
+    "extraSections": [
+     {
+      "title": "horizonshulls:hb-adze-blades-title",
+      "text": "horizonshulls:hb-adze-blades-text"
+     }
     ]
    },
    "groundStorageTransform": {

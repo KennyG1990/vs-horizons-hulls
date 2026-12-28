@@ -28,6 +28,14 @@ namespace HorizonsHulls
 
         public static Envelope Of(IReadOnlyCollection<(int X, int Y, int Z)> cells, Func<(int X, int Y, int Z), bool> cloth)
         {
+            Envelope result = null;
+            foreach (var step in Build(cells, cloth)) if (step != null) result = step;
+            return result;
+        }
+
+        /// <summary>Cooperative frame-sliced version of <see cref="Of"/>: yields null between heavy geometry stages and the finished <see cref="Envelope"/> last (#38).</summary>
+        public static IEnumerable<Envelope> Build(IReadOnlyCollection<(int X, int Y, int Z)> cells, Func<(int X, int Y, int Z), bool> cloth)
+        {
             var e = new Envelope(); var space = cells as HashSet<(int X, int Y, int Z)> ?? new HashSet<(int X, int Y, int Z)>(cells); var at = e.At;
             var index = new Dictionary<(int, int, int), int>(); var quads = new List<(int A, int B, int C, int D, (int, int, int) Cell)>();
             int Point(int x, int y, int z) { if (index.TryGetValue((x, y, z), out int i)) return i; index[(x, y, z)] = i = at.Count; at.Add(new Vec3f(x / 2f, y / 2f, z / 2f)); return i; }
@@ -42,8 +50,14 @@ namespace HorizonsHulls
                     quads.Add((P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), (x, y, z)));
                 }
             }
-            if (quads.Count == 0) return null;
-            var lo = e.Low = Least(at); var hi = e.High = Most(at); Relax(at, quads.Select(q => (q.A, q.B, q.C, q.D)).ToList(), 7);
+            if (quads.Count == 0) yield break;
+            var lo = e.Low = Least(at); var hi = e.High = Most(at);
+            var coarse = quads.Select(q => (q.A, q.B, q.C, q.D)).ToList();
+            yield return null;
+            Relax(at, coarse, 4);
+            yield return null;
+            Relax(at, coarse, 3);
+            yield return null;
 
             // One finer level: every patch becomes four.
             var mids = new Dictionary<(int, int), int>();
@@ -53,7 +67,12 @@ namespace HorizonsHulls
                 int ab = Mid(a, b), bc = Mid(b, c), cd = Mid(c, d), da = Mid(d, a), mid = at.Count; at.Add((at[a] + at[b] + at[c] + at[d]) * .25f);
                 e.Quads.Add((a, ab, mid, da, cell, 0)); e.Quads.Add((ab, b, bc, mid, cell, 1)); e.Quads.Add((mid, bc, c, cd, cell, 2)); e.Quads.Add((da, mid, cd, d, cell, 3));
             }
-            var faces = e.Quads.Select(q => (q.A, q.B, q.C, q.D)).ToList(); Relax(at, faces, 2);
+            yield return null;
+            var faces = e.Quads.Select(q => (q.A, q.B, q.C, q.D)).ToList();
+            Relax(at, faces, 1);
+            yield return null;
+            Relax(at, faces, 1);
+            yield return null;
             // Smoothing shrinks it; a full bag reaches as far as the blocks did.
             Vec3f l2 = Least(at), h2 = Most(at);
             for (int i = 0; i < at.Count; i++) at[i] = new Vec3f(Map(at[i].X, l2.X, h2.X, lo.X, hi.X), Map(at[i].Y, l2.Y, h2.Y, lo.Y, hi.Y), Map(at[i].Z, l2.Z, h2.Z, lo.Z, hi.Z));
@@ -64,8 +83,9 @@ namespace HorizonsHulls
             e.Girdle = lo.Y + (hi.Y - lo.Y) * .47f;
             var normals = Upright(at, faces);
             for (int i = 0; i < at.Count; i++) { float s = GameMath.Sin(GameMath.PI * (e.Along(at[i]) - start) / Apart); at[i] = at[i] + normals[i] * (.12f * s * s); }
+            yield return null;
             e.Normals = Upright(at, faces);
-            return e;
+            yield return e;
         }
 
         /// <summary>Where a plane cuts the cloth: lines of points in order, evenly spaced. The plane is where f is nought.</summary>

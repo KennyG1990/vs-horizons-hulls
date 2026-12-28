@@ -5,7 +5,15 @@
   "base": "block/hoop"
  },
  "attributes": {
-  "atlasMass": 4
+  "atlasMass": 4,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-hoop-use-title",
+     "text": "horizonshulls:hb-hoop-use-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [

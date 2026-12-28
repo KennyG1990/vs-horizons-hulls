@@ -35,7 +35,15 @@
  "attributes": {
   "canChisel": true,
   "atlasDensity": 45,
-  "atlasStrength": 5
+  "atlasStrength": 5,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-ribwork-use-title",
+     "text": "horizonshulls:hb-ribwork-use-text"
+    }
+   ]
+  }
  },
  "creativeinventory": {
   "general": [
