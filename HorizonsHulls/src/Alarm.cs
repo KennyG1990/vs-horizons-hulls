@@ -517,7 +517,8 @@ namespace HorizonsHulls
 
         void CheckLift(double dt, double vy, ConsiderAlert consider)
         {
-            bool overweight = ship.TooHeavy || (ship.CanFly && (ship.MostLift + ship.MostRaised) < ship.Mass * 0.995);
+            if (!ship.Balloon && !ship.HasRotors) { heavyFor = 0; return; }
+            bool overweight = ship.TooHeavy || (ship.MostLift + ship.MostRaised) < ship.Mass * 0.995;
             if (overweight) heavyFor += dt; else heavyFor = 0;
             bool fullEffort = ship.Balloon ? ship.Flame > 0.90 : ship.Raise > 0.90;
             if (overweight && vy < -0.5 && fullEffort)

@@ -49,7 +49,7 @@ namespace HorizonsHulls
         public bool Flying { get; private set; }
         public bool TooHeavy { get; private set; }
         public double Speed, Thrust, Flame, Vent, Rudder, WindAlong, WindSpeed;
-        double steam, hold = double.NaN, bias, landing, brace, capstan, lastClimb, felt, resist, unsaved, clock;
+        double steam, hold = double.NaN, bias, landing, brace, capstan, lastClimb, felt, resist, unsaved, clock, wheelSpin;
         int asked;
         string set = "";
         public readonly Steersman Man;
@@ -222,6 +222,7 @@ namespace HorizonsHulls
             double? Maybe(double d) => double.IsFinite(d) ? d : null;
             double Safe(double d, double lo, double hi) => double.IsFinite(d) ? GameMath.Clamp(d, lo, hi) : 0;
             (Steer, Throttle, Trim, hold) = (Safe(n[0], -1, 1), Safe(n[1], -.5, 1), Safe(n[2], -1.5, 1.5), double.IsFinite(n[3]) ? n[3] : double.NaN);
+            if (n.Length >= 9) Flaps = Safe(n[8], 0, 1);
             Rudder = Steer * RudderMost;
             (Man.Heading, Man.Speed) = (Maybe(n[4]), Maybe(n[5]));
             if (double.IsFinite(n[6]) && double.IsFinite(n[7])) Man.Place = new Vec3d(n[6], 0, n[7]);
@@ -231,7 +232,7 @@ namespace HorizonsHulls
         {
             if ((unsaved += dt) < 2) return;
             unsaved = 0;
-            var now = string.Join(";", new[] { Man.On.HasFlag(Holds.Heading) || Man.Place != null ? 0 : Steer, Man.Place != null ? 0 : Man.Speed != null ? Math.Round(Throttle, 1) : Throttle, Trim, hold, Man.Heading ?? double.NaN, Man.Speed ?? double.NaN, Man.Place?.X ?? double.NaN, Man.Place?.Z ?? double.NaN }
+            var now = string.Join(";", new[] { Man.On.HasFlag(Holds.Heading) || Man.Place != null ? 0 : Steer, Man.Place != null ? 0 : Man.Speed != null ? Math.Round(Throttle, 1) : Throttle, Trim, hold, Man.Heading ?? double.NaN, Man.Speed ?? double.NaN, Man.Place?.X ?? double.NaN, Man.Place?.Z ?? double.NaN, Flaps }
                 .Select(d => d.ToString("0.###", CultureInfo.InvariantCulture)));
             if (now == set) return;
             set = now;
@@ -249,7 +250,7 @@ namespace HorizonsHulls
         public double Canvas => sails.Count == 0 ? 0 : sails.Average(s => s.Share);
         /// <summary>It has a balloon and something to heat it with.</summary>
         public bool Balloon => burners.Count > 0 && Bags.Count > 0;
-        public bool CanFly => Balloon || HasRotors;
+        public bool CanFly => Balloon || HasRotors || HasWings;
         public bool Anchored => anchor != null;
         /// <summary>Length of the anchor rope that is out, in blocks.</summary>
         public double AnchorRope => anchor?.Rope ?? 0;
@@ -302,7 +303,7 @@ namespace HorizonsHulls
         public double Warmer => Bags.Count == 0 ? 0 : BurnerPower * burners.Count / Math.Max(1, Bags.Sum(b => b.LossPerDegree));
         public double Celsius => Bags.Count == 0 ? Body.OutsideCelsius : Bags.Max(b => double.IsNaN(b.Celsius) ? 0 : b.Celsius);
         Vec3d AllDrag { get { var d = Body.Drag; foreach (var b in balloons) d = d + b.Drag; return d; } }
-        public double Drag { get { var f = Forward; var d = AllDrag; return -(d.X * f.X + d.Y * f.Y + d.Z * f.Z); } }
+        public double Drag { get { var f = Forward; var d = AllDrag; return -(d.X * f.X + d.Y * f.Y + d.Z * f.Z) + WingDrag; } }
         public double ShaftSpeed => shafts.Count == 0 ? 0 : shafts.Values.Max(s => Math.Abs(s.Speed));
         /// <summary>Angular speed (rad/s) at a specific block face driven by this ship's mechanical shafts, or 0 if not coupled to a spinning shaft.</summary>
         public double ShaftSpeedAt(int x, int y, int z, BlockFacing port)
@@ -438,6 +439,13 @@ namespace HorizonsHulls
             Remember(dt);
 
             Body.SetSignal("rudder", Rudder);
+            Body.SetSignal("elev", ElevDeflect);
+            Body.SetSignal("ail", AilDeflect);
+            Body.SetSignal("flap", FlapDeflect);
+            if (Body.OnGround && Math.Abs(Speed) > 0.05) wheelSpin = (wheelSpin + Speed * dt * 2.2) % (GameMath.TWOPI * 100);
+            Body.SetSignal("wheelspin", wheelSpin);
+            bool wheelBrake = Body.OnGround && (Anchored || (WingCraft && (Throttle < -0.05 || (Math.Abs(Throttle) < 0.02 && Math.Abs(Speed) < 1.5))));
+            Body.SetSignal("brake", wheelBrake ? 1 : 0);
             Body.SetSignal("flame", Flame);
             Body.SetSignal("vent", Vent);
             Body.SetSignal("steam", Drive.All.Count == 0 ? 0 : .15 + .85 * Math.Abs(steam));
@@ -538,7 +546,18 @@ namespace HorizonsHulls
         void Heat(double dt, IBlockAccessor ba)
         {
             Flame = Vent = 0;
-            if (!Balloon) { if (HasRotors) Hover(dt, ba); else if (Flying) SetFlying(false); return; }
+            if (!Balloon)
+            {
+                if (HasRotors) Hover(dt, ba);
+                else if (HasWings)
+                {
+                    // Fixed-wing craft transitions naturally between ground roll and airborne flight based on real lift & altitude.
+                    if (!Flying && !Body.OnGround && Body.SubmergedBlocks < 1 && Height(ba) > 1.5) SetFlying(true);
+                    else if (Flying && Body.OnGround && Math.Abs(Speed) < 2.5) SetFlying(false);
+                }
+                else if (Flying) SetFlying(false);
+                return;
+            }
             if (!Flying) { Aloft(dt); bagKeep.Clear(); }
             var mapped = MapBurners();
             var heated = mapped.Where(m => m.Burners > 0).ToList();
@@ -778,8 +797,8 @@ namespace HorizonsHulls
         List<(Vec3d At, Vec3d Aft, double Speed)> Engines(double dt, IBlockAccessor ba)
         {
             var wash = new List<(Vec3d, Vec3d, double)>();
-            // In the air the second half of the steam comes on slowly. She hangs from her balloon like a lamp, and a sudden full pull swings her nose up twice as far as a steady one.
-            double open = Flying && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
+            // In the air a balloon ship swings like a pendulum, so the second half of the steam comes on slowly; winged planes get crisp throttle.
+            double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
             Thrust = Raised = Shakes = 0; Level(dt);
             const double D = PropellerSize;
             foreach (var shaft in Drive.All)

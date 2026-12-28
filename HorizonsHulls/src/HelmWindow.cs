@@ -48,21 +48,28 @@ namespace HorizonsHulls
             var second = ElementBounds.Fixed(0, slot + 4, wide, slot);
             var name = ElementBounds.Fixed(0, 2 * slot + 12, wide, 22);
             var more = ElementBounds.Fixed(0, 2 * slot + 36, wide, 76);
-            SingleComposer = capi.Gui.CreateCompo("horizonshulls-helm", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle).WithFixedAlignmentOffset(0, 90))
+            var comp = capi.Gui.CreateCompo("horizonshulls-helm", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle).WithFixedAlignmentOffset(0, 90))
                 .AddShadedDialogBG(ElementStdBounds.DialogBackground().WithFixedPadding(GuiStyle.ElementToDialogPadding / 2), false)
                 .BeginChildElements()
                 .AddSkillItemGrid(holds, holds.Count, 1, i => Click(holds[i]), top, "holds")
                 .AddSkillItemGrid(trims, trims.Count, 1, i => Click(trims[i]), second, "trims")
                 .AddDynamicText(HelmClient.L("win-title"), CairoFont.WhiteSmallishText(), name, "name")
-                .AddDynamicText(HelmClient.L("win-help"), CairoFont.WhiteDetailText(), more, "more")
-                .AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, wide, 24), EnumButtonStyle.Small)
-                .EndChildElements().Compose();
+                .AddDynamicText(HelmClient.L("win-help"), CairoFont.WhiteDetailText(), more, "more");
+            if (helm.Status.HasFlaps)
+            {
+                double halfW = (wide - 6) * 0.5;
+                comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small)
+                    .AddSmallButton(HelmClient.L("win-flaps", Math.Round(helm.Status.Flaps * 100)), StepFlaps, ElementBounds.Fixed(halfW + 6, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small);
+            }
+            else comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, wide, 24), EnumButtonStyle.Small);
+            SingleComposer = comp.EndChildElements().Compose();
             SingleComposer.GetSkillItemGrid("holds").OnSlotOver = i => Over(holds, i);
             SingleComposer.GetSkillItemGrid("trims").OnSlotOver = i => Over(trims, i);
         }
 
         /// <summary>The whole ship with her weight and balance, in a window of its own.</summary>
         public bool LookOver() { capi.ModLoader.GetModSystem<Overview.OverviewClient>().Open(helm.Status.Ship); TryClose(); return true; }
+        bool StepFlaps() { helm.Send(new HelmInput { FlapsStep = 1 }); TryClose(); return true; }
 
         void Over(List<SkillItem> row, int i)
         {

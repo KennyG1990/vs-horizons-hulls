@@ -311,7 +311,7 @@ namespace HorizonsHulls
             if (destPos == null || !double.IsFinite(destPos.X) || !double.IsFinite(destPos.Y) || !double.IsFinite(destPos.Z)
                 || (berthPos == null ? !double.IsFinite(headingRad) : double.IsInfinity(headingRad)))
                 return new[] { "error", "bad-target", "Invalid destination coordinates or heading." };
-            if (!ship.CanFly)
+            if (!ship.Balloon && !ship.HasRotors)
                 return new[] { "error", "cannot-fly", "Ship cannot fly (open-air voyage requires balloon or lifting rotors)." };
             if (ship.MostLift + ship.MostRaised < ship.Mass * 1.01)
                 return new[] { "error", "too-heavy", "Ship is too heavy to fly." };
@@ -480,9 +480,10 @@ namespace HorizonsHulls
         public void StepVoyage(double dt, IBlockAccessor ba, System.Func<BlockPos, (bool Exists, bool Busy)> checkBerth = null)
         {
             if (!Running || ActiveBerth) return;
-            if (!ship.CanFly || !ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)
+            bool canVoyage = ship.Balloon || ship.HasRotors;
+            if (!canVoyage || !ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)
             {
-                LastError = !ship.CanFly ? "cannot-fly" : (!ship.HasEngine || ship.MostThrust < 1) ? "no-engine" : "no-rudder";
+                LastError = !canVoyage ? "cannot-fly" : (!ship.HasEngine || ship.MostThrust < 1) ? "no-engine" : "no-rudder";
                 CancelVoyage();
                 return;
             }

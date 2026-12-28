@@ -1,0 +1,63 @@
+{
+ "ingredientPattern": "HPS,PNP,PAR",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "S": {
+   "type": "item",
+   "tags": [
+    "tool-saw"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "P": {
+   "type": "item",
+   "code": "game:plank-*"
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel",
+    "brass"
+   ],
+   "quantity": 2
+  },
+  "A": {
+   "type": "block",
+   "code": "game:woodenaxle-ud"
+  },
+  "R": {
+   "type": "item",
+   "code": "game:rod-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ]
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "landinggear-north"
+ }
+}
