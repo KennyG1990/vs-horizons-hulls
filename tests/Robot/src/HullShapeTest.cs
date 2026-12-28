@@ -21,7 +21,7 @@ namespace HullsRobot
             Clear(); Calm();
             try
             {
-                // 1. Direct HullShape geometry checks on an L-notched 7x15x3 hull (matching Ken's reference hull) across all 3 profiles.
+                // 1. Direct HullShape geometry checks on an L-notched 7x15x3 hull (matching the reference hull) across all 3 profiles.
                 List<(int X, int Y, int Z, HullProfile P)> BuildLNotched(HullProfile prof, bool hollow)
                 {
                     var list = new List<(int, int, int, HullProfile)>();

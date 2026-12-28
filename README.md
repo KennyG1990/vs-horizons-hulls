@@ -96,10 +96,10 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 
 | File | What it is |
 |---|---|
-| [Atlas Core 0.3.0-rc.7](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.7) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.6](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.6) | This mod |
-| [Harbour 0.1.0-rc.6](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.6) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
-| [RopeWerks 0.1.0-rc.6](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.6) | Ropes, winches and drawbridges. Not required, but you want it. |
+| [Atlas Core 0.3.0-rc.8](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.8) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.7](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.7) | This mod |
+| [Harbour 0.1.0-rc.7](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.7) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [RopeWerks 0.1.0-rc.7](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.7) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
 
@@ -116,7 +116,7 @@ Press `E`. In the inventory is a tab named **Horizons & Hulls** with every part.
 1. **A hull** of ship planking or plywood, in the water. A floor and a rim one block high will do. The wood has to close, or water comes in.
 2. **A capstan** near the bow and **a helm** near the middle. A **rudder** at the stern.
 3. **For a sailing boat:** five blocks of ship timber as a mast, and a **sail** on top. You are done. Right-click the capstan and go.
-4. **For an airship:** a **burner** amidships and a **balloon mouth** on top of it. Right-click the mouth with balloon cloth, a stack at a time, some thirty times. `Ctrl` and right-click makes it long instead of round. Then right-click it with an empty hand, step back, and watch two thousand blocks of laundry stand up. (Want a balloon shaped like a turnip? Build it by hand, block by block: a hollow shell, open at the bottom over the burner, tied down with rigging rope.)
+4. **For an airship:** a **burner** amidships and a **balloon mouth** on top of it. Right-click the mouth with balloon cloth, a stack at a time, some thirty times. `Ctrl` and right-click makes it long instead of round. Then right-click it with an empty hand, step back, and watch two thousand blocks of laundry stand up. Once full, tie ropes from the hull or collar to the balloon bag before casting off (or connect it with rigging rope blocks if RopeWerks is not installed). (Want a balloon shaped like a turnip? Build it by hand, block by block: a hollow shell, open at the bottom over the burner, tied down with ropes or rigging rope.)
 5. **To push it along:** a **steam engine**, wooden axles from it to the stern, angled gears around the corners, and a **propeller** at the end.
 
 6. **To carry more:** let rotors help the balloon. See below.
@@ -221,7 +221,7 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## For the curious
 
-[How an airship works](docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.7/docs/weights.md) · [How to build and test the mod](tests/README.md) · [Where it is going](docs/NORTH-STAR.md)
+[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.7/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.8/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.7/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.7/docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 
