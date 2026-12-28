@@ -1,5 +1,5 @@
 """Hands the cut shots, the word pictures and the sound to Director, and lets it render: assemble.py [render]. Costs nothing: nothing is generated."""
-import json, sys, time; from pathlib import Path; R = Path(__file__).resolve().parents[2]; sys.dont_write_bytecode = True; sys.path[:0] = [str(R / "tools/trailer"), str(R / "tools/tutorial")]; import director as D, film
+import json, os, sys, time; from pathlib import Path; R = Path(__file__).resolve().parents[2]; sys.dont_write_bytecode = True; sys.path[:0] = [str(R / "tools/trailer"), str(R / "tools/tutorial")]; import director as D, film
 W = R / "run/film/lesson"; d = D.Director(); keep = W / "director.json"; TITLE = "Nothing to Airship - Vintage Story tutorial"
 def ok(r, what):
     if not r.lstrip().startswith(("{", "[")) or '"error"' in r[:300]: print("!!", what, r[:500]); d.close(); sys.exit(1)
@@ -29,5 +29,5 @@ if "render" in sys.argv:
         if '"running"' not in q and '"queued"' not in q: print(q[:300].replace("\n", " ")); break
         time.sleep(5)
     print("rendered"); import subprocess   # Director's own check of a film this long never came back, so this looks itself
-    out = next(Path(p) for p in (f"G:/Director/projects/{slug}/final.mp4", r.get("path") or r.get("file") or "") if p and Path(p).exists()); print(out, subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.split())
+    out = next(Path(p) for p in ((Path(os.environ.get("DIRECTOR_PROJECTS_DIR") or (Path(R.anchor) / "Director" / "projects")) / slug / "final.mp4"), r.get("path") or r.get("file") or "") if p and Path(p).exists()); print(out, subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.split())
 d.close()
