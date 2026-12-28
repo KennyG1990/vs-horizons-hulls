@@ -451,7 +451,8 @@ namespace HorizonsHulls
             Body.SetSignal("flap", FlapDeflect);
             if (Body.OnGround && Math.Abs(Speed) > 0.05) wheelSpin = (wheelSpin + Speed * dt * 2.2) % (GameMath.TWOPI * 100);
             Body.SetSignal("wheelspin", wheelSpin);
-            bool wheelBrake = Body.OnGround && (Anchored || (WingCraft && (Throttle < -0.05 || (Math.Abs(Throttle) < 0.02 && Math.Abs(Speed) < 1.5))));
+            bool draftBrake = Body.Tags.TryGetValue(DraftSystem.DraftBrakeTag, out var db) && db == "1";
+            bool wheelBrake = draftBrake || (Body.OnGround && (Anchored || (WingCraft && (Throttle < -0.05 || (Math.Abs(Throttle) < 0.02 && Math.Abs(Speed) < 1.5)))));
             Body.SetSignal("brake", wheelBrake ? 1 : 0);
             Body.SetSignal("flame", Flame);
             Body.SetSignal("vent", Vent);

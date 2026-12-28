@@ -33,10 +33,11 @@ namespace HorizonsHulls
         BeaconDialog beaconDialog;
         ReceiverDialog receiverDialog;
         HelmStatus status = new();
+        DraftStatus draftStatus = new();
         HelmSettings settings = new();
         Lever wheel, valve;
-        int climb, row;
-        bool wasUp, wasDown, back, atHelm;
+        int climb, row, draftSteer;
+        bool wasUp, wasDown, back, atHelm, wasDraftUp, wasDraftDown, wasDraftBrake;
         bool freshPress;
 
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Client;
@@ -51,6 +52,7 @@ namespace HorizonsHulls
             try { settings = api.LoadModConfig<HelmSettings>(SettingsFile) ?? settings; } catch (Exception e) { api.Logger.Warning("[horizonshulls] could not read " + SettingsFile + ": " + e.Message); }
             net = api.Network.GetChannel("horizonshulls");
             net.SetMessageHandler<HelmStatus>(m => status = m);
+            net.SetMessageHandler<DraftStatus>(m => draftStatus = m ?? new DraftStatus());
             net.SetMessageHandler<OpenBeaconUi>(m => beaconDialog?.Show(m));
             net.SetMessageHandler<OpenReceiverUi>(m => receiverDialog?.Show(m));
             api.Input.InWorldAction += OnAction;
@@ -90,7 +92,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot", "ballastpump", "hatch" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot", "ballastpump", "hatch", "driverseat" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -102,9 +104,9 @@ namespace HorizonsHulls
         void OnAction(EnumEntityAction action, bool on, ref EnumHandling handled)
         {
             if (!on) return;
-            if (status.Steering && action is (EnumEntityAction.Forward or EnumEntityAction.Backward or EnumEntityAction.Left or EnumEntityAction.Right or EnumEntityAction.Jump or EnumEntityAction.Sneak))
+            if ((status.Steering || draftStatus.Driving) && action is (EnumEntityAction.Forward or EnumEntityAction.Backward or EnumEntityAction.Left or EnumEntityAction.Right or EnumEntityAction.Jump or EnumEntityAction.Sneak))
             {
-                handled = EnumHandling.PreventDefault;          // the helmsman stands still; the keys work the ship instead
+                handled = EnumHandling.PreventDefault;          // the helmsman or driver stands still; the keys work the ship or team instead
                 return;
             }
             if (action != EnumEntityAction.InWorldRightMouseDown) return;
@@ -116,14 +118,35 @@ namespace HorizonsHulls
                 if (fresh) { net.SendPacket(new HelmInput { LetGo = true }); status.Steering = false; }
                 return;
             }
-            if (Aimed() is { } hit && (usable.Any(u => hit.Code.StartsWith("horizonshulls:" + u))
-                || (hit.Code.StartsWith("horizonshulls:pulley-") && capi.World.Player.InventoryManager.ActiveHotbarSlot?.Empty == true && (Held("sneak") || capi.World.Player.Entity.Controls.Sneak))))
+            if (draftStatus.Driving)
             {
                 handled = EnumHandling.PreventDefault;
-                if (!fresh) return;
-                net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
+                if (fresh) { net.SendPacket(new DraftInput { LetGo = true }); draftStatus.Driving = false; }
+                return;
+            }
+            // Empty-hand Sneak + right-click on a harnessed animal unharnesses it cleanly.
+            if (fresh && capi.World.Player.InventoryManager.ActiveHotbarSlot?.Empty == true && (Held("sneak") || capi.World.Player.Entity.Controls.Sneak)
+                && capi.World.Player.CurrentEntitySelection?.Entity is { Alive: true } ent && ent.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed))
+            {
+                handled = EnumHandling.PreventDefault;
+                net.SendPacket(new DraftInput { UnharnessEntityId = ent.EntityId });
                 capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
                 return;
+            }
+            if (Aimed() is { } hit)
+            {
+                string heldCode = capi.World.Player.InventoryManager.ActiveHotbarSlot?.Itemstack?.Collectible?.Code?.ToString();
+                bool hitchTool = hit.Code.StartsWith("horizonshulls:driverseat-")
+                    && heldCode != null && (heldCode.StartsWith("ropewerks:coil-") || heldCode == "horizonshulls:harness");
+                if (!hitchTool && (usable.Any(u => hit.Code.StartsWith("horizonshulls:" + u))
+                    || (hit.Code.StartsWith("horizonshulls:pulley-") && capi.World.Player.InventoryManager.ActiveHotbarSlot?.Empty == true && (Held("sneak") || capi.World.Player.Entity.Controls.Sneak))))
+                {
+                    handled = EnumHandling.PreventDefault;
+                    if (!fresh) return;
+                    net.SendPacket(new UsePart { Ship = hit.Body.Id.ToString(), X = hit.Cell.X, Y = hit.Cell.Y, Z = hit.Cell.Z, Sneak = Held("sneak") || capi.World.Player.Entity.Controls.Sneak });
+                    capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
+                    return;
+                }
             }
             // Standalone ship boarding-ladder grab & climb when RopeWerks is absent or switched off (#25).
             if (fresh && !ShipYard.RopeWerksActive(capi) && TryGrabShipLadder())
@@ -324,6 +347,25 @@ namespace HorizonsHulls
             atHelm = back = false;
             climb = row = 0;
             if (window.IsOpened()) window.TryClose();
+            if (draftStatus.Driving)
+            {
+                bool up = Held("walkforward"), down = Held("walkbackward"), left = Held("walkleft"), right = Held("walkright"), brake = Held("sneak");
+                int paceStep = up && !wasDraftUp ? 1 : down && !wasDraftDown ? -1 : 0;
+                int steer = (left ? 1 : 0) - (right ? 1 : 0);
+                bool toggleBrake = brake && !wasDraftBrake;
+                if (paceStep != 0 || steer != draftSteer || toggleBrake)
+                    net.SendPacket(new DraftInput { PaceStep = paceStep, SteerDir = steer, ToggleBrake = toggleBrake });
+                (wasDraftUp, wasDraftDown, wasDraftBrake, draftSteer) = (up, down, brake, steer);
+                string keys = Together(L("hud-keys-draft", Name("walkforward"), Name("walkbackward"), Name("walkleft"), Name("walkright"), Name("sneak")));
+                string paceName = L("draft-pace-" + GameMath.Clamp(draftStatus.Pace, 0, 3));
+                string line = L("hud-draft", paceName, draftStatus.TeamCount, Num(draftStatus.MinStamina * 100, "0"), Num(draftStatus.Speed), Num(draftStatus.PullKg, "0"));
+                if (draftStatus.Braked) line += "   ·   " + L("hud-draft-braked");
+                if (draftStatus.BlockedGap) line += "   ·   " + L("hud-draft-gap");
+                hud.Show(keys + "\n" + line, false, 0);
+                return;
+            }
+            wasDraftUp = wasDraftDown = wasDraftBrake = false;
+            draftSteer = 0;
             string hint = Aimed() is { } hit ? Lang.GetIfExists("horizonshulls:aboard-" + hit.Code.Substring(14).Split('-')[0]) ?? "" : canvas?.Hint ?? "";
             if (!ShipYard.RopeWerksActive(capi))
             {
