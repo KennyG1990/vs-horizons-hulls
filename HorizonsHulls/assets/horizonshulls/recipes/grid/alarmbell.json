@@ -1,0 +1,45 @@
+{
+ "ingredientPattern": "H_C,PBP,NRN",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "C": {
+   "type": "item",
+   "tags": [
+    "tool-chisel"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "P": {
+   "type": "item",
+   "code": "game:plank-*",
+   "quantity": 2
+  },
+  "B": {
+   "type": "item",
+   "code": "game:metalplate-brass"
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-brass",
+   "quantity": 2
+  },
+  "R": {
+   "type": "item",
+   "code": "game:rod-copper"
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "alarmbell-north"
+ }
+}

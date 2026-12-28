@@ -291,6 +291,7 @@ namespace HorizonsHulls
                 case "capstan" when !sneak: CastOff(by, pos, out _); break;
                 case "capstan": case "helm": case "instruments": Overlook.Show(by, pos); break;
                 case "steersman": Tell(by, "helm-ashore"); break;
+                case "alarmbell": Tell(by, "alarm-ashore"); break;
                 case "sail":
                     sapi.World.BlockAccessor.ExchangeBlock(sapi.World.GetBlock(part.CodeWithVariant("state", Next(part.Variant["state"]))).Id, pos);
                     Sound("effect/ropestretch", pos.ToVec3d());
@@ -411,6 +412,16 @@ namespace HorizonsHulls
                 SendStatus(by, ship);
             }
             else if (code.StartsWith("horizonshulls:steersman")) Tell(by, "steersman-from-helm");
+            else if (code.StartsWith("horizonshulls:alarmbell"))
+            {
+                if (ship.Alarm.Silence(sapi.World.ElapsedMilliseconds / 1000.0))
+                {
+                    Sound("effect/latch", at);
+                    Tell(by, "alarm-silenced");
+                }
+                else Tell(by, "alarm-quiet");
+                if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+            }
             else if (code.StartsWith("horizonshulls:sail-"))
             {
                 ship.SetSail(cell, Next(code.Split('-')[1]));
@@ -513,8 +524,10 @@ namespace HorizonsHulls
         long creaked;
         void Blades()
         {
+            double nowSec = sapi.World.ElapsedMilliseconds / 1000.0;
             foreach (var ship in ships.Values.ToList())
             {
+                if (ship.Lost.Count > 0 || ship.Broken.Count > 0) ship.Alarm.NotifyDamage(nowSec);
                 foreach (var (hub, blade, at, speed) in ship.Lost)
                 {
                     if (speed == null || blade.Count == 0)
@@ -538,6 +551,26 @@ namespace HorizonsHulls
         }
 
         readonly Dictionary<Guid, long> lastDragWarn = new();
+        readonly List<Ship> alarmShipsBuf = new();
+        Action<string, Vec3d, float, float, float> alarmSoundAction;
+
+        void PlayAlarmSound(string name, Vec3d at, float pitch, float range, float volume) =>
+            sapi.World.PlaySoundAt(new AssetLocation("game:sounds/" + name), at.X, at.Y, at.Z, null, pitch, range, volume);
+
+        public void StepAlarms(double dt, double nowSec, bool emitSound = true)
+        {
+            alarmShipsBuf.Clear();
+            foreach (var s in ships.Values)
+                if (atlas.GetBody(s.Body.Id) != null) alarmShipsBuf.Add(s);
+            if (alarmShipsBuf.Count == 0) return;
+            var ba = sapi.World.BlockAccessor;
+            var ropes = atlas.Ropes; // fetch once per eval (avoids per-ship ToArray allocations)
+            Action<string, Vec3d, float, float, float> sound = emitSound ? (alarmSoundAction ??= PlayAlarmSound) : null;
+            for (int i = 0; i < alarmShipsBuf.Count; i++)
+                alarmShipsBuf[i].Alarm.Evaluate(dt, nowSec, alarmShipsBuf, ropes, ba, sound);
+        }
+
+        public void RunWatchHelms(float dt) => WatchHelms(dt);
 
         internal bool NotifyAnchorDrag(Ship ship, long nowMs, IEnumerable<IServerPlayer> players)
         {
@@ -569,6 +602,7 @@ namespace HorizonsHulls
         {
             Blades();
             long nowMs = sapi.World.ElapsedMilliseconds;
+            StepAlarms(dt, nowMs / 1000.0);
             if (lastDragWarn.Count > 0)
                 foreach (var id in lastDragWarn.Keys.ToList())
                     if (!ships.ContainsKey(id)) lastDragWarn.Remove(id);
@@ -599,7 +633,8 @@ namespace HorizonsHulls
                 Height = (float)ship.Clearance(sapi.World.BlockAccessor), Weight = (float)(ship.Mass / 1000), Lift = (float)((ship.Lift + ship.Raised + ship.Winged) / 1000), MostLift = (float)((ship.MostLift + ship.MostRaised) / 1000), Warmer = (float)ship.Warmer, Rotors = (float)(ship.Raised / 1000), MostRotors = (float)(ship.MostRaised / 1000), Shakes = (float)(ship.Shakes / HubEntity.Bolts), HasBalloon = ship.Balloon, Berthed = ship.Berthed,
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (double.IsNaN(ship.HeldHeight) ? 0 : Holds.Height), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
-                Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius
+                Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius,
+                AlarmLevel = (int)ship.Alarm.Level, AlarmText = ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced
             }, p);
         }
 
