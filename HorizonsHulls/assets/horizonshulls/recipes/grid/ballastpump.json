@@ -1,0 +1,78 @@
+{
+ "ingredientPattern": "HPS,MAM,NRN",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "S": {
+   "type": "item",
+   "tags": [
+    "tool-saw"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "P": {
+   "type": "item",
+   "code": "game:plank-*",
+   "quantity": 2
+  },
+  "M": {
+   "type": "item",
+   "code": "game:metalplate-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel",
+    "brass"
+   ]
+  },
+  "A": {
+   "type": "block",
+   "code": "game:woodenaxle-ud"
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel",
+    "brass"
+   ],
+   "quantity": 2
+  },
+  "R": {
+   "type": "item",
+   "code": "game:rod-*",
+   "allowedVariants": [
+    "copper",
+    "tinbronze",
+    "bismuthbronze",
+    "blackbronze",
+    "iron",
+    "meteoriciron",
+    "steel"
+   ]
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "ballastpump-north"
+ }
+}

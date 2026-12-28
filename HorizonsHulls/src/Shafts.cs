@@ -22,8 +22,12 @@ namespace HorizonsHulls
             public readonly List<(BlockPos At, BlockFacing Side, double Hand)> Propellers = new();
             /// <summary>Hubs with blades that somebody shaped, the same way.</summary>
             public readonly List<(BlockPos At, BlockFacing Side, double Hand)> Rotors = new();
+            /// <summary>Ballast pumps coupled to this shaft.</summary>
+            public readonly List<(BlockPos At, BlockFacing Side, double Hand)> Pumps = new();
             /// <summary>It only turns rotors that lift. Then the steam for it does not depend on how fast the ship is to go, but on what is to be carried.</summary>
             public bool Lifts => Rotors.Count > 0 && Propellers.Count == 0 && Rotors.All(r => r.Side.IsVertical);
+            /// <summary>It only drives ballast pumps (no propellers or rotors), so the submarine ballast governor runs it automatically.</summary>
+            public bool PumpsOnly => Pumps.Count > 0 && Propellers.Count == 0 && Rotors.Count == 0;
             public int Gears;
         }
 
@@ -52,7 +56,7 @@ namespace HorizonsHulls
                 var f = last.Select(BlockFacing.FromFirstLetter).ToArray();
                 return f.Length == 2 && f[0] == f[1] ? new[] { f[0], f[0].Opposite } : f;
             }
-            if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-") || BlockPulley.IsPulley(code)) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
+            if (code.StartsWith("horizonshulls:propeller-") || code.StartsWith("horizonshulls:hub-") || code.StartsWith("horizonshulls:gearbox-") || code.StartsWith("horizonshulls:ballastpump-") || BlockPulley.IsPulley(code)) { var s = BlockFacing.FromCode(last); return new[] { s, s.Opposite }; }
             if (code.StartsWith("horizonshulls:engine-")) return new[] { BlockFacing.FromCode(last).Opposite };
             if (code == "horizonshulls:crossgear") return BlockFacing.ALLFACES;
             // In a nacelle and its stub wing the shaft runs along the wing, across the way they look. The nacelle passes it on up, down and ahead, but not to its tail.
@@ -142,6 +146,7 @@ namespace HorizonsHulls
                         shaft.Propellers.Add((p, side, hand));
                     }
                     else if (c.StartsWith("horizonshulls:hub-")) { var side = BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)); found.At(p.X, p.Y, p.Z, side, out double hand); shaft.Rotors.Add((p, side, hand)); }
+                    else if (c.StartsWith("horizonshulls:ballastpump-")) { var side = BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)); found.At(p.X, p.Y, p.Z, side, out double hand); shaft.Pumps.Add((p, side, hand)); }
                 }
             }
             return found;

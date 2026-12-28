@@ -1,0 +1,74 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "rivet": "game:block/metal/riveted/iron3",
+  "iron": "game:block/metal/sheet/iron1",
+  "brass": "game:block/metal/sheet/brass1",
+  "copper": "game:block/metal/sheet/copper1"
+ },
+ "elements": [
+  {
+   "name": "coaming",
+   "from": [ 0, 12.0, 0 ],
+   "to": [ 16, 15.0, 16 ],
+   "faces": {
+    "north": { "texture": "#iron", "uv": [ 0, 0, 16, 3 ] },
+    "east": { "texture": "#iron", "uv": [ 0, 0, 16, 3 ] },
+    "south": { "texture": "#iron", "uv": [ 0, 0, 16, 3 ] },
+    "west": { "texture": "#iron", "uv": [ 0, 0, 16, 3 ] },
+    "up": { "texture": "#iron", "uv": [ 0, 0, 16, 16 ] },
+    "down": { "texture": "#iron", "uv": [ 0, 0, 16, 16 ] }
+   }
+  },
+  {
+   "name": "lid",
+   "from": [ 1.2, 14.5, 1.2 ],
+   "to": [ 14.8, 16.0, 14.8 ],
+   "faces": {
+    "north": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 2.5 ] },
+    "east": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 2.5 ] },
+    "south": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 2.5 ] },
+    "west": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 2.5 ] },
+    "up": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 14.6 ] },
+    "down": { "texture": "#rivet", "uv": [ 1, 1, 14.6, 14.6 ] }
+   }
+  },
+  {
+   "name": "hinge",
+   "from": [ 0.2, 14.8, 4.5 ],
+   "to": [ 2.0, 16.4, 11.5 ],
+   "faces": {
+    "north": { "texture": "#copper", "uv": [ 0, 0, 1.8, 1.6 ] },
+    "east": { "texture": "#copper", "uv": [ 0, 0, 7, 1.6 ] },
+    "south": { "texture": "#copper", "uv": [ 0, 0, 1.8, 1.6 ] },
+    "west": { "texture": "#copper", "uv": [ 0, 0, 7, 1.6 ] },
+    "up": { "texture": "#copper", "uv": [ 0, 0, 1.8, 7 ] }
+   }
+  },
+  {
+   "name": "wheel_a",
+   "from": [ 4.5, 16.0, 7.3 ],
+   "to": [ 11.5, 17.0, 8.7 ],
+   "faces": {
+    "north": { "texture": "#brass", "uv": [ 0, 0, 7, 1 ] },
+    "east": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1 ] },
+    "south": { "texture": "#brass", "uv": [ 0, 0, 7, 1 ] },
+    "west": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1 ] },
+    "up": { "texture": "#brass", "uv": [ 0, 0, 7, 1.4 ] }
+   }
+  },
+  {
+   "name": "wheel_b",
+   "from": [ 7.3, 16.0, 4.5 ],
+   "to": [ 8.7, 17.0, 11.5 ],
+   "faces": {
+    "north": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1 ] },
+    "east": { "texture": "#brass", "uv": [ 0, 0, 7, 1 ] },
+    "south": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1 ] },
+    "west": { "texture": "#brass", "uv": [ 0, 0, 7, 1 ] },
+    "up": { "texture": "#brass", "uv": [ 0, 0, 1.4, 7 ] }
+   }
+  }
+ ]
+}

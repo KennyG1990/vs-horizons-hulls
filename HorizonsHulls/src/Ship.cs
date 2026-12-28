@@ -223,6 +223,7 @@ namespace HorizonsHulls
             double Safe(double d, double lo, double hi) => double.IsFinite(d) ? GameMath.Clamp(d, lo, hi) : 0;
             (Steer, Throttle, Trim, hold) = (Safe(n[0], -1, 1), Safe(n[1], -.5, 1), Safe(n[2], -1.5, 1.5), double.IsFinite(n[3]) ? n[3] : double.NaN);
             if (n.Length >= 9) Flaps = Safe(n[8], 0, 1);
+            if (n.Length >= 10 && double.IsFinite(n[9])) { holdDepth = Math.Max(0, n[9]); Submerged = true; }
             Rudder = Steer * RudderMost;
             (Man.Heading, Man.Speed) = (Maybe(n[4]), Maybe(n[5]));
             if (double.IsFinite(n[6]) && double.IsFinite(n[7])) Man.Place = new Vec3d(n[6], 0, n[7]);
@@ -232,7 +233,8 @@ namespace HorizonsHulls
         {
             if ((unsaved += dt) < 2) return;
             unsaved = 0;
-            var now = string.Join(";", new[] { Man.On.HasFlag(Holds.Heading) || Man.Place != null ? 0 : Steer, Man.Place != null ? 0 : Man.Speed != null ? Math.Round(Throttle, 1) : Throttle, Trim, hold, Man.Heading ?? double.NaN, Man.Speed ?? double.NaN, Man.Place?.X ?? double.NaN, Man.Place?.Z ?? double.NaN, Flaps }
+            if (HasBallast) FlushTankNbt();
+            var now = string.Join(";", new[] { Man.On.HasFlag(Holds.Heading) || Man.Place != null ? 0 : Steer, Man.Place != null ? 0 : Man.Speed != null ? Math.Round(Throttle, 1) : Throttle, Trim, hold, Man.Heading ?? double.NaN, Man.Speed ?? double.NaN, Man.Place?.X ?? double.NaN, Man.Place?.Z ?? double.NaN, Flaps, holdDepth }
                 .Select(d => d.ToString("0.###", CultureInfo.InvariantCulture)));
             if (now == set) return;
             set = now;
@@ -347,6 +349,7 @@ namespace HorizonsHulls
             var cells = Body.GetBlockPositions();
             Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt);
             burners = new(); rudders = new(); sails = new(); beaconCells = new(); capstanAt = helmCell = alarmCell = receiverCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
+            var tanks = new List<BlockPos>(); var pumps = new List<(BlockPos, BlockFacing)>();
             int lo = int.MaxValue, hi = int.MinValue, alo = int.MaxValue, ahi = int.MinValue, yHi = int.MinValue;
             low = cells.Count == 0 ? 0 : cells.Min(p => p.Y);
             foreach (var p in cells)
@@ -369,8 +372,11 @@ namespace HorizonsHulls
                 else if (c.StartsWith("horizonshulls:receiver")) receiverCell = p;
                 else if (c == "horizonshulls:beacon") beaconCells.Add(p);
                 else if (c.StartsWith("horizonshulls:wingroot-")) { roots.Add(p); smooth.Add((p.X, p.Y, p.Z)); }
+                else if (c == "horizonshulls:ballasttank") tanks.Add(p);
+                else if (c.StartsWith("horizonshulls:ballastpump-")) pumps.Add((p, BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)) ?? BlockFacing.NORTH));
                 else if (c.StartsWith("horizonshulls:stubwing-") || c.StartsWith("horizonshulls:nacelle-")) smooth.Add((p.X, p.Y, p.Z));
             }
+            RefreshSubmarine(tanks, pumps);
             Wings(roots); foreach (var m in wings) foreach (var c in m.Cells) smooth.Add((m.At.X + c.X, m.At.Y + c.Y, m.At.Z + c.Z)); Body.SetOwnWind(smooth);          // wings and nacelles are smooth: the wind on them is worked out by their shape
             if (!HasSteersman) Man.Release(Holds.Heading | Holds.Speed | Holds.Place);
             BoardingLadder.Prune(Body, atlas);
@@ -433,6 +439,7 @@ namespace HorizonsHulls
                 Oars();
             }
             Wind(dt, fwd);
+            SubmarineStep(dt, api.World.BlockAccessor);
             Glide(dt, api.World.BlockAccessor);
             Anchor(dt);
 
@@ -826,7 +833,7 @@ namespace HorizonsHulls
                     }
                 }
                 foreach (var r in shaft.Rotors) Turn(r.At, r.Side, r.Hand, w, s.Angle, dt, ba, wash, ref load, ref swung);
-                double engines = 0, valve = shaft.Lifts ? Raise : steam;
+                double engines = 0, valve = shaft.Lifts ? Raise : shaft.PumpsOnly ? Math.Abs(pumpDemand) : steam;
                 foreach (double pace in shaft.Paces) engines += valve * pace * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w) * pace));
                 double rub = (valve == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + swung;
                 w += (engines - load) / inertia * dt;

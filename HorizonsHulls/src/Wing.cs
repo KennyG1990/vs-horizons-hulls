@@ -281,8 +281,8 @@ namespace HorizonsHulls
         public double Winged { get; private set; }
         public double WingDrag { get; private set; }
         public int WingCount => wings.Count;
-        /// <summary>True when the craft carries at least one horizontal lifting wing (excluding vertical keels and tail fins).</summary>
-        public bool HasWings => wings.Any(w => !w.Root.Out.IsVertical);
+        /// <summary>True when the craft carries at least one horizontal lifting wing (excluding vertical keels, tail fins, and submarine diving planes).</summary>
+        public bool HasWings => !HasBallast && wings.Any(w => !w.Root.Out.IsVertical);
         public bool HasFlaps => wings.Any(w => w.Role == WingRole.Flap);
         public bool WingCraft => HasWings && !Balloon && !HasRotors;
         /// <summary>Deployed trailing-edge flaps fraction in [0..1] (0%, 50%, 100%).</summary>
@@ -374,7 +374,7 @@ namespace HorizonsHulls
         void Glide(double dt, IBlockAccessor ba)
         {
             const double MaxElev = 22 * GameMath.DEG2RAD, MaxAil = 20 * GameMath.DEG2RAD, MaxFlap = 26 * GameMath.DEG2RAD, MaxRud = 25 * GameMath.DEG2RAD;
-            double wantElev = GameMath.Clamp(Climb * 0.36 + Trim * 0.14, -MaxElev, MaxElev);
+            double wantElev = CanDive && Math.Abs(subPlaneCmd) > 1e-4 ? subPlaneCmd : GameMath.Clamp(Climb * 0.36 + Trim * 0.14, -MaxElev, MaxElev);
             double wantAil = GameMath.Clamp(Steer * MaxAil, -MaxAil, MaxAil);
             double wantFlap = Flaps * MaxFlap;
             ElevDeflect += GameMath.Clamp(wantElev - ElevDeflect, -2.8 * dt, 2.8 * dt);
