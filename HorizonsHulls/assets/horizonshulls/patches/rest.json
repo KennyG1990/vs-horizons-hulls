@@ -588,5 +588,15 @@
    "when": "villagersOff-horizonshulls",
    "isValue": "true"
   }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/landinggear.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
  }
 ]

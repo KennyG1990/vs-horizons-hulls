@@ -90,7 +90,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -211,6 +211,11 @@ namespace HorizonsHulls
             text += string.Join("   ·   ", line);
             if (!s.CanFly) return text;
             string rotors = s.MostRotors > 0 ? "\n" + L(s.Shakes > .3 ? "hud-shakes" : "hud-rotors", Num(s.Rotors), Num(s.MostRotors), Num(s.Shakes * 100, "0")) : "";
+            if (!s.HasBalloon && s.MostRotors <= 0 && s.HasWings)
+            {
+                string fl = s.HasFlaps ? "   ·   " + L("hud-flaps", Num(s.Flaps * 100, "0")) : "";
+                return text + "\n" + L("hud-air-wings", Num(s.Weight), Num(s.Lift), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")) + fl;
+            }
             if (!s.HasBalloon) return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));
             return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy", Num(s.Weight), Num(s.MostLift), Num(s.Outside, "0"))
                 : L("hud-air", Num(s.Weight), Num(s.Lift), Num(s.Celsius, "0"), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), s.Climb.ToString("+0.0;-0.0;0.0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), Num(Highest(s), "0"), L("unit-msl"), Num(s.Outside, "0"), Num(s.MostLift)));

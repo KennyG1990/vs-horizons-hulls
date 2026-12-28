@@ -65,7 +65,7 @@ namespace HorizonsHulls
         int Columns => small ? 2 : 3;
         double Wide => Columns * Size + (Columns - 1) * Gap;
         double DialsHigh => Math.Ceiling(Shown.Length / (double)Columns) * (Head + Size + 4);
-        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? new[] { "rudder", "steam" } : !helm.Status.HasBalloon ? new[] { "rudder", "steam", "rotors", "lift" } : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift" } : new[] { "rudder", "steam", "heat", "lift" };
+        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? new[] { "rudder", "steam" } : !helm.Status.HasBalloon ? (helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "rotors", "lift" } : new[] { "rudder", "steam", "lift" }) : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift" } : new[] { "rudder", "steam", "heat", "lift" };
         /// <summary>The bars it was laid out with. The game may draw it anew at any time, for another interface size, and by then the ship may be another one.</summary>
         string[] Rows = Array.Empty<string>(); int rows => Rows.Length;
         const double WindSize = 58;
@@ -232,7 +232,7 @@ namespace HorizonsHulls
             watch.Restart();
             var s = helm.Status;
             if (scale != RuntimeEnv.GUIScale) { capi.Event.EnqueueMainThreadTask(Build, "horizonshulls-gauges"); return; }
-            if (rows != Wanted.Length || lifted != Lifted()) { capi.Event.EnqueueMainThreadTask(Build, "horizonshulls-gauges"); return; }
+            if (!Rows.SequenceEqual(Wanted) || lifted != Lifted()) { capi.Event.EnqueueMainThreadTask(Build, "horizonshulls-gauges"); return; }
             if (winds == null) Units();
             Read(dt);
             left = (float)(int)b.renderX; top = (float)(int)b.renderY;
@@ -404,7 +404,10 @@ namespace HorizonsHulls
                     Fill(0, GameMath.Clamp(s.Rotors / Math.Max(.01, s.MostRotors), 0, 1), brass); say = N(s.Rotors, "0.0") + " / " + N(s.MostRotors, "0.0") + tons;
                     break;
                 case "lift":
-                    double top = Math.Max(s.MostLift, s.Weight) * 1.02; Fill(0, GameMath.Clamp(s.Lift / top, 0, 1), s.MostLift < s.Weight ? bad : brass); Mark(s.Weight / top, false);
+                    bool wingOnly = !s.HasBalloon && s.MostRotors <= 0 && s.HasWings;
+                    double top = Math.Max(wingOnly ? Math.Max(s.Lift, s.Weight) : Math.Max(s.MostLift, s.Weight), 0.01) * 1.02;
+                    Fill(0, GameMath.Clamp(s.Lift / top, 0, 1), !wingOnly && s.MostLift < s.Weight ? bad : brass);
+                    Mark(s.Weight / top, false);
                     say = N(s.Lift, "0.0") + " / " + N(s.Weight, "0.0") + tons;
                     break;
             }

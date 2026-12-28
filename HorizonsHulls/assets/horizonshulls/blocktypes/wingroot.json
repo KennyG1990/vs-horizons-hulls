@@ -24,6 +24,7 @@
  "heldTpIdleAnimation": "holdbothhandslarge",
  "heldTpUseAnimation": "twohandplaceblock",
  "class": "HorizonsHulls.WingRoot",
+ "entityClass": "HorizonsHulls.WingRootEntity",
  "variantgroups": [
   {
    "code": "ahead",

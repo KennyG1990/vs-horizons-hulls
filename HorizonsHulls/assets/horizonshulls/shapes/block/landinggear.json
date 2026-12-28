@@ -1,0 +1,159 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "wood": "game:block/wood/planks/generic",
+  "dark": "game:block/wood/planks/aged1",
+  "iron": "game:block/metal/sheet/iron1",
+  "brass": "game:block/metal/sheet/brass1"
+ },
+ "elements": [
+  {
+   "name": "base",
+   "from": [ 3.5, 14, 3.5 ],
+   "to": [ 12.5, 16, 12.5 ],
+   "faces": {
+    "north": { "texture": "#iron", "uv": [ 0, 0, 9, 2 ] },
+    "east": { "texture": "#iron", "uv": [ 0, 0, 9, 2 ] },
+    "south": { "texture": "#iron", "uv": [ 0, 0, 9, 2 ] },
+    "west": { "texture": "#iron", "uv": [ 0, 0, 9, 2 ] },
+    "up": { "texture": "#iron", "uv": [ 0, 0, 9, 9 ] },
+    "down": { "texture": "#iron", "uv": [ 0, 0, 9, 9 ] }
+   },
+   "children": [
+    {
+     "name": "legL",
+     "from": [ 0.5, -9, 3.2 ],
+     "to": [ 2.2, 0, 5.8 ],
+     "faces": {
+      "north": { "texture": "#wood", "uv": [ 0, 0, 1.7, 9 ] },
+      "east": { "texture": "#wood", "uv": [ 0, 0, 2.6, 9 ] },
+      "south": { "texture": "#wood", "uv": [ 0, 0, 1.7, 9 ] },
+      "west": { "texture": "#wood", "uv": [ 0, 0, 2.6, 9 ] },
+      "up": { "texture": "#wood", "uv": [ 0, 0, 1.7, 2.6 ] },
+      "down": { "texture": "#wood", "uv": [ 0, 0, 1.7, 2.6 ] }
+     }
+    },
+    {
+     "name": "legR",
+     "from": [ 6.8, -9, 3.2 ],
+     "to": [ 8.5, 0, 5.8 ],
+     "faces": {
+      "north": { "texture": "#wood", "uv": [ 0, 0, 1.7, 9 ] },
+      "east": { "texture": "#wood", "uv": [ 0, 0, 2.6, 9 ] },
+      "south": { "texture": "#wood", "uv": [ 0, 0, 1.7, 9 ] },
+      "west": { "texture": "#wood", "uv": [ 0, 0, 2.6, 9 ] },
+      "up": { "texture": "#wood", "uv": [ 0, 0, 1.7, 2.6 ] },
+      "down": { "texture": "#wood", "uv": [ 0, 0, 1.7, 2.6 ] }
+     }
+    },
+    {
+     "name": "axle",
+     "from": [ 0, -9.2, 3.8 ],
+     "to": [ 9, -7.8, 5.2 ],
+     "faces": {
+      "north": { "texture": "#brass", "uv": [ 0, 0, 9, 1.4 ] },
+      "east": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1.4 ] },
+      "south": { "texture": "#brass", "uv": [ 0, 0, 9, 1.4 ] },
+      "west": { "texture": "#brass", "uv": [ 0, 0, 1.4, 1.4 ] },
+      "up": { "texture": "#brass", "uv": [ 0, 0, 9, 1.4 ] },
+      "down": { "texture": "#brass", "uv": [ 0, 0, 9, 1.4 ] }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wheel",
+   "from": [ 6.2, 4.2, 6.7 ],
+   "to": [ 9.8, 6.8, 9.3 ],
+   "faces": {
+    "north": { "texture": "#dark", "uv": [ 0, 0, 3.6, 2.6 ] },
+    "east": { "texture": "#dark", "uv": [ 0, 0, 2.6, 2.6 ] },
+    "south": { "texture": "#dark", "uv": [ 0, 0, 3.6, 2.6 ] },
+    "west": { "texture": "#dark", "uv": [ 0, 0, 2.6, 2.6 ] },
+    "up": { "texture": "#dark", "uv": [ 0, 0, 3.6, 2.6 ] },
+    "down": { "texture": "#dark", "uv": [ 0, 0, 3.6, 2.6 ] }
+   },
+   "children": [
+    {
+     "name": "tireBottom",
+     "from": [ 0.3, -4.2, -3.5 ],
+     "to": [ 3.3, -2.2, 6.1 ],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "east": { "texture": "#iron", "uv": [ 0, 0, 9.6, 2 ] },
+      "south": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "west": { "texture": "#iron", "uv": [ 0, 0, 9.6, 2 ] },
+      "up": { "texture": "#iron", "uv": [ 0, 0, 3, 9.6 ] },
+      "down": { "texture": "#iron", "uv": [ 0, 0, 3, 9.6 ] }
+     }
+    },
+    {
+     "name": "tireTop",
+     "from": [ 0.3, 4.8, -3.5 ],
+     "to": [ 3.3, 6.8, 6.1 ],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "east": { "texture": "#iron", "uv": [ 0, 0, 9.6, 2 ] },
+      "south": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "west": { "texture": "#iron", "uv": [ 0, 0, 9.6, 2 ] },
+      "up": { "texture": "#iron", "uv": [ 0, 0, 3, 9.6 ] },
+      "down": { "texture": "#iron", "uv": [ 0, 0, 3, 9.6 ] }
+     }
+    },
+    {
+     "name": "tireFront",
+     "from": [ 0.3, -2.5, -4.5 ],
+     "to": [ 3.3, 5.1, -2.5 ],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [ 0, 0, 3, 7.6 ] },
+      "east": { "texture": "#iron", "uv": [ 0, 0, 2, 7.6 ] },
+      "south": { "texture": "#iron", "uv": [ 0, 0, 3, 7.6 ] },
+      "west": { "texture": "#iron", "uv": [ 0, 0, 2, 7.6 ] },
+      "up": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "down": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] }
+     }
+    },
+    {
+     "name": "tireBack",
+     "from": [ 0.3, -2.5, 5.1 ],
+     "to": [ 3.3, 5.1, 7.1 ],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [ 0, 0, 3, 7.6 ] },
+      "east": { "texture": "#iron", "uv": [ 0, 0, 2, 7.6 ] },
+      "south": { "texture": "#iron", "uv": [ 0, 0, 3, 7.6 ] },
+      "west": { "texture": "#iron", "uv": [ 0, 0, 2, 7.6 ] },
+      "up": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] },
+      "down": { "texture": "#iron", "uv": [ 0, 0, 3, 2 ] }
+     }
+    },
+    {
+     "name": "spokeV",
+     "from": [ 1.0, -2.8, 0.5 ],
+     "to": [ 2.6, 5.4, 2.1 ],
+     "faces": {
+      "north": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] },
+      "east": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] },
+      "south": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] },
+      "west": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] },
+      "up": { "texture": "#wood", "uv": [ 0, 0, 1.6, 1.6 ] },
+      "down": { "texture": "#wood", "uv": [ 0, 0, 1.6, 1.6 ] }
+     }
+    },
+    {
+     "name": "spokeH",
+     "from": [ 1.0, 0.5, -2.8 ],
+     "to": [ 2.6, 2.1, 5.4 ],
+     "faces": {
+      "north": { "texture": "#wood", "uv": [ 0, 0, 1.6, 1.6 ] },
+      "east": { "texture": "#wood", "uv": [ 0, 0, 8.2, 1.6 ] },
+      "south": { "texture": "#wood", "uv": [ 0, 0, 1.6, 1.6 ] },
+      "west": { "texture": "#wood", "uv": [ 0, 0, 8.2, 1.6 ] },
+      "up": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] },
+      "down": { "texture": "#wood", "uv": [ 0, 0, 1.6, 8.2 ] }
+     }
+    }
+   ]
+  }
+ ]
+}

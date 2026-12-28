@@ -76,6 +76,8 @@ namespace HorizonsHulls
         [ProtoMember(11)] public int Trim;
         /// <summary>Somebody who only read the instrument board looks away.</summary>
         [ProtoMember(12)] public bool LookAway;
+        /// <summary>Step trailing-edge flaps up/down (+1 cycles 0 -> 50% -> 100% -> 0).</summary>
+        [ProtoMember(13)] public int FlapsStep;
     }
 
     /// <summary>What the dials at the helm show.</summary>
@@ -149,5 +151,8 @@ namespace HorizonsHulls
         [ProtoMember(55)] public float NavCourse;
         [ProtoMember(56)] public float NavCdi;
         [ProtoMember(57)] public int NavToFrom;
+        [ProtoMember(58)] public bool HasWings;
+        [ProtoMember(59)] public bool HasFlaps;
+        [ProtoMember(60)] public float Flaps;
     }
 }
