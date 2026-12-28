@@ -1,0 +1,157 @@
+{
+ "code": "receiver",
+ "class": "HorizonsHulls.ShipPart",
+ "sidesolid": {
+  "all": false
+ },
+ "sideopaque": {
+  "all": false
+ },
+ "sideao": {
+  "all": false
+ },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 2.5,
+ "maxstacksize": 8,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/planks",
+  "hit": "game:block/anvil",
+  "walk": "game:walk/wood",
+  "break": "game:block/planks"
+ },
+ "heldTpIdleAnimation": "holdbothhandslarge",
+ "heldTpUseAnimation": "twohandplaceblock",
+ "variantgroups": [
+  {
+   "code": "side",
+   "loadFromProperties": "abstract/horizontalorientation"
+  }
+ ],
+ "behaviors": [
+  {
+   "name": "HorizontalOrientable"
+  }
+ ],
+ "shapeByType": {
+  "*-north": {
+   "base": "block/receiver",
+   "rotateY": 0
+  },
+  "*-east": {
+   "base": "block/receiver",
+   "rotateY": 270
+  },
+  "*-south": {
+   "base": "block/receiver",
+   "rotateY": 180
+  },
+  "*-west": {
+   "base": "block/receiver",
+   "rotateY": 90
+  }
+ },
+ "attributes": {
+  "atlasMass": 8,
+  "handbook": {
+   "extraSections": [
+    {
+     "title": "horizonshulls:hb-receiver-use-title",
+     "text": "horizonshulls:hb-receiver-use-text"
+    }
+   ]
+  }
+ },
+ "creativeinventory": {
+  "general": [
+   "*-north"
+  ],
+  "mechanics": [
+   "*-north"
+  ]
+ },
+ "collisionboxByType": {
+  "*-north": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 0
+  },
+  "*-east": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 270
+  },
+  "*-south": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 180
+  },
+  "*-west": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 90
+  }
+ },
+ "selectionboxByType": {
+  "*-north": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 0
+  },
+  "*-east": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 270
+  },
+  "*-south": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 180
+  },
+  "*-west": {
+   "x1": 0.15,
+   "y1": 0,
+   "z1": 0.2,
+   "x2": 0.85,
+   "y2": 0.9,
+   "z2": 0.85,
+   "rotateY": 90
+  }
+ },
+ "drops": [
+  {
+   "type": "block",
+   "code": "receiver-north"
+  }
+ ]
+}

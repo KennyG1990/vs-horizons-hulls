@@ -14,7 +14,7 @@ namespace HorizonsHulls
     static class GaugeArt
     {
         public static readonly double[] White = { 1, 1, 1, 1 }, Face = { .11, .085, .065, 1 }, Ink = { .93, .86, .72, 1 }, Faint = { .93, .86, .72, .45 }, Brass = { .62, .47, .27, 1 }, Dark = { 0, 0, 0, .55 },
-            Sky = { .33, .43, .48, 1 }, Earth = { .33, .23, .15, 1 }, Ship = { .95, .74, .36, 1 }, Held = { .38, .77, .86, 1 };
+            Sky = { .33, .43, .48, 1 }, Earth = { .33, .23, .15, 1 }, Ship = { .95, .74, .36, 1 }, Held = { .38, .77, .86, 1 }, BeaconCol = { .28, .88, .55, 1 };
         public static readonly Vec4f LampOn = new(.38f, .77f, .86f, 1), LampOff = new(.05f, .04f, .03f, .6f), LampBad = new(1, .55f, .2f, 1);
 
         /// <summary>Half the sweep of a round scale, in degrees either side of the top.</summary>
@@ -135,6 +135,47 @@ namespace HorizonsHulls
         {
             double m = s / 2, r = m * .9;
             c.NewPath(); c.MoveTo(m - r * .1, m - r * 1.02); c.LineTo(m + r * .1, m - r * 1.02); c.LineTo(m, m - r * .82); c.ClosePath(); Set(c, Held); c.FillPreserve(); Set(c, Dark); c.LineWidth = m * .02; c.Stroke();
+        }
+        /// <summary>Beacon homing diamond marker on the heading dial rim. Turn until it sits at the top.</summary>
+        public static void BeaconMarker(Context c, double s)
+        {
+            double m = s / 2, r = m * .9;
+            c.NewPath();
+            c.MoveTo(m, m - r * 1.02);
+            c.LineTo(m + r * .11, m - r * .86);
+            c.LineTo(m, m - r * .72);
+            c.LineTo(m - r * .11, m - r * .86);
+            c.ClosePath();
+            Set(c, BeaconCol); c.FillPreserve(); Set(c, Dark); c.LineWidth = m * .025; c.Stroke();
+        }
+        /// <summary>VOR selected course pointer (outer top arrow, bottom tail, and lateral deviation dots).</summary>
+        public static void VorCourse(Context c, double s)
+        {
+            double m = s / 2, r = m * .9;
+            Line(c, m, m - r * .76, m, m - r * .46, m * .035, BeaconCol);
+            Line(c, m, m + r * .46, m, m + r * .76, m * .035, BeaconCol);
+            c.NewPath(); c.MoveTo(m, m - r * .88); c.LineTo(m + r * .11, m - r * .68); c.LineTo(m - r * .11, m - r * .68); c.ClosePath();
+            Set(c, BeaconCol); c.FillPreserve(); Set(c, Dark); c.LineWidth = m * .02; c.Stroke();
+            foreach (int k in new[] { -2, -1, 1, 2 }) Dot(c, m + k * r * .17, m, m * .03, Faint);
+        }
+        /// <summary>VOR Course Deviation Indicator (CDI) center bar; shifted perpendicular to course by GaugeBoard.</summary>
+        public static void VorCdiBar(Context c, double s)
+        {
+            double m = s / 2, r = m * .9;
+            Line(c, m, m - r * .44, m, m + r * .44, m * .06, Dark);
+            Line(c, m, m - r * .44, m, m + r * .44, m * .04, BeaconCol);
+        }
+        /// <summary>VOR TO (up triangle) / FROM (down triangle) flag beside center.</summary>
+        public static void VorToFrom(Context c, double s, bool to)
+        {
+            double m = s / 2, r = m * .9, dir = to ? -1 : 1;
+            double cy = m + dir * r * .24;
+            c.NewPath();
+            c.MoveTo(m + r * .22, cy + dir * r * .11);
+            c.LineTo(m + r * .31, cy - dir * r * .07);
+            c.LineTo(m + r * .13, cy - dir * r * .07);
+            c.ClosePath();
+            Set(c, BeaconCol); c.FillPreserve(); Set(c, Dark); c.LineWidth = m * .02; c.Stroke();
         }
         public static void Pointer(Context c, double s, double[] col)
         {

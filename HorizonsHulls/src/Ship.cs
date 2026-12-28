@@ -19,7 +19,7 @@ namespace HorizonsHulls
         public const string BalloonTag = "horizonshulls.balloon";
         /// <summary>On a balloon: how many blocks along, up and across from the capstan it was built.</summary>
         public const string OverTag = "horizonshulls.over";
-        public const string BowTag = "horizonshulls.bow", FlyingTag = "horizonshulls.flying", AnchorTag = "horizonshulls.anchor", SetTag = "horizonshulls.set", BerthTag = "horizonshulls.berth", VoyageTag = "horizonshulls.voyage";
+        public const string BowTag = "horizonshulls.bow", FlyingTag = "horizonshulls.flying", AnchorTag = "horizonshulls.anchor", SetTag = "horizonshulls.set", BerthTag = "horizonshulls.berth", VoyageTag = "horizonshulls.voyage", NavTag = "horizonshulls.nav";
         const double G = 9.81;
         const double EnginePower = 112e3, EngineTorque = 1200, Flywheel = 8, Fastest = 115;      // the steam engine that flew an aeroplane in 1933: 150 horsepower, 218 kg with boiler and condensers, some 250 with water and pumps. Up to a thousand turns a minute
         const double Opening = .05;                                                  // the flap at the top of the bag lets a twentieth of the hot air out every second
@@ -61,9 +61,19 @@ namespace HorizonsHulls
         // What it is made of.
         long version = -1;
         public Shafts Drive { get; private set; } = new();
-        List<BlockPos> burners = new(), rudders = new();
+        List<BlockPos> burners = new(), rudders = new(), beaconCells = new();
         List<(BlockPos At, double Share)> sails = new();
-        BlockPos capstanAt, helmCell, alarmCell;
+        BlockPos capstanAt, helmCell, alarmCell, receiverCell;
+        public Guid NavBeaconId { get; private set; }
+        public bool NavVorMode { get; private set; }
+        public double NavCourseDeg { get; private set; }
+        public string NavLastName { get; internal set; } = "";
+        public bool NavLastPublic { get; internal set; } = true;
+        public string NavLastOwnerUid { get; internal set; } = "";
+        public List<int> NavLastGroupUids { get; } = new();
+        public bool HasReceiver => receiverCell != null;
+        public BlockPos ReceiverCell => receiverCell;
+        public IReadOnlyList<BlockPos> BeaconCells => beaconCells;
         double length = 10, hullWidth = 5, topRelKeel = 4;
         int low;
         /// <summary>From the middle of its weight down to its lowest plank.</summary>
@@ -137,7 +147,71 @@ namespace HorizonsHulls
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
             if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
             if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
+            if (body.Tags.TryGetValue(NavTag, out var nv)) RestoreNavTag(nv);
             if (Trip.ActiveBerth && Flying) PrepareZeroJoltRelease();
+        }
+
+        public void SetNav(Guid beaconId, bool vorMode, double courseDeg, string lastName = null, bool? lastPublic = null, string lastOwnerUid = null, IReadOnlyCollection<int> lastGroups = null)
+        {
+            NavBeaconId = beaconId;
+            NavVorMode = vorMode;
+            NavCourseDeg = double.IsFinite(courseDeg) ? GameMath.Mod(courseDeg, 360.0) : 0.0;
+            if (beaconId == Guid.Empty)
+            {
+                NavLastName = "";
+                NavLastPublic = true;
+                NavLastOwnerUid = "";
+                NavLastGroupUids.Clear();
+            }
+            else
+            {
+                if (lastName != null) NavLastName = lastName;
+                if (lastPublic.HasValue) NavLastPublic = lastPublic.Value;
+                if (lastOwnerUid != null) NavLastOwnerUid = lastOwnerUid;
+                if (lastGroups != null)
+                {
+                    NavLastGroupUids.Clear();
+                    foreach (int g in lastGroups) if (g != 0 && !NavLastGroupUids.Contains(g)) NavLastGroupUids.Add(g);
+                }
+            }
+            if (beaconId == Guid.Empty && !vorMode && NavCourseDeg == 0)
+                Body.SetTag(NavTag, null);
+            else
+            {
+                string gstr = NavLastGroupUids.Count == 0 ? "" : string.Join(",", NavLastGroupUids);
+                string ownerClean = (NavLastOwnerUid ?? "").Replace(";", "");
+                string nameClean = (NavLastName ?? "").Replace(";", "");
+                Body.SetTag(NavTag, string.Create(CultureInfo.InvariantCulture, $"{(beaconId == Guid.Empty ? "" : beaconId.ToString("N"))};{(vorMode ? 1 : 0)};{NavCourseDeg:0.#};{nameClean};{(NavLastPublic ? 1 : 0)};{ownerClean};{gstr}"));
+            }
+        }
+
+        internal void UpdateNavCache(string name, bool isPublic, string ownerUid, IReadOnlyCollection<int> groupUids)
+        {
+            NavLastName = name ?? "";
+            NavLastPublic = isPublic;
+            NavLastOwnerUid = ownerUid ?? "";
+            NavLastGroupUids.Clear();
+            if (groupUids != null)
+                foreach (int g in groupUids) if (g != 0 && !NavLastGroupUids.Contains(g)) NavLastGroupUids.Add(g);
+        }
+
+        void RestoreNavTag(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            var p = s.Split(';');
+            if (p.Length < 3) return;
+            NavBeaconId = Guid.TryParse(p[0], out var id) ? id : Guid.Empty;
+            NavVorMode = p[1] == "1";
+            NavCourseDeg = double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double c) && double.IsFinite(c) ? GameMath.Mod(c, 360.0) : 0.0;
+            if (p.Length >= 4) NavLastName = p[3] ?? "";
+            if (p.Length >= 5) NavLastPublic = p[4] != "0";
+            if (p.Length >= 6) NavLastOwnerUid = p[5] ?? "";
+            NavLastGroupUids.Clear();
+            if (p.Length >= 7 && !string.IsNullOrEmpty(p[6]))
+            {
+                foreach (string part in p[6].Split(','))
+                    if (int.TryParse(part, out int gid) && gid != 0 && !NavLastGroupUids.Contains(gid)) NavLastGroupUids.Add(gid);
+            }
         }
 
         /// <summary>Rudder, steam and holds survive a restart: the ship flies on as it was set.</summary>
@@ -230,6 +304,14 @@ namespace HorizonsHulls
         Vec3d AllDrag { get { var d = Body.Drag; foreach (var b in balloons) d = d + b.Drag; return d; } }
         public double Drag { get { var f = Forward; var d = AllDrag; return -(d.X * f.X + d.Y * f.Y + d.Z * f.Z); } }
         public double ShaftSpeed => shafts.Count == 0 ? 0 : shafts.Values.Max(s => Math.Abs(s.Speed));
+        /// <summary>Angular speed (rad/s) at a specific block face driven by this ship's mechanical shafts, or 0 if not coupled to a spinning shaft.</summary>
+        public double ShaftSpeedAt(int x, int y, int z, BlockFacing port)
+        {
+            if (port == null || Drive == null) return 0;
+            var sh = Drive.At(x, y, z, port, out double spin);
+            if (sh == null || !shafts.TryGetValue(sh.Key, out var st)) return 0;
+            return Math.Abs(st.Speed * spin);
+        }
         public Vec3d Forward => Body.DirectionToWorld(new Vec3d(Bow.Normali.X, 0, Bow.Normali.Z));
         /// <summary>Where the bow points, in radians towards port from east.</summary>
         public double Bearing { get { var f = Forward; return Math.Atan2(-f.Z, f.X); } }
@@ -263,7 +345,7 @@ namespace HorizonsHulls
             version = Body.BlocksVersion;
             var cells = Body.GetBlockPositions();
             Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt);
-            burners = new(); rudders = new(); sails = new(); capstanAt = helmCell = alarmCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
+            burners = new(); rudders = new(); sails = new(); beaconCells = new(); capstanAt = helmCell = alarmCell = receiverCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
             int lo = int.MaxValue, hi = int.MinValue, alo = int.MaxValue, ahi = int.MinValue, yHi = int.MinValue;
             low = cells.Count == 0 ? 0 : cells.Min(p => p.Y);
             foreach (var p in cells)
@@ -283,6 +365,8 @@ namespace HorizonsHulls
                 else if (c.StartsWith("horizonshulls:steersman")) HasSteersman = true;
                 else if (c.StartsWith("horizonshulls:instruments")) HasBoard = true;
                 else if (c.StartsWith("horizonshulls:alarmbell")) alarmCell = p;
+                else if (c.StartsWith("horizonshulls:receiver")) receiverCell = p;
+                else if (c == "horizonshulls:beacon") beaconCells.Add(p);
                 else if (c.StartsWith("horizonshulls:wingroot-")) { roots.Add(p); smooth.Add((p.X, p.Y, p.Z)); }
                 else if (c.StartsWith("horizonshulls:stubwing-") || c.StartsWith("horizonshulls:nacelle-")) smooth.Add((p.X, p.Y, p.Z));
             }

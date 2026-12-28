@@ -1,0 +1,49 @@
+{
+ "ingredientPattern": "HRC,PBP,NGN",
+ "width": 3,
+ "height": 3,
+ "ingredients": {
+  "H": {
+   "type": "item",
+   "tags": [
+    "tool-hammer"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "C": {
+   "type": "item",
+   "tags": [
+    "tool-chisel"
+   ],
+   "isTool": true,
+   "toolDurabilityCost": 5
+  },
+  "R": {
+   "type": "item",
+   "code": "game:rod-copper"
+  },
+  "P": {
+   "type": "item",
+   "code": "game:plank-*",
+   "quantity": 2
+  },
+  "B": {
+   "type": "item",
+   "code": "game:metalplate-brass"
+  },
+  "N": {
+   "type": "item",
+   "code": "game:metalnailsandstrips-brass",
+   "quantity": 2
+  },
+  "G": {
+   "type": "item",
+   "code": "game:gear-rusty"
+  }
+ },
+ "output": {
+  "type": "block",
+  "code": "receiver-north"
+ }
+}

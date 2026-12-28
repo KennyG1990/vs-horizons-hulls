@@ -30,6 +30,8 @@ namespace HorizonsHulls
         ShipHud hud;
         GaugeBoard board;
         HelmWindow window;
+        BeaconDialog beaconDialog;
+        ReceiverDialog receiverDialog;
         HelmStatus status = new();
         HelmSettings settings = new();
         Lever wheel, valve;
@@ -49,6 +51,8 @@ namespace HorizonsHulls
             try { settings = api.LoadModConfig<HelmSettings>(SettingsFile) ?? settings; } catch (Exception e) { api.Logger.Warning("[horizonshulls] could not read " + SettingsFile + ": " + e.Message); }
             net = api.Network.GetChannel("horizonshulls");
             net.SetMessageHandler<HelmStatus>(m => status = m);
+            net.SetMessageHandler<OpenBeaconUi>(m => beaconDialog?.Show(m));
+            net.SetMessageHandler<OpenReceiverUi>(m => receiverDialog?.Show(m));
             api.Input.InWorldAction += OnAction;
             api.Event.MouseDown += e => { if (e.Button == EnumMouseButton.Right) freshPress = true; };
             api.Event.RegisterGameTickListener(Tick, 20);
@@ -58,6 +62,8 @@ namespace HorizonsHulls
                 hud = new ShipHud(capi);
                 board = new GaugeBoard(capi, this);
                 window = new HelmWindow(capi, this);
+                beaconDialog = new BeaconDialog(capi, net);
+                receiverDialog = new ReceiverDialog(capi, net);
                 // The key that picks a tool's mode picks the ship's holds while you have the helm. Everywhere else it does what it always did.
                 var key = capi.Input.GetHotKeyByCode("toolmodeselect");
                 var usual = key?.Handler;
@@ -70,7 +76,7 @@ namespace HorizonsHulls
             };
         }
 
-        public override void Dispose() { board?.Dispose(); base.Dispose(); }
+        public override void Dispose() { board?.Dispose(); beaconDialog?.Dispose(); receiverDialog?.Dispose(); base.Dispose(); }
 
         internal string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
         bool Held(string hotkey) => capi.Input.KeyboardKeyState[capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.KeyCode];
@@ -84,7 +90,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -200,6 +206,8 @@ namespace HorizonsHulls
             if (s.Berthed) line.Add(L("hud-berthed"));
             else if (s.Anchored) line.Add(L("hud-anchored"));
             if (!s.HasRudder) line.Add(L("hud-norudder"));
+            string nav = NavLine(s);
+            if (!string.IsNullOrEmpty(nav)) line.Add(nav);
             text += string.Join("   ·   ", line);
             if (!s.CanFly) return text;
             string rotors = s.MostRotors > 0 ? "\n" + L(s.Shakes > .3 ? "hud-shakes" : "hud-rotors", Num(s.Rotors), Num(s.MostRotors), Num(s.Shakes * 100, "0")) : "";
@@ -299,7 +307,8 @@ namespace HorizonsHulls
                     string prefixKey = status.AlarmLevel >= 3 ? "alarm-prefix-danger" : status.AlarmLevel == 2 ? "alarm-prefix-caution" : "alarm-prefix-notice";
                     alarmLine = L(prefixKey, bodyText) + "\n";
                 }
-                hud.Show(dials ? (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
+                string navDrop = status.HasReceiver && status.NavState >= (int)BeaconSignalState.Unpowered ? NavLine(status) + "\n" : "";
+                hud.Show(dials ? navDrop + (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
             atHelm = back = false;
@@ -321,6 +330,22 @@ namespace HorizonsHulls
             settings.Told = true;
             Save();
             capi.TriggerIngameDiscovery(this, "horizonshulls-helm", L("first-helm", Name("toolmodeselect"), Name("handbook")));
+        }
+
+        public static string NavLine(HelmStatus s)
+        {
+            if (s == null || !s.HasReceiver || s.NavState == (int)BeaconSignalState.None) return "";
+            string name = string.IsNullOrEmpty(s.NavName) ? "Beacon" : s.NavName;
+            return (BeaconSignalState)s.NavState switch
+            {
+                BeaconSignalState.Locked when !s.NavVorMode => L("hud-nav-simple", name, Num(Math.Round(s.NavBearing) % 360, "0"), Num(s.NavDistance, "0")),
+                BeaconSignalState.Locked => L("hud-nav-vor", name, Num(Math.Round(s.NavCourse) % 360, "0"), s.NavToFrom > 0 ? L("nav-to") : s.NavToFrom < 0 ? L("nav-from") : "--", Num(s.NavDistance, "0")),
+                BeaconSignalState.Unpowered => L("nav-lost-unpowered", name),
+                BeaconSignalState.OutOfRange => L("nav-lost-range", name),
+                BeaconSignalState.Private => string.IsNullOrEmpty(s.NavName) ? L("nav-lost-private-anon") : L("nav-lost-private", name),
+                BeaconSignalState.Removed => L("nav-lost-removed", name),
+                _ => ""
+            };
         }
     }
 

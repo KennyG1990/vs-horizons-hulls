@@ -568,5 +568,25 @@
    "when": "villagersOff-horizonshulls",
    "isValue": "true"
   }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/beacon.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
+ },
+ {
+  "op": "add",
+  "path": "/enabled",
+  "value": false,
+  "file": "horizonshulls:recipes/grid/receiver.json",
+  "condition": {
+   "when": "villagersOff-horizonshulls",
+   "isValue": "true"
+  }
  }
 ]

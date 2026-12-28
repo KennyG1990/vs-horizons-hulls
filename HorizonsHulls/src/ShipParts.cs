@@ -140,5 +140,14 @@ namespace HorizonsHulls
         [ProtoMember(46)] public int AlarmLevel;
         [ProtoMember(47)] public string AlarmText;
         [ProtoMember(48)] public bool AlarmSilenced;
+        [ProtoMember(49)] public bool HasReceiver;
+        [ProtoMember(50)] public int NavState;
+        [ProtoMember(51)] public string NavName;
+        [ProtoMember(52)] public float NavBearing;
+        [ProtoMember(53)] public float NavDistance;
+        [ProtoMember(54)] public bool NavVorMode;
+        [ProtoMember(55)] public float NavCourse;
+        [ProtoMember(56)] public float NavCdi;
+        [ProtoMember(57)] public int NavToFrom;
     }
 }
