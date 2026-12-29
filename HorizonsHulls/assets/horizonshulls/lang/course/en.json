@@ -796,5 +796,17 @@
  "coursepic-part-gearbox": "Gear box (copper UP, 9x)",
  "coursepic-part-hub": "Rotor hub (UP)",
  "coursepic-part-ring": "Ring shroud",
- "coursepic-stack-note": "Repeat on all 4 outer corners; put forward propellers on a separate steam engine."
+ "coursepic-stack-note": "Repeat on all 4 outer corners; put forward propellers on a separate steam engine.",
+ "coursepic-heli-tab-single": "Single-rotor + tail",
+ "coursepic-heli-tab-chinook": "Twin-rotor Chinook",
+ "coursepic-heli-single-title": "Single main swashhub + anti-torque tail rotor on one shaft",
+ "coursepic-heli-chinook-title": "Two counter-rotating swashhubs synced through a reversing gearbox",
+ "coursepic-part-engine": "Engine",
+ "coursepic-part-clutch": "Clutch",
+ "coursepic-part-swash": "Swashplate hub",
+ "coursepic-part-tail": "Tailbox + Tailhub (2:1)",
+ "coursepic-part-revgear": "RevGear (CW↔CCW)",
+ "coursepic-heli-twin-eng": "Twin engines + freewheel clutches (1-engine-out redundancy)",
+ "coursepic-heli-cap-single": "One engine drives both main & tail rotors; clutch enables power-off autorotation.",
+ "coursepic-heli-cap-chinook": "Zero tail rotor needed: differential collective pitches, differential lateral cyclic yaws."
 }

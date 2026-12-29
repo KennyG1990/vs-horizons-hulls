@@ -150,6 +150,7 @@ namespace HorizonsHulls
             if (!Trip.Running && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
             if (body.Tags.TryGetValue(NavTag, out var nv)) RestoreNavTag(nv);
             if (body.Tags.TryGetValue(WearTag, out var wr)) RestoreWearTag(wr);
+            RestoreHeliTags();
             if (Trip.ActiveBerth && Flying) PrepareZeroJoltRelease();
         }
 
@@ -248,7 +249,7 @@ namespace HorizonsHulls
         public static Ship From(ISubGridBody body, IAtlasPhysicsApi atlas, ICoreServerAPI api = null) =>
             body.Tags.TryGetValue(BowTag, out var code) && BlockFacing.FromCode(code) is { } bow ? new Ship(body, bow, atlas, api) : null;
 
-        public bool HasEngine => Drive.All.Any(s => s.Propellers.Count > 0 || s.Rotors.Any(r => r.Side.IsHorizontal));
+        public bool HasEngine => Drive.All.Any(s => s.Propellers.Count > 0 || s.Rotors.Any(r => r.Side.IsHorizontal && !s.TailHubs.Contains(r.At)));
         public bool HasRudder => rudders.Count > 0;
         public bool HasSails => sails.Count > 0;
         public double Canvas => sails.Count == 0 ? 0 : sails.Average(s => s.Share);
@@ -349,9 +350,10 @@ namespace HorizonsHulls
             if (version == Body.BlocksVersion) return;
             version = Body.BlocksVersion;
             var cells = Body.GetBlockPositions();
-            Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt);
+            Drive = Shafts.Find(cells, Body.GetBlockCode, BeltsAt, Body.GetBlockEntityData);
             burners = new(); rudders = new(); sails = new(); beaconCells = new(); capstanAt = helmCell = alarmCell = receiverCell = null; HasSteersman = HasBoard = false; var roots = new List<BlockPos>(); var smooth = new HashSet<(int X, int Y, int Z)>();
             var tanks = new List<BlockPos>(); var pumps = new List<(BlockPos, BlockFacing)>();
+            var slings = new List<BlockPos>(); bool foundSkids = false;
             int lo = int.MaxValue, hi = int.MinValue, alo = int.MaxValue, ahi = int.MinValue, yHi = int.MinValue;
             low = cells.Count == 0 ? 0 : cells.Min(p => p.Y);
             foreach (var p in cells)
@@ -377,8 +379,11 @@ namespace HorizonsHulls
                 else if (c == "horizonshulls:ballasttank") tanks.Add(p);
                 else if (c.StartsWith("horizonshulls:ballastpump-")) pumps.Add((p, BlockFacing.FromCode(c.Substring(c.LastIndexOf('-') + 1)) ?? BlockFacing.NORTH));
                 else if (c.StartsWith("horizonshulls:stubwing-") || c.StartsWith("horizonshulls:nacelle-")) smooth.Add((p.X, p.Y, p.Z));
+                else if (c.StartsWith("horizonshulls:skid-")) foundSkids = true;
+                else if (c == "horizonshulls:slinghook") slings.Add(p);
             }
             RefreshSubmarine(tanks, pumps);
+            RefreshHelicopter(slings, foundSkids);
             Wings(roots); foreach (var m in wings) foreach (var c in m.Cells) smooth.Add((m.At.X + c.X, m.At.Y + c.Y, m.At.Z + c.Z)); Body.SetOwnWind(smooth);          // wings and nacelles are smooth: the wind on them is worked out by their shape
             if (!HasSteersman) Man.Release(Holds.Heading | Holds.Speed | Holds.Place);
             BoardingLadder.Prune(Body, atlas);
@@ -395,6 +400,8 @@ namespace HorizonsHulls
         }
 
         internal void RefreshDrive() => version = -1;
+        long revGearVer;
+        internal void BumpRevGearSignal() => Body.SetSignal("revgear_ver", ++revGearVer);
 
         IEnumerable<BlockPos> BeltsAt(int x, int y, int z)
         {
@@ -670,7 +677,7 @@ namespace HorizonsHulls
                 double watts = bag.JoulesPerDegree * degrees + (Flying ? bag.LossWatts : 0);
                 Flame = GameMath.Clamp(watts / (BurnerPower * nb), 0, 1);
                 if (degrees < -.15) Vent = GameMath.Clamp(-degrees / 3, 0, 1);
-                if (Flame > 0) bag.AddHeat(BurnerPower * nb * Flame * dt);
+                if (Flame > 0) { double addJ = BurnerPower * nb * Flame * dt; bag.AddHeat(addJ); TotalBalloonThermalJoules += addJ; }
                 if (Vent > 0) bag.Vent(Opening * Vent * dt);
                 if (!Flying)
                     foreach (var m in mapped) if (m.Burners == 0 && m.Bag.Celsius > Body.OutsideCelsius + 3) m.Bag.Vent(Opening * dt);
@@ -801,7 +808,7 @@ namespace HorizonsHulls
                 double wattsI = (degI > 0 ? bag.JoulesPerDegree * degI / slowTime : bag.JoulesPerDegree * degI) + (Flying ? bag.LossWatts : 0);
                 double flameI = GameMath.Clamp(wattsI / (BurnerPower * nb), 0, 1);
                 double ventI = degI < -.15 ? GameMath.Clamp(-degI / 3, 0, 1) : 0;
-                if (flameI > 0) bag.AddHeat(BurnerPower * nb * flameI * dt);
+                if (flameI > 0) { double addJ = BurnerPower * nb * flameI * dt; bag.AddHeat(addJ); TotalBalloonThermalJoules += addJ; }
                 if (ventI > 0) bag.Vent(Opening * ventI * dt);
                 if (flameI > Flame) Flame = flameI;
                 if (ventI > Vent) Vent = ventI;
@@ -851,8 +858,10 @@ namespace HorizonsHulls
             double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
             Thrust = Raised = Shakes = 0; Level(dt);
             const double D = PropellerSize;
+            if (IsHelicopter) BeginHeliTick(dt, ba);
             foreach (var shaft in Drive.All)
             {
+                if (shaft.HasSwash) { StepHeliShaft(shaft, dt, ba, wash); continue; }
                 shafts.TryGetValue(shaft.Key, out var s);
                 double w = s.Speed, load = 0, swung = 0;
                 foreach (var (at, side, hand) in shaft.Propellers)
@@ -888,6 +897,7 @@ namespace HorizonsHulls
                 shafts[shaft.Key] = (w, angle);
                 Body.SetSignal(shaft.Key, angle);
             }
+            if (IsHelicopter) EndHeliTick(dt);
             return wash;
         }
 

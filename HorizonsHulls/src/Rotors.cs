@@ -26,7 +26,25 @@ namespace HorizonsHulls
 
         Mounted Hub(BlockPos at)
         {
-            var key = (at.X, at.Y, at.Z); if (!mounted.TryGetValue(key, out var m)) mounted[key] = m = new Mounted(); if (rotorClock < m.Next) return m; m.Next = rotorClock + .5;
+            var key = (at.X, at.Y, at.Z);
+            if (!mounted.TryGetValue(key, out var m))
+            {
+                // Stagger initial 0.5 s scan cadence across hubs/ships so large fleets never synchronize Near()/Below() spikes on one tick.
+                double phase = (Math.Abs(Body.Id.GetHashCode() ^ (at.X * 73856093 ^ at.Y * 19349663 ^ at.Z * 83492791)) % 20) * 0.025;
+                mounted[key] = m = new Mounted { Next = -1 };
+                m.Pos = atlas.LivePos(Body.Id, at.X, at.Y, at.Z);
+                m.Hub = m.Pos == null ? null : api?.World.BlockAccessor.GetBlockEntity(m.Pos) as HubEntity;
+                if (m.Hub?.Shape is { Radius: > 0 })
+                {
+                    var n0 = m.Hub.Side.Normali; double r0 = m.Hub.Reach; var hub0 = Body.LocalToWorld(Middle(at));
+                    m.Room = m.Own = atlas.RoomToTurn(m.Pos, new Vec3d(.5, .5, .5), new Vec3d(n0.X, n0.Y, n0.Z), r0);
+                    m.For = (Drive, m.Hub.Version);
+                    m.Below = Below(api.World.BlockAccessor, hub0);
+                }
+                m.Next = rotorClock + 0.025 + phase;
+                return m;
+            }
+            if (rotorClock < m.Next) return m; m.Next = rotorClock + .5;
             m.Pos = atlas.LivePos(Body.Id, at.X, at.Y, at.Z); m.Hub = m.Pos == null ? null : api?.World.BlockAccessor.GetBlockEntity(m.Pos) as HubEntity; if (m.Hub?.Shape is not { Radius: > 0 } s) return m;
             var n = m.Hub.Side.Normali; double reach = m.Hub.Reach; var hub = Body.LocalToWorld(Middle(at));
             // What the ship itself leaves free only changes when she or the blades do. Land and other ships are only looked for when there are any about: that is the dear part.
@@ -64,7 +82,13 @@ namespace HorizonsHulls
         {
             foreach (var shaft in drive.All)
             {
-                if (!shaft.Lifts || shaft.Engines.Count == 0) continue; var set = shaft.Rotors.Select(r => (r.At, hub(r.At)?.Shape, r.Hand, Up: r.Side == BlockFacing.UP ? 1 : -1)).Where(r => r.Shape is { Radius: > 0 }).ToList(); if (set.Count == 0) continue;
+                if (!shaft.Lifts || shaft.Engines.Count == 0) continue;
+                if (shaft.HasSwash)
+                {
+                    foreach (var c in HeliCarriers(shaft, hub, density)) yield return c;
+                    continue;
+                }
+                var set = shaft.Rotors.Select(r => (r.At, hub(r.At)?.Shape, r.Hand, Up: r.Side == BlockFacing.UP ? 1 : -1)).Where(r => r.Shape is { Radius: > 0 }).ToList(); if (set.Count == 0) continue;
                 double lo = 0, hi = Fastest; for (int i = 0; i < 24; i++) { double w = (lo + hi) / 2, takes = set.Sum(r => r.Shape.At(w * r.Hand, 0, 0, density).Torque * r.Hand), gives = shaft.Paces.Sum(p => p * Math.Min(EngineTorque, EnginePower / Math.Max(1, w * p))) - 12 - 6 * shaft.Gears; if (takes < gives) lo = w; else hi = w; }
                 foreach (var r in set) yield return (r.At, r.Up * r.Shape.At(lo * r.Hand, 0, 0, density).Thrust / G);
             }
@@ -78,6 +102,7 @@ namespace HorizonsHulls
         /// </summary>
         void Level(double dt)
         {
+            if (IsHelicopter) { if (lays.Count > 0) lays.Clear(); return; }
             var all = Drive.All.Where(s => s.Lifts && s.Engines.Count > 0).SelectMany(s => s.Rotors).ToList(); if (!Flying || all.Count < 2) { lays.Clear(); return; }
             var c = Body.LocalCenterOfMass; var up = Body.DirectionToWorld(new Vec3d(0, 1, 0)); var w = Body.AngularVelocity; double most = -9; var asks = new double[all.Count];
             for (int i = 0; i < all.Count; i++)
@@ -142,6 +167,7 @@ namespace HorizonsHulls
         /// <summary>Without a balloon the valve is all there is: it gives as much steam as it takes to climb, sink or stay.</summary>
         void Hover(double dt, IBlockAccessor ba)
         {
+            if (IsHelicopter) { TooHeavy = (Climb > 0 || Trim > 0) && MostRaised < Mass * 1.02; return; }
             double rise = Climb != 0 ? 0 : Trim, most = MostRaised; TooHeavy = (Climb > 0 || rise > 0) && most < Mass * 1.03; if (!Flying && (Climb > 0 || rise > 0) && !TooHeavy) { SetFlying(true); eased = 0; } if (!Flying) { Raise = Math.Max(0, Raise - dt / 2); return; }
             if (Trip.ActiveBerth)
             {

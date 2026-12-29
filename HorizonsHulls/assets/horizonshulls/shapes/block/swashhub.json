@@ -1,0 +1,79 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "wood": "game:block/wood/planks/generic",
+  "dark": "game:block/wood/planks/aged1",
+  "iron": "game:block/metal/sheet/iron1",
+  "brass": "game:block/metal/sheet/brass1",
+  "copper": "game:block/metal/sheet/copper1"
+ },
+ "elements": [
+  {
+   "name": "base",
+   "from": [0, 0, 0], "to": [0, 0, 0], "faces": {},
+   "children": [
+    {
+     "name": "collarBase",
+     "from": [4.5, 4.5, 11.5], "to": [11.5, 11.5, 16],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [0, 0, 7, 7] },
+      "east": { "texture": "#iron", "uv": [0, 0, 4.5, 7] },
+      "south": { "texture": "#iron", "uv": [0, 0, 7, 7] },
+      "west": { "texture": "#iron", "uv": [0, 0, 4.5, 7] },
+      "up": { "texture": "#iron", "uv": [0, 0, 7, 4.5] },
+      "down": { "texture": "#iron", "uv": [0, 0, 7, 4.5] }
+     }
+    }
+   ]
+  },
+  {
+   "name": "swash",
+   "from": [0, 0, 0], "to": [0, 0, 0], "faces": {},
+   "children": [
+    {
+     "name": "swashRing",
+     "from": [2.2, 2.2, 8.2], "to": [13.8, 13.8, 10.6],
+     "faces": {
+      "north": { "texture": "#brass", "uv": [0, 0, 11.6, 11.6] },
+      "east": { "texture": "#copper", "uv": [0, 0, 2.4, 11.6] },
+      "south": { "texture": "#brass", "uv": [0, 0, 11.6, 11.6] },
+      "west": { "texture": "#copper", "uv": [0, 0, 2.4, 11.6] },
+      "up": { "texture": "#copper", "uv": [0, 0, 11.6, 2.4] },
+      "down": { "texture": "#copper", "uv": [0, 0, 11.6, 2.4] }
+     }
+    }
+   ]
+  },
+  {
+   "name": "turn",
+   "from": [0, 0, 0], "to": [0, 0, 0], "faces": {},
+   "children": [
+    {
+     "name": "mast",
+     "from": [6.0, 6.0, 0], "to": [10.0, 10.0, 16],
+     "faces": {
+      "north": { "texture": "#iron", "uv": [0, 0, 4, 4] },
+      "east": { "texture": "#iron", "uv": [0, 0, 16, 4] },
+      "south": { "texture": "#iron", "uv": [0, 0, 4, 4] },
+      "west": { "texture": "#iron", "uv": [0, 0, 16, 4] },
+      "up": { "texture": "#iron", "uv": [0, 0, 4, 16] },
+      "down": { "texture": "#iron", "uv": [0, 0, 4, 16] }
+     }
+    },
+    {
+     "name": "head",
+     "from": [3.5, 3.5, 2.0], "to": [12.5, 12.5, 6.5],
+     "faces": {
+      "north": { "texture": "#dark", "uv": [0, 0, 9, 9] },
+      "east": { "texture": "#iron", "uv": [0, 0, 4.5, 9] },
+      "south": { "texture": "#dark", "uv": [0, 0, 9, 9] },
+      "west": { "texture": "#iron", "uv": [0, 0, 4.5, 9] },
+      "up": { "texture": "#iron", "uv": [0, 0, 9, 4.5] },
+      "down": { "texture": "#iron", "uv": [0, 0, 9, 4.5] }
+     }
+    }
+   ]
+  }
+ ]
+}

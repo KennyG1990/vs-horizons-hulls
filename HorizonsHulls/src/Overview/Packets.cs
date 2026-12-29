@@ -93,6 +93,9 @@ namespace HorizonsHulls.Overview
         /// <summary>Hull-local coordinates [x,y,z,...] and cargo weights for up to 16 heaviest loaded containers (null when empty).</summary>
         [ProtoMember(55)] public int[] CargoAt;
         [ProtoMember(56)] public float[] CargoKg;
+        /// <summary>Detected helicopter archetype (0 = None, 1 = SingleRotor, 2 = TandemChinook, 3 = Coaxial, 4 = MultiRotor) and net yaw torque imbalance [0..1].</summary>
+        [ProtoMember(57)] public int HeliLayout;
+        [ProtoMember(58)] public float HeliTorqueImbalance;
 
         public float Weighs => Empty + Cargo + Load;
         public double CargoAtCell(int x, int y, int z)

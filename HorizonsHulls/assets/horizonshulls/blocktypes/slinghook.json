@@ -1,0 +1,36 @@
+{
+ "code": "slinghook",
+ "class": "HorizonsHulls.SlingHook",
+ "sidesolid": { "all": false },
+ "sideopaque": { "all": false },
+ "sideao": { "all": false },
+ "rainPermeable": true,
+ "lightAbsorption": 0,
+ "replaceable": 900,
+ "resistance": 4.0,
+ "maxstacksize": 4,
+ "blockmaterial": "Metal",
+ "sounds": {
+  "place": "game:block/anvil",
+  "hit": "game:block/anvil",
+  "walk": "game:walk/wood",
+  "break": "game:block/anvil"
+ },
+ "shape": { "base": "block/slinghook" },
+ "textures": {
+  "iron": { "base": "game:block/metal/sheet/iron1" },
+  "brass": { "base": "game:block/metal/sheet/brass1" },
+  "dark": { "base": "game:block/wood/planks/aged1" }
+ },
+ "creativeinventory": { "general": [ "*" ], "mechanics": [ "*" ] },
+ "collisionSelectionBox": { "x1": 0.2, "y1": 0.1, "z1": 0.2, "x2": 0.8, "y2": 1.0, "z2": 0.8 },
+ "attributes": {
+  "atlasMass": 28,
+  "handbook": {
+   "extraSections": [
+    { "title": "horizonshulls:hb-slinghook-use-title", "text": "horizonshulls:hb-slinghook-use-text" }
+   ]
+  }
+ },
+ "guiTransform": { "rotation": { "x": -22.6, "y": 35, "z": 0 }, "scale": 1.05, "origin": { "x": 0.5, "y": 0.5, "z": 0.5 } }
+}

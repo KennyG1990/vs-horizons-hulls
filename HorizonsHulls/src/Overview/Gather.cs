@@ -99,7 +99,7 @@ namespace HorizonsHulls.Overview
         {
             /// <summary>The place of its cell 0 0 0.</summary>
             public BlockPos Origin, Capstan; public BlockFacing Bow = BlockFacing.EAST;
-            public List<BlockPos> Blocks; internal Blueprint Hull; internal readonly List<(Blueprint Print, List<BlockPos> Blocks, Vec3d From)> Balloons = new(); internal readonly Tackle Tackle = new(); internal double Sea; internal List<(double Kg, Vec3d At)> Rotors;
+            public List<BlockPos> Blocks; internal Blueprint Hull; internal readonly List<(Blueprint Print, List<BlockPos> Blocks, Vec3d From)> Balloons = new(); internal readonly Tackle Tackle = new(); internal double Sea; internal List<(double Kg, Vec3d At)> Rotors; internal HeliLayout HeliLayout; internal double HeliTorqueImbalance;
             public IEnumerable<BlockPos> BalloonSeeds => Balloons.Select(b => b.Blocks[0]);
             Balance done;
 
@@ -128,7 +128,16 @@ namespace HorizonsHulls.Overview
                 var snap = be.SnapshotLinks();
                 for (int i = 0; i < snap.Length; i++) yield return new BlockPos(x + snap[i].X, y + snap[i].Y, z + snap[i].Z, 0);
             }
-            build.Rotors = Ship.Carriers(Shafts.Find(blocks, Code, Belts), p => ba.GetBlockEntity(p) as HubEntity, Air.Density(ba.GetClimateAt(build.Origin, EnumGetClimateMode.NowValues)?.Temperature ?? 15, build.Origin.Y - build.Sea)).Select(c => (c.Kg, Middle(c.At) - build.Origin.ToVec3d())).ToList();
+            byte[] BeData(int x, int y, int z)
+            {
+                probe.Set(x, y, z);
+                return ba.GetBlockEntity(probe) is BlockEntityRevGear rg ? rg.ExportNbt() : null;
+            }
+            var drive = Shafts.Find(blocks, Code, Belts, BeData);
+            var hInfo = Ship.InspectHeliLayout(drive, build.Bow);
+            build.HeliLayout = hInfo.Layout;
+            build.HeliTorqueImbalance = hInfo.NetTorqueImbalance;
+            build.Rotors = Ship.Carriers(drive, p => ba.GetBlockEntity(p) as HubEntity, Air.Density(ba.GetClimateAt(build.Origin, EnumGetClimateMode.NowValues)?.Temperature ?? 15, build.Origin.Y - build.Sea)).Select(c => (c.Kg, Middle(c.At) - build.Origin.ToVec3d())).ToList();
             var o = build.Origin.ToVec3d(); var on = new Dictionary<BlockPos, int>(); foreach (var p in blocks) on[p] = -1;
             foreach (var cloth in Follow(atlas, ba, blocks)) { foreach (var p in cloth) on[p] = build.Balloons.Count; build.Balloons.Add((new Blueprint(api.World, cloth), cloth, cloth[0].ToVec3d() - o)); }
             foreach (var r in atlas.Ropes)

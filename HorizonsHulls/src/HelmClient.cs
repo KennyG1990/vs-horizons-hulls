@@ -37,7 +37,8 @@ namespace HorizonsHulls
         HelmSettings settings = new();
         Lever wheel, valve;
         int climb, row, draftSteer;
-        bool wasUp, wasDown, back, atHelm, wasDraftUp, wasDraftDown, wasDraftBrake;
+        float heliPitch, heliRoll, heliPedal;
+        bool wasUp, wasDown, back, atHelm, wasDraftUp, wasDraftDown, wasDraftBrake, wasTrim;
         bool freshPress;
 
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Client;
@@ -75,6 +76,22 @@ namespace HorizonsHulls
                     window.Toggle();
                     return true;
                 });
+                // Suppress vanilla hotkeys bound to Q / E (dropitem, inventorydialog, or any remapped Q/E hotkey) while steering a helicopter so roll cyclic never drops items or opens inventory mid-flight.
+                foreach (var hk in capi.Input.HotKeys.Values.ToList())
+                {
+                    if (hk == null || hk.Code == "toolmodeselect") continue;
+                    int kc = hk.CurrentMapping?.KeyCode ?? -1;
+                    if (hk.Code is "dropitem" or "inventorydialog" || kc == (int)GlKeys.Q || kc == (int)GlKeys.E)
+                    {
+                        var prev = hk.Handler;
+                        string code = hk.Code;
+                        capi.Input.SetHotKeyHandler(code, k =>
+                        {
+                            if (status.Steering && status.IsHelicopter) return true;
+                            return prev?.Invoke(k) ?? false;
+                        });
+                    }
+                }
             };
         }
 
@@ -92,7 +109,7 @@ namespace HorizonsHulls
             return code?.StartsWith("horizonshulls:") == true ? (body, cell, code) : null;
         }
 
-        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot", "ballastpump", "hatch", "driverseat" };
+        static readonly string[] usable = { "helm", "sail", "capstan", "steersman", "instruments", "boardingladder", "alarmbell", "receiver", "beacon", "wingroot", "ballastpump", "hatch", "driverseat", "revgear", "slinghook" };
 
         /// <summary>A click on a part that still stands in the world. Whether Shift is held is decided here, where the key is.</summary>
         public void UseAshore(BlockPos pos)
@@ -228,7 +245,7 @@ namespace HorizonsHulls
             line.Add(L("hud-wind", Num(s.Wind), L(s.WindAlong > .5 ? "wind-astern" : s.WindAlong < -.5 ? "wind-ahead" : "wind-abeam")));
             if (s.Berthed) line.Add(L("hud-berthed"));
             else if (s.Anchored) line.Add(L("hud-anchored"));
-            if (!s.HasRudder) line.Add(L("hud-norudder"));
+            if (!s.HasRudder && !s.IsHelicopter) line.Add(L("hud-norudder"));
             string nav = NavLine(s);
             if (!string.IsNullOrEmpty(nav)) line.Add(nav);
             text += string.Join("   ·   ", line);
@@ -244,6 +261,15 @@ namespace HorizonsHulls
                 string fl = s.HasFlaps ? "   ·   " + L("hud-flaps", Num(s.Flaps * 100, "0")) : "";
                 return text + "\n" + L("hud-air-wings", Num(s.Weight), Num(s.Lift), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")) + fl;
             }
+            if (!s.HasBalloon && s.IsHelicopter)
+            {
+                string layoutKey = s.HeliLayout switch { 1 => "heli-layout-single", 2 => "heli-layout-chinook", 3 => "heli-layout-coaxial", _ => "heli-layout-multi" };
+                string modeTag = L(s.HeliManual ? "heli-mode-short-manual" : "heli-mode-short-assist");
+                string slingTag = s.HasSling ? "   ·   " + L(s.SlingAttached ? "hud-sling-on" : "hud-sling-off") : "";
+                string vrsTag = s.VrsWarning ? "   ·   " + L("hud-heli-vrs") : "";
+                string heliLine = L("hud-heli", L(layoutKey), Num(s.RotorRpmPct, "0"), Num(s.TorquePct, "0"), modeTag) + slingTag + vrsTag;
+                return text + "\n" + heliLine + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));
+            }
             if (!s.HasBalloon) return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));
             return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy", Num(s.Weight), Num(s.MostLift), Num(s.Outside, "0"))
                 : L("hud-air", Num(s.Weight), Num(s.Lift), Num(s.Celsius, "0"), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), s.Climb.ToString("+0.0;-0.0;0.0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), Num(Highest(s), "0"), L("unit-msl"), Num(s.Outside, "0"), Num(s.MostLift)));
@@ -252,7 +278,9 @@ namespace HorizonsHulls
         /// <summary>How far above the sea the balloon can just carry the ship when it is as hot as it gets. Up there the air is thinner. Rounded to ten blocks, since the weather has a say in it too.</summary>
         double Highest(HelmStatus s) => Body == null || s.Weight <= 0 ? 0 : Math.Round(Math.Max(0, s.KeelAt(Body) - capi.World.SeaLevel + AtlasCore.Physics.Air.Climbs(s.MostLift / s.Weight, s.Outside, 120, Body.Position.Y, capi.World.BlockAccessor.MapSizeY, s.Warmer)) / 10) * 10;
 
-        string Keys(HelmStatus s) => Together(L(s.CanFly ? "hud-keys-air" : s.CanDive ? "hud-keys-sub" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power"), Name("toolmodeselect")));
+        string Keys(HelmStatus s) => s.IsHelicopter
+            ? Together(L("hud-keys-heli", Name("jump"), Name("sneak"), Name("walkforward"), Name("walkbackward"), "Q", "E", Name("walkleft"), Name("walkright"), Name("toolmodeselect")))
+            : Together(L(s.CanFly ? "hud-keys-air" : s.CanDive ? "hud-keys-sub" : "hud-keys", Name("walkleft"), Name("walkright"), Name("walkforward"), Name("walkbackward"), Name("jump"), Name("sneak"), L(s.HasEngine ? "engine-power" : "sail-power"), Name("toolmodeselect")));
         /// <summary>Where the line is too long for the screen it breaks between two keys, not within one.</summary>
         static string Together(string line) => string.Join("\u00a0\u00a0\u00a0·   ", line.Split("   ·   ").Select(part => part.Replace(' ', '\u00a0')));
 
@@ -297,7 +325,7 @@ namespace HorizonsHulls
             }
         }
 
-        internal void Send(HelmInput m) { m.Climb = climb; m.Row = row; m.Back = back; net.SendPacket(m); }
+        internal void Send(HelmInput m) { m.Climb = climb; m.Row = row; m.Back = back; m.CyclicPitch = heliPitch; m.CyclicRoll = heliRoll; m.Pedal = heliPedal; net.SendPacket(m); }
         internal void Amidships() { wheel.At = 0; Send(new HelmInput { SetRudder = true }); }
 
         void Tick(float dt)
@@ -313,25 +341,42 @@ namespace HorizonsHulls
                 if ((status.On & (Holds.Speed | Holds.Place)) != 0) valve.At = status.Throttle;
                 var m = new HelmInput();
                 bool left = Held("walkleft"), right = Held("walkright"), up = Held("walkforward"), down = Held("walkbackward");
-                if (left && right) { m.SetRudder = wheel.At != 0 || (status.On & (Holds.Heading | Holds.Place)) != 0; wheel.At = 0; wheel.Move(0, dt, 1, 1, -1); }
-                else m.SetRudder = wheel.Move((left ? 1 : 0) - (right ? 1 : 0), dt, 5 * GameMath.DEG2RAD / Ship.RudderMost, .5, -1);
-                m.Rudder = (float)wheel.At;
-                bool b = false;
-                if (status.HasEngine)
+                bool changed;
+                if (status.IsHelicopter)
                 {
-                    m.SetSteam = valve.Move((up ? 1 : 0) - (down ? 1 : 0), dt, .05, .25, -.5);
-                    m.Steam = (float)valve.At;
+                    bool rollL = capi.Input.KeyboardKeyState[(int)GlKeys.Q], rollR = capi.Input.KeyboardKeyState[(int)GlKeys.E];
+                    bool ctrl = capi.Input.KeyboardKeyState[(int)GlKeys.ControlLeft] || capi.Input.KeyboardKeyState[(int)GlKeys.ControlRight];
+                    float cp = (up ? 1f : 0f) - (down ? 1f : 0f);
+                    float cr = (rollR ? 1f : 0f) - (rollL ? 1f : 0f);
+                    float pd = (left ? 1f : 0f) - (right ? 1f : 0f);
+                    int c = (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0);
+                    bool trimNow = ctrl && status.HeliManual && (cp != 0 || cr != 0);
+                    m.CaptureTrim = trimNow && !wasTrim;
+                    changed = cp != heliPitch || cr != heliRoll || pd != heliPedal || c != climb || m.CaptureTrim;
+                    (heliPitch, heliRoll, heliPedal, climb, row, back, wasUp, wasDown, wasTrim) = (cp, cr, pd, c, 0, false, up, down, trimNow);
                 }
                 else
                 {
-                    m.Sail = up && !wasUp ? 1 : down && !wasDown ? -1 : 0;
-                    // Without an engine the last press back, with the sails already furled, puts out the oars.
-                    b = down && (back || !wasDown && status.Sails < 0.01);
-                    if (b && !back) m.Sail = 0;
+                    if (left && right) { m.SetRudder = wheel.At != 0 || (status.On & (Holds.Heading | Holds.Place)) != 0; wheel.At = 0; wheel.Move(0, dt, 1, 1, -1); }
+                    else m.SetRudder = wheel.Move((left ? 1 : 0) - (right ? 1 : 0), dt, 5 * GameMath.DEG2RAD / Ship.RudderMost, .5, -1);
+                    m.Rudder = (float)wheel.At;
+                    bool b = false;
+                    if (status.HasEngine)
+                    {
+                        m.SetSteam = valve.Move((up ? 1 : 0) - (down ? 1 : 0), dt, .05, .25, -.5);
+                        m.Steam = (float)valve.At;
+                    }
+                    else
+                    {
+                        m.Sail = up && !wasUp ? 1 : down && !wasDown ? -1 : 0;
+                        // Without an engine the last press back, with the sails already furled, puts out the oars.
+                        b = down && (back || !wasDown && status.Sails < 0.01);
+                        if (b && !back) m.Sail = 0;
+                    }
+                    int c = !(status.CanFly || status.CanDive) ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0), r = (left ? 1 : 0) - (right ? 1 : 0);
+                    changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
+                    (back, climb, row, wasUp, wasDown, heliPitch, heliRoll, heliPedal, wasTrim) = (b, c, r, up, down, 0, 0, 0, false);
                 }
-                int c = !(status.CanFly || status.CanDive) ? 0 : (Held("jump") ? 1 : 0) - (Held("sneak") ? 1 : 0), r = (left ? 1 : 0) - (right ? 1 : 0);
-                bool changed = m.SetRudder || m.SetSteam || m.Sail != 0 || b != back || c != climb || r != row;
-                (back, climb, row, wasUp, wasDown) = (b, c, r, up, down);
                 if (changed) Send(m);
                 string alarmLine = "";
                 if (!dials && status.AlarmLevel > 0 && !string.IsNullOrEmpty(status.AlarmText))
@@ -344,8 +389,9 @@ namespace HorizonsHulls
                 hud.Show(dials ? navDrop + (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
-            atHelm = back = false;
+            atHelm = back = wasTrim = false;
             climb = row = 0;
+            heliPitch = heliRoll = heliPedal = 0;
             if (window.IsOpened()) window.TryClose();
             if (draftStatus.Driving)
             {

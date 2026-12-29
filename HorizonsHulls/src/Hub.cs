@@ -114,7 +114,7 @@ namespace HorizonsHulls
     /// <summary>
     /// A hub for blades of any shape. Whoever wants a rotor, a propeller or a mill of their own builds the blades onto it out of blocks, as they like them, and clicks it: it takes them up and from then on turns with them.
     /// </summary>
-    public sealed class BlockHub : BlockAlong, IGridParts
+    public class BlockHub : BlockAlong, IGridParts
     {
         static HubEntity At(IWorldAccessor world, BlockPos pos) => world.BlockAccessor.GetBlockEntity(pos) as HubEntity;
 
@@ -149,7 +149,9 @@ namespace HorizonsHulls
                 .Concat(hub.Ring > 0 || world.GetItem(new AssetLocation("horizonshulls:hoop")) is not { } hoop ? Array.Empty<WorldInteraction>() : new[] { new WorldInteraction { ActionLangCode = "horizonshulls:hub-help-ring", MouseButton = EnumMouseButton.Right, Itemstacks = new[] { new ItemStack(hoop, hub.Hoops) } } }).ToArray();
 
         bool IGridParts.ReplacesBlock => true;
-        IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
+        IEnumerable<GridPart> IGridParts.CreateParts(ICoreClientAPI capi, IGridView g, int x, int y, int z) => BuildHubParts(capi, g, x, y, z);
+
+        protected virtual IEnumerable<GridPart> BuildHubParts(ICoreClientAPI capi, IGridView g, int x, int y, int z)
         {
             // The blades come with the block entity, a moment after the block itself, and they can change at any time.
             var (rx, ry) = Turned(Side); int seen = -1; long looked = 0; var turning = Moving.Turning(null, x, y, z, Moving.Centre, Moving.Dir(Side), Moving.Angle(g, x, y, z, Side)); turning.TwoSided = true;
@@ -260,6 +262,8 @@ namespace HorizonsHulls
                 while (todo.TryDequeue(out var c))
                 {
                     if (!seen.Add(c)) continue; var at = new Vec3i(a.X * c.R + t.X * c.T + push.X * c.A, a.Y * c.R + t.Y * c.T + push.Y * c.A, a.Z * c.R + t.Z * c.T + push.Z * c.A); var pos = Pos.AddCopy(at.X, at.Y, at.Z); if (!Solid(pos, out var b) || Atlas?.IsLandscape(b) == true) continue;
+                    // Out-of-plane neighbors belonging to drivetrain or ship hardware (including vanilla woodenaxle / angledgears) are fuselage structure, never blade wood.
+                    if (c.A != 0 && (b is BlockOnShaft || b is BlockShipPart || b is BlockSkid || b is BlockSlingHook || Shafts.Ends(b.Code?.ToString()).Length > 0)) continue;
                     // Next to the hub a blade is one block wide, or it would run into the ones beside it.
                     if (c.R < 1 || c.R > Longest) { Tell(by, "hub-long", Longest); return false; }
                     if (Math.Abs(c.T) > Math.Min(Wide, c.R - 1) || Math.Abs(c.A) > Deep) { Tell(by, "hub-touches", b.GetPlacedBlockName(Api.World, pos)); return false; }
