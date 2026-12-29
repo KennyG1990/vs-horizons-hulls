@@ -1,0 +1,74 @@
+{
+  "name": "small airship",
+  "bow": "east",
+  "water": 0,
+  "wood": "kapok",
+  "signs": {
+    "#": "horizonshulls:plywood-{wood}",
+    "K": "horizonshulls:planking-{wood}",
+    "T": "horizonshulls:timber-{wood}",
+    "R": "horizonshulls:rudder-east",
+    "P": "horizonshulls:propeller-east",
+    "E": "horizonshulls:engine-east",
+    "U": "game:angledgears-eu",
+    "V": "game:woodenaxle-ud",
+    "W": "game:angledgears-wd",
+    "B": "horizonshulls:burner",
+    "M": "horizonshulls:mouth",
+    "H": "horizonshulls:helm-east",
+    "C": "horizonshulls:capstan"
+  },
+  "levels": [
+    [
+      "...#####.",
+      "..######.",
+      "####KK###",
+      "..######.",
+      "...#####."
+    ],
+    [
+      "...#####.",
+      "..#.....#",
+      "T.UEB.H.C",
+      "..#.....#",
+      "...#####."
+    ],
+    [
+      ".........",
+      ".........",
+      "T.V.M....",
+      ".........",
+      "........."
+    ],
+    [
+      ".........",
+      ".........",
+      "RPW......",
+      ".........",
+      "........."
+    ]
+  ],
+  "balloons": [
+    {
+      "at": [4, 2, 2],
+      "cloth": 1450,
+      "colour": "plain",
+      "stretched": true
+    }
+  ],
+  "ropes": [
+    { "from": [3, 1, 0], "to": [-3, 7, -2], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [3, 1, 0], "to": [8, 7, -3], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [7, 1, 0], "to": [0, 7, -3], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [7, 1, 0], "to": [11, 7, -2], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [3, 1, 4], "to": [-3, 7, 6], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [3, 1, 4], "to": [8, 7, 7], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [7, 1, 4], "to": [0, 7, 7], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 },
+    { "from": [7, 1, 4], "to": [11, 7, 6], "target": "balloon", "length": 0, "kind": "ropewerks:coil-flax", "strands": 1 }
+  ],
+  "site": {
+    "ground": true,
+    "support": "Build level on flat natural ground (grass, soil, sand, or stone). Keep all player-built scaffolds, cradles, and nearby structures at least 1 block clear of the hull, because casting off absorbs any touching non-landscape block.",
+    "clearance": [-24, 16, -1, 23, -10, 10]
+  }
+}
