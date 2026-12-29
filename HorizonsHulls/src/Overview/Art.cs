@@ -62,7 +62,7 @@ namespace HorizonsHulls.Overview
             var t = new List<Line>(); void H(string key) => t.Add(new(L("over-" + key), Heading: true)); void A(string key, string v, bool bad = false) => t.Add(new(L("over-" + key), v, Bad: bad));
             bool x = r.Bow is "east" or "west"; double Side(float[] b, int i) => b[i + 3] - b[i]; string Len(double v) => Num(v, Math.Abs(v - Math.Round(v)) < .3 ? "0" : "0.0"); bool lifted = r.MostLift > 0, bag = r.MostLift > r.MostRotors + .5; string Both(int i) => bag ? L("over-hull-and-all", Len(Side(r.Hull, i)), Len(Side(r.All, i))) : L("over-blocks-long", Len(Side(r.Hull, i)));
             H("size"); A("length", Both(x ? 0 : 2)); A("width", Both(x ? 2 : 0)); A("height", Both(1)); A("blocks", Num(r.Blocks, "#,0"));
-            H("weight"); A("empty", Kg(r.Empty)); A(withRopes ? "load" : "load-water", Kg(r.Load)); A("weighs", Kg(r.Weighs));
+            H("weight"); A("empty", Kg(r.Empty)); if (r.Cargo > .5f) A("cargo-aboard", Kg(r.Cargo)); A(withRopes ? "load" : "load-water", Kg(r.Load)); A("weighs", Kg(r.Weighs));
             if (lifted)
             {
                 H("lift"); if (r.Ship != null && bag) A("lift-now", Kg(r.LiftNow)); if (bag) A("lift-most", Kg(r.MostLift - r.MostRotors)); if (r.MostRotors > 0) A("lift-rotors", Kg(r.MostRotors));
@@ -70,7 +70,7 @@ namespace HorizonsHulls.Overview
             }
             H("water"); A("draught", L("over-blocks-long", Num(r.Draught))); if (r.Floats) A("freeboard", L("over-blocks-long", Num(r.Freeboard)), r.Freeboard < AtlasCore.Physics.Hydrostatics.Spare); if (r.Floats && r.Stands) A("cargo", Kg(Math.Max(0, r.Room)), r.Room <= 0);
             A("upright", L(!r.Floats && !r.Fills ? "over-sinks" : r.Fills ? "over-fills" : r.Stands ? "over-yes" : "over-no"), !r.Floats || !r.Stands);
-            if (r.KindCodes != null) { H("heaviest"); double all = Math.Max(1, r.Empty); for (int i = 0; i < r.KindCodes.Length; i++) t.Add(new(L("over-kind", Num(r.KindCounts[i], "#,0"), name(r.KindCodes[i])), Kg(r.KindKg[i]), Bar: r.KindKg[i] / all)); }
+            if (r.KindCodes != null) { H("heaviest"); double all = Math.Max(1, r.Empty + r.Cargo); for (int i = 0; i < r.KindCodes.Length; i++) t.Add(new(L("over-kind", Num(r.KindCounts[i], "#,0"), name(r.KindCodes[i])), Kg(r.KindKg[i]), Bar: r.KindKg[i] / all)); }
             return t;
         }
 
@@ -98,6 +98,20 @@ namespace HorizonsHulls.Overview
         {
             var (pitch, heel) = Balance.Angles(up, bow); var say = new List<string>(); double p = Math.Round(pitch, 1), h = Math.Round(heel, 1); if (Math.Abs(p) >= .1) say.Add(L(p > 0 ? "over-bow-up" : "over-bow-down", Num(Math.Abs(p)))); if (Math.Abs(h) >= .1) say.Add(L(h > 0 ? "over-starboard" : "over-port", Num(Math.Abs(h))));
             return say.Count == 0 ? L("over-level") : say.Count == 1 ? say[0] : L("over-and", say[0], say[1]);
+        }
+
+        /// <summary>Plain ship-frame wording for relocating a loaded container (e.g. "Move Chest (578 kg) 3 forward, 2 to port (0.3°).").</summary>
+        public static string MoveHint(OverviewPlaces p, BlockFacing bow, System.Func<string, string> name)
+        {
+            if (p?.MoveFrom is not { Length: 3 } f || p.MoveTo is not { Length: 3 } t || p.MoveUp == null || string.IsNullOrEmpty(p.MoveCode)) return "";
+            int dx = t[0] - f[0], dy = t[1] - f[1], dz = t[2] - f[2];
+            int fwd = dx * bow.Normali.X + dz * bow.Normali.Z, stbd = -dx * bow.Normali.Z + dz * bow.Normali.X;
+            var dirs = new List<string>();
+            if (fwd != 0) dirs.Add(L(fwd > 0 ? "over-dir-fwd" : "over-dir-aft", Math.Abs(fwd)));
+            if (stbd != 0) dirs.Add(L(stbd > 0 ? "over-dir-stbd" : "over-dir-port", Math.Abs(stbd)));
+            if (dy != 0) dirs.Add(L(dy > 0 ? "over-dir-up" : "over-dir-down", Math.Abs(dy)));
+            string where = dirs.Count == 0 ? L("over-level") : string.Join(", ", dirs);
+            return L("over-move-cargo", name(p.MoveCode), Kg(p.MoveKg), where, Num(Balance.Degrees(p.MoveUp)));
         }
     }
 }

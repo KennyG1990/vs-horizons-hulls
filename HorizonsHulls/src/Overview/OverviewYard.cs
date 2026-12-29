@@ -112,8 +112,19 @@ namespace HorizonsHulls.Overview
 
         public OverviewPlaces Places(Balance b, OverviewAsk m)
         {
-            float kg = float.IsFinite(m.Piece) ? GameMath.Clamp(m.Piece, 1, 20000) : 100; bool air = m.Air && b.CanFly; var (how, where, up) = b.Ballast(air, kg, b.Frame.Places(b.Hull));
-            return new OverviewPlaces { Outcome = how, Piece = kg, Air = air, Cells = where.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray(), Up = up };
+            float kg = float.IsFinite(m.Piece) ? GameMath.Clamp(m.Piece, 1, 20000) : 100; bool air = m.Air && b.CanFly;
+            var walk = b.Frame.Places(b.Hull);
+            var (how, where, up) = b.Ballast(air, kg, walk);
+            var shift = b.ShiftCargo(air, walk);
+            return new OverviewPlaces
+            {
+                Outcome = how, Piece = kg, Air = air, Cells = where.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray(), Up = up,
+                MoveFrom = shift is { } mv ? new[] { mv.From.X, mv.From.Y, mv.From.Z } : null,
+                MoveTo = shift is { } mv2 ? new[] { mv2.To.X, mv2.To.Y, mv2.To.Z } : null,
+                MoveCode = shift?.Code,
+                MoveKg = (float)(shift?.TotalKg ?? 0),
+                MoveUp = shift?.Up
+            };
         }
     }
 }

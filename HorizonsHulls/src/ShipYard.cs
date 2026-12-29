@@ -1168,6 +1168,8 @@ namespace HorizonsHulls
             BoardingLadder.StowAll(body, atlas);
             lastDragWarn.Remove(body.Id);
             ships.Remove(body.Id);
+            // Place bottom-up so UnstableFalling blocks (barrels, anvils, gravel) and supported props always see their deck floor below them.
+            plan.Sort((a, b) => a.To.Y.CompareTo(b.To.Y));
             foreach (var (to, block, data) in plan)
             {
                 ba.SetBlock(block.Id, to);

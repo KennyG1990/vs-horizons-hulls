@@ -30,11 +30,11 @@ namespace HorizonsHulls.Overview
         public const int MostPieces = 16;
 
         public readonly ISubGridBody Hull; public readonly BlockFacing Bow; public readonly Frame Frame;
-        /// <summary>In kilograms. Empty: all blocks. Load: what hangs on ropes, and water that has come in.</summary>
-        public double Empty, Load, LiftNow, MostLift;
+        /// <summary>In kilograms. Empty: structural blocks without container cargo. Cargo: contents inside containers. Load: what hangs on ropes, riders, and water that has come in.</summary>
+        public double Empty, Cargo, Load, LiftNow, MostLift;
         /// <summary>What of that the rotors carry at most.</summary>
         public double MostRotors;
-        public double Weighs => Empty + Load;
+        public double Weighs => Empty + Cargo + Load;
         /// <summary>The middle of all weight and of all lift, with everything on ropes where it comes to rest.</summary>
         public Vec3d Weight = new(), Lift = new();
         /// <summary>
@@ -58,9 +58,11 @@ namespace HorizonsHulls.Overview
         /// <param name="rotors">Every rotor that lifts: what it carries at most, and where.</param>
         public Balance(ISubGridBody hull, BlockFacing bow, Tackle tackle, bool flying, IReadOnlyList<(double Kg, Vec3d At)> rotors = null)
         {
-            (Hull, Bow, Frame, this.tackle) = (hull, bow, Frame.Of(hull), tackle); Empty = hull.Mass; int burners = Frame.Burners; var balloons = tackle.Parts.Take(tackle.Balloons).ToList();
+            (Hull, Bow, Frame, this.tackle) = (hull, bow, Frame.Of(hull), tackle); int burners = Frame.Burners; var balloons = tackle.Parts.Take(tackle.Balloons).ToList();
+            Cargo = Paper.Cargo(hull) + balloons.Sum(b => Paper.Cargo(b.Body));
+            Empty = hull.Mass;
             LiftNow = hull.Bags.Sum(g => g.LiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.LiftKg)); MostLift = hull.Bags.Sum(g => g.MostLiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.MostLiftKg));
-            foreach (var b in balloons) { Empty += b.Weighs; burners += Frame.Of(b.Body).Burners; } foreach (var p in tackle.Parts.Skip(tackle.Balloons)) Load += p.Weighs; foreach (var (kg, _) in tackle.Loads) Load += kg;
+            foreach (var b in balloons) { Empty += b.Weighs; burners += Frame.Of(b.Body).Burners; } Empty = Math.Max(0, Empty - Cargo); foreach (var p in tackle.Parts.Skip(tackle.Balloons)) Load += p.Weighs; foreach (var (kg, _) in tackle.Loads) Load += kg;
             var bilge = Paper.Bilge(hull).ToList(); foreach (var (kg, _) in bilge) Load += kg; double bags = MostLift; MostRotors = Math.Max(0, rotors?.Sum(r => r.Kg) ?? 0); CanFly = bags > 0 && burners > 0 || MostRotors > 0;
 
             // In the air. All bags are equally warm, so each lifts by its size. Together they carry just what everything weighs.
@@ -131,7 +133,13 @@ namespace HorizonsHulls.Overview
         Vec3d Hung(double kg, Vec3d at)
         {
             if (tackle.Parts.Count == 0) return Hanging(Weighs, Weight, Held, HeldZ, kg, at).Up;
-            double more = (Weighs + kg) / Weighs; var up = Rig.Rest(hung.Select(h => h.Kg < 0 ? (h.Kg * more, h.At) : h).Append((kg, at)).ToList(), tackle.Parts, tackle.Ropes, share * more).Up; Rig.Rest(hung, tackle.Parts, tackle.Ropes, share); return up;
+            double more = (Weighs + kg) / Weighs;
+            lock (tackle)
+            {
+                var up = Rig.Rest(hung.Select(h => h.Kg < 0 ? (h.Kg * more, h.At) : h).Append((kg, at)).ToList(), tackle.Parts, tackle.Ropes, share * more).Up;
+                Rig.Rest(hung, tackle.Parts, tackle.Ropes, share);
+                return up;
+            }
         }
 
         // ------------------------------------------------------------ hooks
@@ -194,6 +202,88 @@ namespace HorizonsHulls.Overview
                 free.Add(old); free.Remove(pick); into[i] = pick; sum += Mid(pick) - Mid(old); up = air ? With(true, into.Count * kg, All()) : (from = Loaded(into.Count * kg, All())).Up;
             }
             return (into.Count == 0 ? enough ? Outcome.NoPlace : Outcome.TooHeavy : Size(up) <= level * level ? Outcome.Done : enough ? Outcome.Short : Outcome.TooHeavy, into, up);
+        }
+
+        /// <summary>A single loaded container that can be relocated on deck to reduce lean without adding any ballast weight.</summary>
+        public readonly record struct CargoMove(BlockPos From, BlockPos To, string Code, double TotalKg, double CargoKg, Vec3d Up);
+
+        /// <summary>Finds whether moving one existing loaded container onto a reachable free deck cell meaningfully reduces lean.</summary>
+        public CargoMove? ShiftCargo(bool air, IReadOnlyList<BlockPos> places)
+        {
+            var curUp = air ? Aloft : Water.Up; double curDeg = Degrees(curUp);
+            if ((air ? !Hangs : !Water.Floats || !Water.Stands) || curDeg < Level || places == null || places.Count == 0 || Weighs < 1) return null;
+            var boxes = Paper.Containers(Hull).Where(c => c.CargoKg >= 10.0).OrderByDescending(c => c.ShellKg + c.CargoKg).Take(16).ToList();
+            if (boxes.Count == 0) return null;
+            static Vec3d Mid(int x, int y, int z) => new(x + .5, y + .5, z + .5);
+            static double Size(Vec3d up) { var (x, z) = Lean(up); return x * x + z * z; }
+
+            // Fast linearized screen per container, keeping each container's best destination for exact verification.
+            var candidates = new List<(double EstSize, int X, int Y, int Z, BlockPos To, string Code, double TotalKg, double CargoKg)>();
+            foreach (var (cx, cy, cz, code, shellKg, cargoKg) in boxes)
+            {
+                double m = shellKg + cargoKg; if (m < 10) continue;
+                var from = Mid(cx, cy, cz);
+                BlockPos bestTo = null; double bestSize = Size(curUp) * .92;
+                foreach (var p in places)
+                {
+                    if (p.X == cx && p.Y == cy && p.Z == cz) continue;
+                    var to = Mid(p.X, p.Y, p.Z);
+                    Vec3d est;
+                    if (air)
+                    {
+                        var h = Hanging(Weighs, Weight + (to - from) * (m / Weighs), Held, HeldZ, 0, null);
+                        if (!h.Hangs) continue;
+                        est = h.Up;
+                    }
+                    else est = Afloat(Afloat(Water.Up, Water.Flotation, Water.Gives, -m, from), Water.Flotation, Water.Gives, m, to);
+                    double s = Size(est);
+                    if (s < bestSize) { bestSize = s; bestTo = p; }
+                }
+                if (bestTo != null) candidates.Add((bestSize, cx, cy, cz, bestTo, code, m, cargoKg));
+            }
+            if (candidates.Count == 0) return null;
+
+            CargoMove? winner = null; double winDeg = curDeg;
+            foreach (var cand in candidates.OrderBy(c => c.EstSize).Take(3))
+            {
+                var from = Mid(cand.X, cand.Y, cand.Z); var to = Mid(cand.To.X, cand.To.Y, cand.To.Z);
+                Vec3d exactUp;
+                if (air)
+                {
+                    if (tackle.Parts.Count == 0)
+                    {
+                        var h = Hanging(Weighs, Weight + (to - from) * (cand.TotalKg / Weighs), Held, HeldZ, 0, null);
+                        if (!h.Hangs) continue;
+                        exactUp = h.Up;
+                    }
+                    else
+                    {
+                        (Vec3d Up, bool Hangs) moved;
+                        lock (tackle)
+                        {
+                            moved = Rig.Rest(hung.Append((-cand.TotalKg, from)).Append((cand.TotalKg, to)).ToList(), tackle.Parts, tackle.Ropes, share);
+                            Rig.Rest(hung, tackle.Parts, tackle.Ropes, share);
+                        }
+                        if (!moved.Hangs) continue;
+                        exactUp = moved.Up;
+                    }
+                }
+                else
+                {
+                    var moved = Hydrostatics.Settle(Hull, afloat.Append((-cand.TotalKg, from)).Append((cand.TotalKg, to)).ToList(), Water.Up);
+                    if (!moved.Floats || !moved.Stands || moved.Fills) continue;
+                    exactUp = moved.Up;
+                }
+                double deg = Degrees(exactUp);
+                if (deg < winDeg)
+                {
+                    winDeg = deg;
+                    winner = new CargoMove(new BlockPos(cand.X, cand.Y, cand.Z, 0), cand.To, cand.Code, cand.TotalKg, cand.CargoKg, exactUp);
+                }
+            }
+            if (winner == null) return null;
+            bool helpful = winDeg < Level || (winDeg < curDeg * .75 && curDeg - winDeg >= .4);
+            return helpful ? winner : null;
         }
     }
 }

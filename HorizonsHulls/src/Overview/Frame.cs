@@ -13,7 +13,7 @@ namespace HorizonsHulls.Overview
     public sealed class Frame
     {
         static readonly ConditionalWeakTable<ISubGridBody, Frame> known = new();
-        readonly long version;
+        readonly long version, massVersion;
 
         /// <summary>Kinds of blocks, the heaviest first: the code of the most common one, how many there are, and what they weigh together.</summary>
         public readonly List<(string Code, int Count, double Kg)> Kinds = new();
@@ -27,13 +27,14 @@ namespace HorizonsHulls.Overview
 
         public static Frame Of(ISubGridBody body)
         {
-            lock (known) { if (known.TryGetValue(body, out var f) && f.version == body.BlocksVersion) return f; }
+            long mv = Paper.MassVersion(body);
+            lock (known) { if (known.TryGetValue(body, out var f) && f.version == body.BlocksVersion && f.massVersion == mv) return f; }
             var made = new Frame(body); lock (known) known.AddOrUpdate(body, made); return made;
         }
 
         Frame(ISubGridBody body)
         {
-            version = body.BlocksVersion; var codes = new Dictionary<string, (int Count, double Kg, bool Rigging, bool Burner, bool Helm, bool Moves)>(); var lowest = new Dictionary<(int, int), (int Y, bool Ties)>();
+            version = body.BlocksVersion; massVersion = Paper.MassVersion(body); var codes = new Dictionary<string, (int Count, double Kg, bool Rigging, bool Burner, bool Helm, bool Moves)>(); var lowest = new Dictionary<(int, int), (int Y, bool Ties)>();
             foreach (var (x, y, z, code, kg, sewn) in Paper.Weights(body))
             {
                 if (!codes.TryGetValue(code, out var k)) k = (0, 0, Is(code, "rigging"), Is(code, "burner"), Is(code, "helm"), Is(code, "propeller") || Is(code, "rudder") || Is(code, "sail")); codes[code] = k with { Count = k.Count + 1, Kg = k.Kg + kg };
