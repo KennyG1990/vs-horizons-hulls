@@ -11,7 +11,7 @@ using Vintagestory.API.Server;
 namespace HorizonsHulls
 {
     /// <summary>Server side: casting off, anchoring, laying up, trimming sails and steering.</summary>
-    public sealed class ShipYard : ModSystem, IForceProvider
+    public sealed partial class ShipYard : ModSystem, IForceProvider
     {
         const int Reach = 64;                   // how far a hull may stretch from its capstan
         ICoreServerAPI sapi;
@@ -21,6 +21,7 @@ namespace HorizonsHulls
         /// <summary>Who reads which instrument board without steering.</summary>
         readonly Dictionary<string, (Ship Ship, BlockPos Board)> readers = new();
         public BeaconRegistry Beacons { get; private set; }
+        public BerthBook Berths { get; private set; }
 
         public string ProviderId => "horizonshulls.ships";
         public override double ExecuteOrder() => 0.5;
@@ -84,7 +85,9 @@ namespace HorizonsHulls
                 .RegisterMessageType<OpenReceiverUi>()
                 .RegisterMessageType<TuneReceiver>()
                 .RegisterMessageType<DraftInput>()
-                .RegisterMessageType<DraftStatus>();
+                .RegisterMessageType<DraftStatus>()
+                .RegisterMessageType<OpenDestinations>()
+                .RegisterMessageType<SetOut>();
         }
 
         public override void StartServerSide(ICoreServerAPI api)
@@ -115,9 +118,12 @@ namespace HorizonsHulls
             net.SetMessageHandler<HelmInput>(Steer);
             net.SetMessageHandler<UpdateBeaconConfig>(HandleBeaconConfig);
             net.SetMessageHandler<TuneReceiver>(HandleTuneReceiver);
+            net.SetMessageHandler<SetOut>(HandleSetOut);
             Beacons = new BeaconRegistry(api);
             Beacons.Load();
-            api.Event.GameWorldSave += () => Beacons?.Save();
+            Berths = new BerthBook(api);
+            Berths.Load();
+            api.Event.GameWorldSave += () => { Beacons?.Save(); Berths?.Save(); };
             api.ObjectCache["horizonshulls.ready"] = (System.Func<BlockPos, string, string[]>)((capstan, language) => Ready(capstan, language));
             api.ObjectCache["horizonshulls.go"] = (System.Func<Guid, Vec3d, double, string[]>)((id, pos, heading) => GoThere(id, pos, heading));
             api.ObjectCache["horizonshulls.goBerth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => GoToBerth(id, berthPos));
@@ -202,7 +208,7 @@ namespace HorizonsHulls
             if (by != null && !sapi.World.Claims.TryAccess(by, berthPos, EnumBlockAccessFlags.Use)) return;
             if (OccupantOf(berthPos) is { } docked)
             {
-                docked.Trip.Undock();
+                docked.Trip.LetGoAshore("voyage-released");
                 Sound("effect/latch", berthPos.ToVec3d().Add(.5, .5, .5));
                 Tell(by, "berth-released");
                 return;
@@ -213,7 +219,7 @@ namespace HorizonsHulls
                 if (b.LinearVelocity.Length() >= Voyage.CaptureSpeed + 0.6) continue;
                 if (!WithinCoarseRange(b, berthPos, 16.0)) continue;
                 var s = Get(b.Id);
-                if (s == null || s.Berthed) continue;
+                if (s == null || s.Berthed || s.Trip.Running && !berthPos.Equals(s.Trip.TargetBerth)) continue;          // one that only comes past is left alone
                 var (orig, center, head, keelY) = s.Trip.PoseForBerth(berthPos, outward);
                 double d2 = (b.Position.X - center.X) * (b.Position.X - center.X) + (b.Position.Z - center.Z) * (b.Position.Z - center.Z);
                 double maxVert = s.CanFly ? Voyage.CaptureVert + 1.5 : 1.5;
@@ -228,7 +234,8 @@ namespace HorizonsHulls
 
         public void OnBerthRemoved(BlockPos berthPos)
         {
-            if (OccupantOf(berthPos) is { } docked) docked.Trip.Undock(2.0);
+            Berths?.Remove(berthPos);
+            if (OccupantOf(berthPos) is { } docked) docked.Trip.LetGoAshore("voyage-no-berth", 2.0);
         }
 
         /// <summary>Reference-free API: sends a ship in open air to a world coordinate (keel Y, horizontal CoM X/Z) and bearing, or a berth block at that spot.</summary>
@@ -249,18 +256,23 @@ namespace HorizonsHulls
         }
 
         /// <summary>Reference-free API: sends a ship in open air to a specific mooring berth block.</summary>
-        public string[] GoToBerth(Guid shipId, BlockPos berthPos)
+        public string[] GoToBerth(Guid shipId, BlockPos berthPos, Goal goal = null)
         {
             var s = Get(shipId);
             if (s == null) return new[] { "error", "no-ship", "Ship not found." };
             if (berthPos == null || berthPos.dimension != 0)
                 return new[] { "error", "no-berth", "No mooring berth at that position." };
+            BlockFacing outward;
             if (sapi.World.BlockAccessor.GetChunkAtBlockPos(berthPos) == null)
-                return new[] { "error", "unloaded", "Destination berth chunk is not loaded." };
-            if (sapi.World.BlockAccessor.GetBlock(berthPos) is not BlockBerth bb)
-                return new[] { "error", "no-berth", "No mooring berth at that position." };
+            {
+                // Far away only the list of berths knows. Whether it still stands there shows when she gets near.
+                if (Berths?.TryGet(berthPos, out var known) != true) return new[] { "error", "unloaded", "Destination berth chunk is not loaded." };
+                outward = known.Outward;
+            }
+            else if (sapi.World.BlockAccessor.GetBlock(berthPos) is BlockBerth bb) outward = bb.Outward;
+            else return new[] { "error", "no-berth", "No mooring berth at that position." };
             if (OccupantOf(berthPos, shipId) != null) return new[] { "error", "berth-busy", "Destination berth is occupied." };
-            return s.Trip.StartVoyage(berthPos.ToVec3d(), double.NaN, berthPos, bb.Outward);
+            return s.Trip.StartVoyage(berthPos.ToVec3d(), double.NaN, berthPos, outward, goal);
         }
 
         /// <summary>Reference-free API: clamps a nearby slow ship into a berth block immediately.</summary>
@@ -289,7 +301,12 @@ namespace HorizonsHulls
             return new[] { "berthed", "DrawingIn" };
         }
 
-        public bool UndockShip(Guid shipId) => Get(shipId)?.Trip.Undock() == true;
+        public bool UndockShip(Guid shipId)
+        {
+            if (Get(shipId) is not { Berthed: true } s) return false;
+            s.Trip.LetGoAshore("voyage-released");
+            return true;
+        }
 
         public string[] StatusOf(Guid shipId) => Get(shipId) is { } s ? s.Trip.GetStatus() : new[] { "missing", "None", "0", "0", "0", "0", "0" };
 
@@ -317,6 +334,7 @@ namespace HorizonsHulls
                 ship.Trip.LetGoAt = null;
                 foreach (var p in api.World.GetPlayersAround(quay, 32, 32)) Tell(p as IServerPlayer, "berth-blocked");
             }
+            if (ship?.Trip.News is { } news) { ship.Trip.News = null; Announce(ship, news); }
         }
 
         void Tell(IServerPlayer p, string key, params object[] args) => p?.SendIngameError("horizonshulls-" + key, Lang.GetL(p.LanguageCode, "horizonshulls:" + key, args));
@@ -524,7 +542,7 @@ namespace HorizonsHulls
             else if (code.StartsWith("horizonshulls:capstan"))
             {
                 if (sneak) { LayUp(by, ship); return; }
-                if (ship.Berthed) { ship.Trip.Undock(); Tell(by, "berth-released"); Sound("effect/latch", at); return; }
+                if (ship.Berthed) { ship.Trip.LetGoAshore("voyage-released"); Tell(by, "berth-released"); Sound("effect/latch", at); return; }
                 if (ship.Anchored) ship.RaiseAnchor();
                 else if (!ship.DropAnchor(sapi.World.BlockAccessor, 32)) { Tell(by, "anchor-high"); return; }
                 Sound("effect/latch", at);
@@ -682,7 +700,7 @@ namespace HorizonsHulls
             var at = ship.Body.LocalToWorld(new Vec3d(ship.Helm.X + .5, ship.Helm.Y + .5, ship.Helm.Z + .5));
             bool manual = m.SetRudder || m.SetSteam || m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0 || m.FlapsStep != 0
                 || Math.Abs(m.CyclicPitch) > 0.05f || Math.Abs(m.CyclicRoll) > 0.05f || Math.Abs(m.Pedal) > 0.05f;
-            if (manual && ship.Trip.Running) { ship.Trip.CancelVoyage(); Bell(at); }
+            if (manual && ship.Trip.Running) { ship.Trip.HandBack(); Bell(at); }
             if (ship.Berthed && (m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0 || Math.Abs(m.CyclicPitch) > 0.05f || Math.Abs(m.CyclicRoll) > 0.05f)) { ship.Trip.Undock(); Sound("effect/latch", at); }
             ship.Row = Math.Sign(m.Row);
             ship.Back = m.Back;
@@ -740,7 +758,7 @@ namespace HorizonsHulls
             if (what != Holds.Speed && !ship.HasRudder && !ship.IsHelicopter) { Tell(by, "no-rudder"); return; }
             if (what != Holds.Heading && !ship.HasEngine && !ship.IsHelicopter) { Tell(by, "no-engine"); return; }
             if (what == Holds.Place && !ship.Flying) { Tell(by, "place-aloft"); return; }
-            if (ship.Trip.Running) ship.Trip.CancelVoyage();
+            ship.Trip.HandBack();
             if (ship.Berthed) ship.Trip.Undock();
             ship.Man.Hold(what);
             ship.Body.Wake();
@@ -902,6 +920,7 @@ namespace HorizonsHulls
         public void HandleBeaconConfig(IServerPlayer by, UpdateBeaconConfig m)
         {
             if (by == null || m == null || Beacons == null) return;
+            if (m.IsBerth) { NameBerth(by, m); return; }
             BlockEntityBeacon be = null;
             Ship aboardShip = null;
             BlockPos aboardCell = null;
@@ -1062,7 +1081,8 @@ namespace HorizonsHulls
                 HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom,
                 HasWings = ship.HasWings, HasFlaps = ship.HasFlaps, Flaps = (float)ship.Flaps,
                 CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f,
-                IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning
+                IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning,
+                Voyaging = ship.Trip.Running, VoyageTo = ship.Trip.Running ? Called(p, ship.Trip.Goal) : null, VoyageLeft = (float)ship.Trip.Left
             }, p);
         }
 

@@ -181,5 +181,9 @@ namespace HorizonsHulls
         [ProtoMember(73)] public bool HasSling;
         [ProtoMember(74)] public bool SlingAttached;
         [ProtoMember(75)] public bool VrsWarning;
+        /// <summary>She is on her way by herself, where to, and how far it still is.</summary>
+        [ProtoMember(76)] public bool Voyaging;
+        [ProtoMember(77)] public string VoyageTo;
+        [ProtoMember(78)] public float VoyageLeft;
     }
 }

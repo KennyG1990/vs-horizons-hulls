@@ -56,6 +56,14 @@ namespace HorizonsHulls
         /// <summary>How high her keel has been on this voyage while she could not get on, so that climbing counts as getting on.</summary>
         double highest = double.NegativeInfinity; bool anew;
         double bestDist = double.MaxValue;
+        /// <summary>The place the helmsman chose. Nothing when another mod sent her.</summary>
+        public Goal Goal { get; private set; }
+        /// <summary>So close is close enough. At a beacon she need not stop over the very spot.</summary>
+        double room;
+        /// <summary>What to tell those aboard about the voyage that has just ended, and where it went.</summary>
+        internal (string Key, Goal Goal)? News;
+        /// <summary>How far it still is.</summary>
+        public double Left => Running && TargetCenter != null ? FlatDist(ship.Body.Position, TargetCenter) : 0;
 
         public bool Running => State is VoyageState.Takeoff or VoyageState.Cruise or VoyageState.Approach or VoyageState.Berthing;
         public bool OnCooldown() => cooldown > 0;
@@ -204,9 +212,9 @@ namespace HorizonsHulls
         {
             if (originWorld == null || !double.IsFinite(originWorld.X) || !double.IsFinite(originWorld.Y) || !double.IsFinite(originWorld.Z) || !double.IsFinite(headingRad))
                 return false;
-            // Cancel any unrelated or stale voyage before clamping to a berth.
-            if (State != VoyageState.Berthing || (berthPos != null && !berthPos.Equals(TargetBerth)))
-                CancelVoyage();
+            // This may be where she was going. Any other voyage ends before she lies at a berth.
+            if (Running && berthPos != null && berthPos.Equals(TargetBerth)) { State = VoyageState.Berthing; SaveVoyageTag(); }
+            else if (State != VoyageState.Berthing || berthPos != null) CancelVoyage();
             ship.Man.Release(Holds.Heading | Holds.Speed | Holds.Place);
             if (ship.Anchored) ship.RaiseAnchor();
             ActiveBerth = true;
@@ -288,7 +296,7 @@ namespace HorizonsHulls
             {
                 State = VoyageState.Idle;
                 TargetBerth = null;
-                TargetOrigin = TargetCenter = null;
+                TargetOrigin = TargetCenter = null; Goal = null; room = 0;
                 ship.Body.SetTag(Ship.VoyageTag, null);
             }
             ship.Body.SetTag(Ship.BerthTag, null);
@@ -316,6 +324,7 @@ namespace HorizonsHulls
             TargetBerth = null;
             TargetOrigin = TargetCenter = null;
             ForgetLand();
+            Goal = null; room = 0;
             stallTimer = 0;
             noProgressTimer = 0;
             bestDist = double.MaxValue;
@@ -326,7 +335,7 @@ namespace HorizonsHulls
         // ------------------------------------------------------------ GoThere command
 
         /// <summary>Starts an open-air voyage to an exact destination pose (and optional berth block). Returns status tuple [kind, codeOrState, message].</summary>
-        public string[] StartVoyage(Vec3d destPos, double headingRad, BlockPos berthPos, BlockFacing berthOutward)
+        public string[] StartVoyage(Vec3d destPos, double headingRad, BlockPos berthPos, BlockFacing berthOutward, Goal goal = null, double closeEnough = 0)
         {
             if (destPos == null || !double.IsFinite(destPos.X) || !double.IsFinite(destPos.Y) || !double.IsFinite(destPos.Z)
                 || (berthPos == null ? !double.IsFinite(headingRad) : double.IsInfinity(headingRad)))
@@ -347,7 +356,7 @@ namespace HorizonsHulls
             // Already berthed at this exact destination?
             if (berthPos != null && ActiveBerth && Clamped && BerthOrigin.DistanceTo(orig) < 0.25 && Math.Abs(Ship.Wrap(BerthHeading - head)) < 0.05)
             {
-                State = VoyageState.Arrived;
+                State = VoyageState.Arrived; Goal = goal;
                 TargetBerth = berthPos.Copy(); TargetOrigin = orig; TargetCenter = center; TargetHeading = head; TargetKeelY = keelY;
                 return new[] { "arrived", "Berthed" };
             }
@@ -362,6 +371,8 @@ namespace HorizonsHulls
             TargetCenter = center;
             TargetHeading = head;
             TargetKeelY = keelY;
+            Goal = goal; room = closeEnough; News = null;
+            ship.Trim = 0; ship.Climb = 0;
             LastError = null;
             stallTimer = 0;
             noProgressTimer = 0;
@@ -382,7 +393,7 @@ namespace HorizonsHulls
                 SaveVoyageTag();
                 return new[] { "underway", "Berthing" };
             }
-            if (TargetBerth == null && dist < 4.0 && dy < 2.5 && ship.Body.LinearVelocity.Length() < 2.2)
+            if (TargetBerth == null && dist < Math.Max(4.0, room) && dy < 2.5 && ship.Body.LinearVelocity.Length() < 2.2)
             {
                 CompleteOpenAirArrival();
                 return new[] { "arrived", "Arrived" };
@@ -398,17 +409,18 @@ namespace HorizonsHulls
 
         void CompleteOpenAirArrival()
         {
-            State = VoyageState.Arrived;
+            State = VoyageState.Arrived; Tell("voyage-arrived");
             ship.Body.SetTag(Ship.VoyageTag, null);
             ship.Body.SetTag(KeepChunksTag, null);
-            ship.HoldHeight = TargetKeelY;
+            ship.HoldHeight = room > 0 ? Math.Max(TargetKeelY, ship.Body.Position.Y - ship.Keel) : TargetKeelY;
             ship.Throttle = 0;
             ship.Steer = 0;
             if (ship.HasSteersman && TargetCenter != null)
             {
                 ship.Man.Heading = null;
                 ship.Man.Speed = null;
-                ship.Man.Place = new Vec3d(TargetCenter.X, 0, TargetCenter.Z);
+                if (room > 0) ship.Man.Hold(Holds.Place);          // close enough is where she is, not where she might still go
+                else ship.Man.Place = new Vec3d(TargetCenter.X, 0, TargetCenter.Z);
             }
         }
 
@@ -440,7 +452,7 @@ namespace HorizonsHulls
         {
             if (cooldown > 0) cooldown = Math.Max(0, cooldown - dt);
             world = ba ?? world;
-            if (refused.Count > 0 && !ActiveBerth) refused.RemoveAll(q => FlatDist(ship.Body.Position, q.ToVec3d()) > CaptureDist + ship.Body.BoundingRadius + 4);
+            if (refused.Count > 0 && !ActiveBerth && ship.Man.Place == null) refused.RemoveAll(q => FlatDist(ship.Body.Position, q.ToVec3d()) > CaptureDist + ship.Body.BoundingRadius + 4);
             if (!ActiveBerth) return;
 
             // Detect berths broken/removed offline or across server restarts.
@@ -449,7 +461,7 @@ namespace HorizonsHulls
                 berthCheckTimer = 0;
                 if (ba.GetChunkAtBlockPos(BerthPos) != null && ba.GetBlock(BerthPos) is not BlockBerth)
                 {
-                    Undock(2.0);
+                    LetGoAshore("voyage-no-berth", 2.0);
                     return;
                 }
             }
@@ -475,7 +487,7 @@ namespace HorizonsHulls
                 SyncRopedBalloons(BerthOrigin, targetQ);
                 if (State == VoyageState.Berthing)
                 {
-                    State = VoyageState.Arrived;
+                    State = VoyageState.Arrived; Tell("voyage-arrived");
                     ship.Body.SetTag(Ship.VoyageTag, null);
                 }
                 return;
@@ -497,7 +509,7 @@ namespace HorizonsHulls
                 SaveBerthTag();
                 if (State == VoyageState.Berthing)
                 {
-                    State = VoyageState.Arrived;
+                    State = VoyageState.Arrived; Tell("voyage-arrived");
                     ship.Body.SetTag(Ship.VoyageTag, null);
                 }
                 return;
@@ -514,11 +526,11 @@ namespace HorizonsHulls
         public void StepVoyage(double dt, IBlockAccessor ba, System.Func<BlockPos, (bool Exists, bool Busy)> checkBerth = null)
         {
             if (!Running || ActiveBerth) return;
-            bool canVoyage = ship.Balloon || ship.HasRotors;
-            if (!canVoyage || (!ship.IsHelicopter && (!ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)))
+            bool canVoyage = ship.Balloon || ship.HasRotors, alone = Goal != null && !ship.HasSteersman;
+            if (!canVoyage || alone || (!ship.IsHelicopter && (!ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)))
             {
-                LastError = !canVoyage ? "cannot-fly" : (!ship.HasEngine || ship.MostThrust < 1) ? "no-engine" : "no-rudder";
-                CancelVoyage();
+                string why = !canVoyage ? "cannot-fly" : alone ? "no-steersman" : (!ship.HasEngine || ship.MostThrust < 1) ? "no-engine" : "no-rudder";
+                Tell("voyage-" + why); HandBack(); ship.Throttle = 0; ship.Steer = 0; LastError = why;
                 return;
             }
 
@@ -551,7 +563,7 @@ namespace HorizonsHulls
                 {
                     State = dist <= ApproachDist ? VoyageState.Approach : VoyageState.Cruise;
                     if (State == VoyageState.Approach) ship.Man.ResetDrive();
-                    stallTimer = 0; noProgressTimer = 0; bestDist = dist;
+                    stallTimer = noProgressTimer = Grace(dist, wind); bestDist = dist;
                     SaveVoyageTag();
                 }
                 return;
@@ -574,11 +586,8 @@ namespace HorizonsHulls
                     if (checkBerth != null) (exists, busy) = checkBerth(TargetBerth);
                     if (!exists || busy)
                     {
-                        LastError = !exists ? "no-berth" : "berth-busy";
-                        CancelVoyage();
-                        ship.HoldHeight = TargetKeelY;
-                        ship.Throttle = 0; ship.Steer = 0;
-                        if (ship.HasSteersman) ship.Man.Hold(Holds.Place);
+                        LastError = !exists ? "no-berth" : "berth-busy"; Tell("voyage-" + LastError);
+                        CancelVoyage(); StayHere(null);          // she may still be above a hill or a roof
                         return;
                     }
                 }
@@ -590,11 +599,8 @@ namespace HorizonsHulls
                     if (checkBerth != null) (exists, busy) = checkBerth(TargetBerth);
                     if (!exists || busy)
                     {
-                        LastError = !exists ? "no-berth" : "berth-busy";
-                        CancelVoyage();
-                        ship.HoldHeight = TargetKeelY;
-                        ship.Throttle = 0; ship.Steer = 0;
-                        if (ship.HasSteersman) ship.Man.Hold(Holds.Place);
+                        LastError = !exists ? "no-berth" : "berth-busy"; Tell("voyage-" + LastError);
+                        CancelVoyage(); StayHere(null);          // she may still be above a hill or a roof
                         return;
                     }
                     State = VoyageState.Berthing;
@@ -603,7 +609,7 @@ namespace HorizonsHulls
                     return;
                 }
             }
-            else if (dist < 4.5 + GameMath.Clamp(about / 15 - 2, 0, 8) && Math.Abs(dy) < 2.5 && speed < 2.2)          // near is good enough after a while, but not for a ship that something holds
+            else if (dist < Math.Max(room, 4.5 + GameMath.Clamp(about / 15 - 2, 0, 8)) && (Math.Abs(dy) < 2.5 || room > 0 && dy < 0 && Math.Abs(vel.Y) < .15 && TargetKeelY < Keel() - 1) && speed < 2.2)          // near is good enough after a while, but not for a ship that something holds
             {
                 CompleteOpenAirArrival();
                 return;
@@ -617,14 +623,14 @@ namespace HorizonsHulls
             if (dist < bestDist - 1.5 || Gains(keelY))          // climbing over a mountain is getting on too
             {
                 bestDist = Math.Min(bestDist, dist);
-                stallTimer = 0;
-                noProgressTimer = 0;
+                stallTimer = Math.Min(0, stallTimer);
+                noProgressTimer = Math.Min(0, noProgressTimer);
             }
             else
             {
                 noProgressTimer += dt;
                 if (dist <= 80.0 && closing > 0.25)
-                    stallTimer = Math.Max(0, stallTimer - 0.5 * dt);
+                    stallTimer = Math.Max(Math.Min(0, stallTimer), stallTimer - 0.5 * dt);
                 else
                     stallTimer += dt;
                 if (stallTimer >= StallTimeoutSec || noProgressTimer >= StallTimeoutSec * 2.0)
@@ -643,7 +649,7 @@ namespace HorizonsHulls
             {
                 // How she is steered changes, not how she is getting on: the wind may change it over and over.
                 if (State == VoyageState.Approach) ship.Man.ResetDrive();
-                stallTimer = 0;
+                stallTimer = Math.Min(0, stallTimer);
                 SaveVoyageTag();
             }
 
@@ -658,13 +664,51 @@ namespace HorizonsHulls
             ship.Man.FlyTo(dx, dz, Within(Math.Min(tooHigh, sight)), dt, n != null);
         }
 
+        void Tell(string key) { if (Goal != null) News = (key, Goal); }
+
+        /// <summary>The helmsman has changed their mind. She stops and stays where she is.</summary>
+        public void StopHere()
+        {
+            if (!Running) return;
+            var quay = BerthPos ?? TargetBerth;
+            HandBack(); StayHere(quay);
+        }
+
+        /// <summary>Somebody has taken the helm. She stays at the altitude she has now, not the one she was on her way to.</summary>
+        internal void HandBack()
+        {
+            if (!Running) return;
+            if (ActiveBerth) Undock();
+            CancelVoyage();
+            ship.HoldHeight = ship.Body.Position.Y - ship.Keel;
+        }
+
+        /// <summary>She is let go from the quay, or the quay is gone. When the lines were still drawing her in she stays where she is, or she would drift off with nobody at the helm.</summary>
+        internal void LetGoAshore(string why, double cooldownSec = 12.0)
+        {
+            bool drawnIn = Running; var quay = BerthPos;
+            if (drawnIn) Tell(why);
+            Undock(cooldownSec);
+            if (drawnIn) StayHere(quay);
+        }
+
+        /// <summary>The quay she was let go from does not take her again until she has been away.</summary>
+        void StayHere(BlockPos quay)
+        {
+            if (quay != null && !refused.Contains(quay)) refused.Add(quay);
+            ship.HoldHeight = ship.Body.Position.Y - ship.Keel;
+            ship.Throttle = 0; ship.Steer = 0;
+            if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place);
+        }
+
+        /// <summary>When she sets out close to the place, the wind first carries her away from it while she turns. For so long that is no sign that she does not get through.</summary>
+        static double Grace(double dist, Vec3d wind) => dist < 100 && wind.X * wind.X + wind.Z * wind.Z > 1 ? -StallTimeoutSec : 0;
+
         /// <summary>Something keeps her from getting on. She stays where she is.</summary>
         void Stall()
         {
-            CancelVoyage();
+            Tell("voyage-stalled"); CancelVoyage(); StayHere(null);
             LastError = "stalled";
-            ship.Throttle = 0; ship.Steer = 0;
-            if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place);
         }
 
         // ------------------------------------------------------------ persistence
@@ -727,7 +771,9 @@ namespace HorizonsHulls
                 TargetOrigin.Z.ToString("0.####", CultureInfo.InvariantCulture),
                 TargetHeading.ToString("0.#####", CultureInfo.InvariantCulture),
                 TargetKeelY.ToString("0.####", CultureInfo.InvariantCulture),
-                ((int)State).ToString(CultureInfo.InvariantCulture)
+                ((int)State).ToString(CultureInfo.InvariantCulture),
+                room.ToString("0.##", CultureInfo.InvariantCulture),
+                Goal == null ? "" : "=" + (Goal.Beacon == default ? "" : Goal.Beacon.ToString("N"))          // chosen at the helm. The name stays out: every client gets this
             });
             ship.Body.SetTag(Ship.VoyageTag, s);
         }
@@ -752,6 +798,8 @@ namespace HorizonsHulls
             TargetHeading = Ship.Wrap(hd);
             TargetCenter = ComForOrigin(TargetOrigin, TargetHeading);
             TargetKeelY = ky;
+            room = p.Length >= 12 && double.TryParse(p[10], NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && double.IsFinite(r) ? r : 0;
+            Goal = p.Length >= 12 && p[11].StartsWith('=') ? new Goal { Berth = TargetBerth?.Copy(), Beacon = Guid.TryParse(p[11].AsSpan(1), out var beacon) ? beacon : default } : null;
             if (p.Length >= 10 && int.TryParse(p[9], NumberStyles.Integer, CultureInfo.InvariantCulture, out int st)
                 && st is >= (int)VoyageState.Takeoff and <= (int)VoyageState.Berthing)
                 State = ActiveBerth ? VoyageState.Berthing : (VoyageState)st;

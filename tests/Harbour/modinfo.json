@@ -9,7 +9,7 @@
   ],
   "side": "Server",
   "dependencies": {
-    "game": "1.22.7",
+    "game": "1.22.8",
     "horizonshulls": "0.1.0-rc.9"
   }
 }
