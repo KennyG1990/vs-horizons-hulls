@@ -46,7 +46,7 @@ namespace HullsRobot
 
             foreach (var w in TakeOff(12)) yield return w; if (flown == null) yield break; Log($"she sets out from {(helm.Status.Berthed ? "her berth" : "the air")}");
             foreach (var w in OpenList()) yield return w; var list = helm.Destinations.Shown.Entries; int i = list.FindIndex(d => d.Name == "Market");
-            Check("the button at the helm shows the places", helm.Destinations.IsOpened() && i >= 0 && list.Any(d => d.Name == "Home"), $"{string.Join(", ", list.Select(d => $"{d.Name} {d.Bearing} {d.Distance}"))}"); foreach (var w in Shot("d2-destinations", true)) yield return w; if (i < 0) yield break;
+            Check("the button at the helm shows the places", helm.Destinations.IsOpened() && i >= 0 && list.Any(d => d.Name == "Home") != helm.Status.Berthed, $"{string.Join(", ", list.Select(d => $"{d.Name} {d.Bearing} {d.Distance}"))}"); foreach (var w in Shot("d2-destinations", true)) yield return w; if (i < 0) yield break;
             foreach (var w in Press(helm.Destinations, "go" + i)) yield return w; yield return 1.5; Check("a click sends her there", helm.Status.Voyaging && helm.Status.VoyageTo == "Market" && !helm.Destinations.IsOpened() && Hud().Contains("Market"), $"'{Hud()}'"); yield return 6; foreach (var w in Shot("d3-on-her-way", true)) yield return w;
             foreach (var w in OpenList()) yield return w; foreach (var w in Shot("d4-under-way-list", true)) yield return w; helm.Destinations.TryClose(); yield return .3;
 
