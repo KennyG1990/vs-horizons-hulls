@@ -1,0 +1,76 @@
+{
+ "textureWidth": 16,
+ "textureHeight": 16,
+ "textures": {
+  "oak": "game:block/wood/planks/oak1",
+  "pitch": "game:block/wood/planks/aged1",
+  "rope": "game:block/cloth/reedrope"
+ },
+ "elements": [
+  {
+   "name": "BoardA",
+   "from": [ 3.0, 5.5, 4.0 ],
+   "to": [ 13.0, 7.2, 7.6 ],
+   "faces": {
+    "north": { "texture": "#oak", "uv": [ 0, 0, 10, 2 ] },
+    "east": { "texture": "#oak", "uv": [ 0, 0, 4, 2 ] },
+    "south": { "texture": "#oak", "uv": [ 0, 0, 10, 2 ] },
+    "west": { "texture": "#oak", "uv": [ 0, 0, 4, 2 ] },
+    "up": { "texture": "#oak", "uv": [ 0, 0, 10, 4 ] },
+    "down": { "texture": "#oak", "uv": [ 0, 0, 10, 4 ] }
+   }
+  },
+  {
+   "name": "BoardB",
+   "from": [ 3.0, 5.5, 8.4 ],
+   "to": [ 13.0, 7.2, 12.0 ],
+   "faces": {
+    "north": { "texture": "#oak", "uv": [ 0, 4, 10, 6 ] },
+    "east": { "texture": "#oak", "uv": [ 0, 4, 4, 6 ] },
+    "south": { "texture": "#oak", "uv": [ 0, 4, 10, 6 ] },
+    "west": { "texture": "#oak", "uv": [ 0, 4, 4, 6 ] },
+    "up": { "texture": "#oak", "uv": [ 0, 4, 10, 8 ] },
+    "down": { "texture": "#oak", "uv": [ 0, 4, 10, 8 ] }
+   }
+  },
+  {
+   "name": "PitchLayer",
+   "from": [ 3.4, 7.2, 4.4 ],
+   "to": [ 12.6, 8.2, 11.6 ],
+   "faces": {
+    "north": { "texture": "#pitch", "uv": [ 0, 0, 9, 1 ] },
+    "east": { "texture": "#pitch", "uv": [ 0, 0, 7, 1 ] },
+    "south": { "texture": "#pitch", "uv": [ 0, 0, 9, 1 ] },
+    "west": { "texture": "#pitch", "uv": [ 0, 0, 7, 1 ] },
+    "up": { "texture": "#pitch", "uv": [ 0, 0, 9, 7 ] },
+    "down": { "texture": "#pitch", "uv": [ 0, 0, 9, 7 ] }
+   }
+  },
+  {
+   "name": "TieLeft",
+   "from": [ 5.0, 5.2, 3.8 ],
+   "to": [ 6.2, 8.5, 12.2 ],
+   "faces": {
+    "north": { "texture": "#rope", "uv": [ 0, 0, 2, 3 ] },
+    "east": { "texture": "#rope", "uv": [ 0, 0, 8, 3 ] },
+    "south": { "texture": "#rope", "uv": [ 0, 0, 2, 3 ] },
+    "west": { "texture": "#rope", "uv": [ 0, 0, 8, 3 ] },
+    "up": { "texture": "#rope", "uv": [ 0, 0, 2, 8 ] },
+    "down": { "texture": "#rope", "uv": [ 0, 0, 2, 8 ] }
+   }
+  },
+  {
+   "name": "TieRight",
+   "from": [ 9.8, 5.2, 3.8 ],
+   "to": [ 11.0, 8.5, 12.2 ],
+   "faces": {
+    "north": { "texture": "#rope", "uv": [ 0, 0, 2, 3 ] },
+    "east": { "texture": "#rope", "uv": [ 0, 0, 8, 3 ] },
+    "south": { "texture": "#rope", "uv": [ 0, 0, 2, 3 ] },
+    "west": { "texture": "#rope", "uv": [ 0, 0, 8, 3 ] },
+    "up": { "texture": "#rope", "uv": [ 0, 0, 2, 8 ] },
+    "down": { "texture": "#rope", "uv": [ 0, 0, 2, 8 ] }
+   }
+  }
+ ]
+}

@@ -31,6 +31,9 @@ Each letter group is one kind of ingredient for one crafting. Tools stay.
 | **Instrument board** | 1 | 1 brass plate, 8 boards, 2 brass nails and strips, 1 rusty gear | hammer, chisel | brass |
 | **Clockwork steersman** | 1 | 2 brass plates, 2 copper rods, 8 boards, 2 brass nails and strips, 2 rusty gears | hammer, chisel | brass |
 | **Steam engine** | 1 | 1 boiler, 4 iron plates, 4 iron rods, 1 brass plate, 1 wooden axle | hammer, chisel | iron and brass |
+| **Ballast & bilge pump** | 1 | 2 boards, 2 metal plates, 1 wooden axle, 2 nails and strips, 1 metal rod | hammer, saw | copper (up to steel) |
+| **Hull sheathing** (`sheet-copper`, `sheet-iron`, `sheet-steel`) | 6 | 1 metal plate, 2 matching nails and strips, 2 sticks | hammer, chisel | copper, iron, or steel |
+| **Hull pitch patch** | 2 | 3 boards, 2 flax twine, and 1 resin or 2 rendered fat | none | stone / copper |
 
 Axles, angled gears, the boiler and the stone anchor are the game's own.
 

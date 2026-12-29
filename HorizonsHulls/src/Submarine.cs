@@ -405,9 +405,19 @@ namespace HorizonsHulls
             return moved;
         }
 
-        /// <summary>Hand-cranking a ballast pump aboard: normal click pumps water OUT (lighten/surface), Sneak+click floods water IN (heavier/dive).</summary>
+        /// <summary>Hand-cranking a ballast/bilge pump aboard: normal click pumps flooded bilge or ballast water OUT; Sneak+click floods ballast IN.</summary>
         public double HandPump(bool floodIn)
         {
+            if (!floodIn && BilgeWater > 0.01)
+            {
+                double pumpedM3 = PumpBilge(0.60);
+                if (pumpedM3 > 1e-4)
+                {
+                    pumpWheelAngle = (pumpWheelAngle + 1.8) % (GameMath.TWOPI * 100);
+                    Body.SetSignal("pump", pumpWheelAngle);
+                    return -pumpedM3 * Air.Water;
+                }
+            }
             if (!HasBallast) return 0;
             double depth = Depth;
             double strokeKg = floodIn ? 600.0 * (1.0 + Math.Sqrt(depth) * 0.15) : 600.0 / (1.0 + depth / 30.0);

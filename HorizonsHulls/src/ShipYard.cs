@@ -30,7 +30,7 @@ namespace HorizonsHulls
 
         public override void Start(ICoreAPI api)
         {
-            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze)); api.RegisterItemClass("HorizonsHulls.Canvas", typeof(ItemCanvas)); api.RegisterItemClass("HorizonsHulls.Belt", typeof(ItemBelt)); api.RegisterItemClass("HorizonsHulls.Harness", typeof(ItemHarness));
+            api.RegisterItemClass("HorizonsHulls.Adze", typeof(ItemAdze)); api.RegisterItemClass("HorizonsHulls.Canvas", typeof(ItemCanvas)); api.RegisterItemClass("HorizonsHulls.Belt", typeof(ItemBelt)); api.RegisterItemClass("HorizonsHulls.Harness", typeof(ItemHarness)); api.RegisterItemClass("HorizonsHulls.PitchPatch", typeof(ItemPitchPatch));
             api.RegisterBlockClass("HorizonsHulls.ShipPart", typeof(BlockShipPart));
             api.RegisterBlockClass("HorizonsHulls.DriverSeat", typeof(BlockDriverSeat));
             api.RegisterBlockClass("HorizonsHulls.BoardingLadder", typeof(BlockBoardingLadder));
@@ -562,11 +562,42 @@ namespace HorizonsHulls
         void UseBallastPumpCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
         {
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
+            if (!sneak && ship.BilgeWater > 0.01)
+            {
+                double movedBilge = ship.HandPump(floodIn: false);
+                Sound(Math.Abs(movedBilge) > 1 ? "environment/splash" : "effect/latch", at);
+                Tell(by, "pump-bilge", (int)Math.Round(ship.BilgeWater * 1000.0));
+                if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+                return;
+            }
             if (!ship.HasBallast) { Tell(by, "pump-notank"); return; }
             double moved = ship.HandPump(floodIn: sneak);
             Sound(Math.Abs(moved) > 1 ? "environment/splash" : "effect/latch", at);
             Tell(by, sneak ? "pump-flooded" : "pump-pumped", (int)Math.Round(ship.BallastShare * 100));
             if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+        }
+
+        public bool UsePitchPatchAboard(IServerPlayer by, Guid bodyId, BlockPos cell, ItemSlot slot)
+        {
+            if (Rests(sapi) || by?.Entity == null || cell == null || slot == null || slot.Empty || slot.Itemstack?.Collectible is not ItemPitchPatch) return false;
+            if (Get(bodyId) is not { } ship) return false;
+            if (Away(by, ship, cell) > by.WorldData.PickingRange + 2.5) return false;
+            var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
+            if (!ship.TryPatchHull(cell, out int remaining, out bool wearOnly))
+            {
+                Tell(by, "pitchpatch-intact");
+                return false;
+            }
+            if (by.WorldData.CurrentGameMode != EnumGameMode.Creative)
+            {
+                slot.TakeOut(1);
+                slot.MarkDirty();
+            }
+            Sound("block/planks", at);
+            if (wearOnly) Tell(by, "pitchpatch-wear", (int)Math.Round((1.0 - ship.HullWear) * 100));
+            else if (remaining == 0) Tell(by, "pitchpatch-sealed");
+            else Tell(by, "pitchpatch-patched", remaining);
+            return true;
         }
 
         public void UseHatchAboard(IServerPlayer by, BlockPos livePos)
@@ -672,6 +703,12 @@ namespace HorizonsHulls
             foreach (var ship in ships.Values.ToList())
             {
                 if (ship.Lost.Count > 0 || ship.Broken.Count > 0 || ship.Breached.Count > 0) ship.Alarm.NotifyDamage(nowSec);
+                if (ship.LastBreachWorld is { } bAt)
+                {
+                    sapi.World.PlaySoundAt(new AssetLocation("game:sounds/block/planks"), bAt.X, bAt.Y, bAt.Z, null, true, 48);
+                    sapi.World.PlaySoundAt(new AssetLocation("game:sounds/environment/splash"), bAt.X, bAt.Y, bAt.Z, null, true, 32);
+                    ship.LastBreachWorld = null;
+                }
                 foreach (var (hub, blade, at, speed) in ship.Lost)
                 {
                     if (speed == null || blade.Count == 0)

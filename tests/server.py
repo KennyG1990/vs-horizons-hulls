@@ -55,6 +55,7 @@ def go(part, port):
     if part == "dftr": once(data, port, env, ["/robot dftrb"], "[robot] DONE", 80, out)
     if part == "cgor": once(data, port, env, ["/robot cgorb"], "[robot] DONE", 80, out)
     if part == "voyr": once(data, port, env, ["/robot voyrb"], "[robot] DONE", 160, out)
+    if part == "brchr": once(data, port, env, ["/robot brchrb"], "[robot] DONE", 80, out)
     if part == "rb": once(data, port, env, ["/robot rbb"], "[robot] DONE", 40, out)
     if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
@@ -69,6 +70,6 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "brch", "brchr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
         for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)

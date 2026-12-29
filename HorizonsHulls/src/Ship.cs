@@ -149,6 +149,7 @@ namespace HorizonsHulls
             if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
             if (!Trip.Running && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
             if (body.Tags.TryGetValue(NavTag, out var nv)) RestoreNavTag(nv);
+            if (body.Tags.TryGetValue(WearTag, out var wr)) RestoreWearTag(wr);
             if (Trip.ActiveBerth && Flying) PrepareZeroJoltRelease();
         }
 
@@ -441,6 +442,7 @@ namespace HorizonsHulls
             }
             Wind(dt, fwd);
             SubmarineStep(dt, api.World.BlockAccessor);
+            StepHullDamage(dt, api.World.BlockAccessor);
             Glide(dt, api.World.BlockAccessor);
             Anchor(dt);
 

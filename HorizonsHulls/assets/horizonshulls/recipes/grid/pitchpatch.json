@@ -1,0 +1,80 @@
+[
+ {
+  "ingredientPattern": "TRT,PPP",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "R": {
+    "type": "item",
+    "code": "game:resin"
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "pitchpatch",
+   "quantity": 2
+  }
+ },
+ {
+  "ingredientPattern": "TFT,PPP",
+  "width": 3,
+  "height": 2,
+  "ingredients": {
+   "T": {
+    "type": "item",
+    "code": "game:flaxtwine"
+   },
+   "F": {
+    "type": "item",
+    "code": "game:fat-rendered",
+    "quantity": 2
+   },
+   "P": {
+    "type": "item",
+    "code": "game:plank-*",
+    "allowedVariants": [
+     "oak",
+     "birch",
+     "maple",
+     "pine",
+     "acacia",
+     "kapok",
+     "baldcypress",
+     "larch",
+     "redwood",
+     "ebony",
+     "walnut",
+     "purpleheart"
+    ]
+   }
+  },
+  "output": {
+   "type": "item",
+   "code": "pitchpatch",
+   "quantity": 2
+  },
+  "recipeGroup": 1
+ }
+]
