@@ -22,7 +22,8 @@ namespace HorizonsHulls
         Damage = 8,
         NoticeHold = 9,
         Air = 10,
-        Crush = 11
+        Crush = 11,
+        Flood = 12
     }
 
     /// <summary>
@@ -219,6 +220,13 @@ namespace HorizonsHulls
                 else if (ship.CabinAir <= 0.25)
                     Consider(AlarmLevel.Caution, AlarmCause.Air, 0.70, 0, "alarm-air-caution");
             }
+
+            // 4c. Hull breach & bilge flooding alerts (#8)
+            double worstFlood = ship.WorstFloodShare;
+            if (worstFlood >= 0.45)
+                Consider(AlarmLevel.Danger, AlarmCause.Flood, 0.96, 0, "alarm-flood-danger");
+            else if (ship.TotalLeakArea > 0 || worstFlood >= 0.15)
+                Consider(AlarmLevel.Caution, AlarmCause.Flood, 0.82, 0, "alarm-flood-caution");
 
             // 5. System cautions & notices (anchor drag, failing hold, rotor shake, damage, hold dropped)
             if (ship.AnchorDragging)
