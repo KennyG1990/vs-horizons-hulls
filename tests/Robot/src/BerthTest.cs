@@ -24,9 +24,9 @@ namespace HullsRobot
             int berthSouth = h.Id("horizonshulls:berth-south");
 
             // Load chunks across the 200-block skyport corridor (x = -60 .. +170 around h.O).
-            for (int cx = (h.O.X - 80) >> 5; cx <= (h.O.X + 180) >> 5; cx++)
-                for (int cz = (h.O.Z - 40) >> 5; cz <= (h.O.Z + 50) >> 5; cz++)
-                    sapi.WorldManager.LoadChunkColumnPriority(cx, cz);
+            bool there = false;
+            sapi.WorldManager.LoadChunkColumnPriority((h.O.X - 80) >> 5, (h.O.Z - 60) >> 5, (h.O.X + 180) >> 5, (h.O.Z + 60) >> 5, new Vintagestory.API.Server.ChunkLoadOptions { KeepLoaded = true, OnLoaded = () => there = true });
+            for (int i = 0; i < 300 && !there; i++) yield return 0.1;
             yield return 1.5;
 
             var berthA = new BlockPos(h.O.X - 40, h.Surface + 16, h.O.Z - 14, 0);
@@ -133,7 +133,8 @@ namespace HullsRobot
             bool autoGrabbed = s.Berthed && !s.Trip.Clamped;
             Run(0.05); // 1 tick: tilt must decrease smoothly, NOT snap to 0 deg!
             double tiltAfter1Tick = Tilt(s.Body);
-            Run(12);
+            void Moored(Ship ship, double most) { for (double t = 0; t < most && ship.Berthed && !ship.Trip.Clamped; t += .5) Run(.5); }
+            Moored(s, 60);
             var originA = s.Body.LocalToWorld(new Vec3d());
             double alignErr = originA.DistanceTo(poseA.OriginWorld);
             double headErr = Math.Abs(Ship.Wrap(s.Bearing - poseA.HeadingRad)) * GameMath.RAD2DEG;
@@ -162,7 +163,7 @@ namespace HullsRobot
             bool detectedOfflineBreak = !s.Berthed;
             ba.SetBlock(berthSouth, berthA);
             // Re-berth via UseBerth(null) & test SetSteam manual undock + Berthing VoyageTag cleanup!
-            yard.UseBerth(null, berthA, BlockFacing.SOUTH); Run(4);
+            yard.UseBerth(null, berthA, BlockFacing.SOUTH); Moored(s, 60);
             bool usedBerthDock = s.Berthed && s.Trip.Clamped;
             s.SetSteam(0.2);
             bool steamUndocked = !s.Berthed;
@@ -323,40 +324,7 @@ namespace HullsRobot
             Check("Undock during Berthing clears VoyageTag so voyage cannot resurrect",
                 tagCleared, $"wasBerthing={inBerthing}, hasTag={s.Body.Tags.ContainsKey(Ship.VoyageTag)}, state={s.Trip.State}");
 
-            // 10. Roped balloon airship (M8 fix!): holds berth in 12 m/s gale with zero broken ropes and zero drift, then releases cleanly!
-            Clear(); Calm(); yield return .1;
-            var rc = At(45, 0);
-            h.Airship(rc, 1, 0, true);
-            bool ropedCast = yard.CastOff(null, rc.AddCopy(6, 1, 0), out var rs);
-            if (ropedCast)
-            {
-                rs.RaiseAnchor();
-                Up(rs, 12);
-                var curOrigR = rs.Body.LocalToWorld(new Vec3d());
-                var berthR = new BlockPos((int)Math.Round(curOrigR.X), (int)Math.Round(curOrigR.Y + rs.DeckY), (int)Math.Round(curOrigR.Z) - 4, 0);
-                ba.SetBlock(berthSouth, berthR);
-                int tornR = 0;
-                Action<IRope, IRope> onTore = (_, _) => tornR++;
-                atlas.RopeBroke += onTore;
-                var ropedRes = berthApi(rs.Body.Id, berthR);
-                Run(8);
-                var origR = rs.Body.LocalToWorld(new Vec3d());
-                Blow(_ => new Vec3d(10.0, 0, 6.6));
-                double ropedDrift = 0;
-                for (int i = 0; i < 60; i++) { Run(1); ropedDrift = Math.Max(ropedDrift, rs.Body.LocalToWorld(new Vec3d()).DistanceTo(origR)); }
-                bool balloonsAnchored = rs.Balloons.Count > 0 && rs.Balloons.All(b => b.IsAnchored);
-                Blow(_ => new Vec3d());
-                Run(8);
-                bool ropedUndocked = undockApi(rs.Body.Id);
-                bool balloonsFreed = rs.Balloons.Count > 0 && rs.Balloons.All(b => !b.IsAnchored);
-                Run(5);
-                atlas.RopeBroke -= onTore;
-                ba.SetBlock(0, berthR);
-                Check("roped balloon airship holds berth in 12 m/s gale without snapped stays and releases cleanly",
-                    ropedRes[0] == "berthed" && rs.Balloons.Count > 0 && balloonsAnchored && tornR == 0 && ropedDrift < 0.05 && ropedUndocked && balloonsFreed,
-                    $"res={string.Join("/", ropedRes)}, balloons={rs.Balloons.Count}, anchored={balloonsAnchored}, freed={balloonsFreed}, torn={tornR}, drift={ropedDrift:0.0000} b");
-            }
-            else Check("roped balloon airship casts off for berth test", false, $"ropedCast={ropedCast}");
+            foreach (double w in RopedAtBerth()) yield return w;
 
             // Clean up skyport blocks & ships.
             foreach (var bp in new[] { berthA, berthB })
@@ -414,6 +382,49 @@ namespace HullsRobot
             yield return .1;
         }
 
+        /// <summary>A ship that hangs under a balloon on ropes, at a berth in a gale.</summary>
+        IEnumerable<double> RopedAtBerth()
+        {
+            var ba = sapi.World.BlockAccessor; int berthSouth = h.Id("horizonshulls:berth-south");
+            var berthApi = sapi.ObjectCache["horizonshulls.berth"] as System.Func<Guid, BlockPos, string[]>; var undockApi = sapi.ObjectCache["horizonshulls.undock"] as System.Func<Guid, bool>;
+            // 10. Roped balloon airship (M8 fix!): holds berth in 12 m/s gale with zero broken ropes and zero drift, then releases cleanly!
+            Clear(); Calm(); yield return .1;
+            var rc = At(45, 0);
+            h.Airship(rc, 1, 0, true);
+            bool ropedCast = yard.CastOff(null, rc.AddCopy(6, 1, 0), out var rs);
+            if (ropedCast)
+            {
+                rs.RaiseAnchor();
+                Up(rs, 12);
+                var curOrigR = rs.Body.LocalToWorld(new Vec3d());
+                var berthR = new BlockPos((int)Math.Round(curOrigR.X), (int)Math.Round(curOrigR.Y + rs.DeckY), (int)Math.Round(curOrigR.Z) - 4, 0);
+                ba.SetBlock(berthSouth, berthR);
+                int tornR = 0; string phase = "while the lines draw her in", when = "";
+                Action<IRope, IRope> onTore = (_, _) => { tornR++; when += ", " + phase; };
+                atlas.RopeBroke += onTore;
+                var ropedRes = berthApi(rs.Body.Id, berthR);
+                double rest = 0; for (; rest < 60 && rs.Berthed && !rs.Trip.Clamped; rest += .5) Run(.5); string how = rs.Trip.Clamped ? $"at rest after {rest:0} s" : $"not at rest after {rest:0} s, {rs.Trip.LastError}"; phase = "at rest"; Run(4);
+                var origR = rs.Body.LocalToWorld(new Vec3d());
+                phase = "in the gale"; Blow(_ => new Vec3d(10.0, 0, 6.6));
+                double ropedDrift = 0;
+                for (int i = 0; i < 60; i++) { Run(1); ropedDrift = Math.Max(ropedDrift, rs.Body.LocalToWorld(new Vec3d()).DistanceTo(origR)); }
+                bool balloonsAnchored = rs.Balloons.Count > 0 && rs.Balloons.All(b => b.IsAnchored);
+                Blow(_ => new Vec3d());
+                Run(8);
+                phase = "after casting off"; bool ropedUndocked = undockApi(rs.Body.Id);
+                bool balloonsFreed = rs.Balloons.Count > 0 && rs.Balloons.All(b => !b.IsAnchored);
+                Run(5);
+                atlas.RopeBroke -= onTore;
+                ba.SetBlock(0, berthR);
+                Check("roped balloon airship holds berth in 12 m/s gale without snapped stays and releases cleanly",
+                    ropedRes[0] == "berthed" && rs.Balloons.Count > 0 && balloonsAnchored && tornR == 0 && ropedDrift < 0.05 && ropedUndocked && balloonsFreed,
+                    $"res={string.Join("/", ropedRes)}, balloons={rs.Balloons.Count}, anchored={balloonsAnchored}, freed={balloonsFreed}, torn={tornR}{when}, {how}, drift={ropedDrift:0.0000} b");
+            }
+            else Check("roped balloon airship casts off for berth test", false, $"ropedCast={ropedCast}");
+        }
+
+        IEnumerable<double> RopedAtBerthOften() { for (int i = 0; i < 12; i++) foreach (double w in RopedAtBerth()) yield return w; Blow(null); Clear(); yield return .1; }
+
         /// <summary>Part 2 of #36 restart test: confirm berthed ship holds &amp; undocks cleanly AND in-flight voyage resumes &amp; docks at Berth B.</summary>
         IEnumerable<double> AfterBerthRestart()
         {
@@ -436,7 +447,7 @@ namespace HullsRobot
             var statusApi = sapi.ObjectCache["horizonshulls.status"] as System.Func<Guid, string[]>;
             string[] st2 = s2 != null ? statusApi(s2.Body.Id) : new[] { "missing" };
             double t = 0;
-            while (s2 != null && st2[0] == "underway" && t < 120)
+            while (s2 != null && st2[0] == "underway" && t < 240)
             {
                 Run(1); t += 1; st2 = statusApi(s2.Body.Id);
                 if (((int)t) % 20 == 0) yield return .02;

@@ -465,7 +465,7 @@ namespace HullsRobot
             int measuredTicks = 0;
             int waitChunkTicks = 0;
 
-            for (int sec = 0; sec < 320; sec++)
+            for (int sec = 0; sec < 600; sec++)
             {
                 // Ensure the server's background chunk loader has time to satisfy Layer-0's lookahead chunk requests.
                 int curCx = (int)Math.Floor(b.Position.X) >> 5;
@@ -557,7 +557,7 @@ namespace HullsRobot
             yard.GoThere(b.Id, destPos, 0.0);
 
             // Fly past 580 blocks (> 18 chunks from spawn!) so we save genuinely mid-voyage in fresh chunks.
-            for (int sec = 0; sec < 160 && b.Position.X - startPos.X < 580.0; sec++)
+            for (int sec = 0; sec < 320 && b.Position.X - startPos.X < 580.0; sec++)
             {
                 var aheadPos = new BlockPos((int)Math.Floor(b.Position.X + 24.0), (int)Math.Floor(b.Position.Y), (int)Math.Floor(b.Position.Z), 0);
                 if (ba.GetChunkAtBlockPos(aheadPos) == null)

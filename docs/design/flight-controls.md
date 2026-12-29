@@ -1,6 +1,6 @@
 # Controls that stay put, and holds
 
-Requested on 2026-12-24, after flying the airship. Built on 2026-12-25, except nose and heel trim. The feel is still to be tuned in flight.
+Built on 2026-12-25, except nose and heel trim. The feel is still to be tuned in flight.
 
 **Goal:** set the ship up, take your hands off, walk about on deck, and it keeps doing what you set.
 
@@ -33,6 +33,15 @@ Letting go of the helm changes nothing either.
 - To stay over a spot in wind the ship first has to turn into it. While it does, it drifts off (5 to 20 blocks in a breeze, 20 to 40 in half a gale) and is back within about a minute.
 - In light air it turns on the spot, ahead and astern by turns, as captains do in a harbour, and then holds on with 2 to 6 percent of steam. The numbers for that come from [tools/hover.py](../../tools/hover.py), a small copy of the ship's sideways motion.
 - For staying over a spot there is also the anchor, on up to 32 blocks of rope.
+
+## Voyages
+
+The steersman can also fly the ship to a berth or to an open place.
+
+- **Finding the way.** Hardly anything slows an airship down but its own engines, and the rudder works only in the stream of the propellers. So it is not steered at its target. The clockwork works out which way the ship has to be pushed to get there and to stop there, lays the bow near that line, and pushes ahead or astern along it. What pushes the ship besides its propellers it learns on the way. The numbers come from [tools/pilotage.py](../../tools/pilotage.py).
+- **Land on the way.** The ship looks ahead for land, trees and buildings, at full speed up to 360 blocks, and climbs over them. It never goes faster than it can stop within what it sees, so it waits in front of a ridge until it is high enough. Land that is not loaded yet is loaded as it comes near. Under a roof it stays below the roof when it fits. To a berth under a roof it comes from the side, low enough to fit in.
+- **At a quay** it comes to the open side, going round the quay or over it when it comes from behind. When it keeps going round in calm air without coming in, it stops after three minutes and tries again. The lines reach 22 blocks. They pull and turn the ship, with a force that holds a balloon in a storm but does not go through a wall. When something is in the way for 15 seconds, the lines are let go and the players nearby are told.
+- **At an open place** it stops within 4 or 5 blocks. When it keeps moving about close to it, up to 12 blocks are good enough after a while. In calm air that happens most: nothing slows a sideways drift then.
 
 **Switching them:** at the helm, F opens a small window of icons, the way it does for the game's own rope and chisel. No typed commands.
 

@@ -15,10 +15,10 @@ namespace HullsRobot
     public sealed partial class Robot
     {
         /// <summary>Fits 2 wide Huey/Bell-style carved blades (chord 0.875 b, radius 6.5 b, solidity 0.086) onto a swashplate rotor hub.</summary>
-        HubEntity FitMainRotor(ISubGridBody b, int x, int y, int z, double hand)
+        HubEntity FitMainRotor(ISubGridBody b, int x, int y, int z, double hand, double bow = 1)
         {
             var on = atlas.LivePos(b.Id, x, y, z);
-            for (int k = 0; k < 4; k += 2) Board(on, BlockFacing.UP, k, 6, 14, 1, 3, Math.Sign(hand == 0 ? 1 : hand), 2, 1);
+            for (int k = 0; k < 4; k += 2) Board(on, BlockFacing.UP, k, 6, 14, 1, 3, Math.Sign(hand == 0 ? 1 : hand), 2, bow);
             var hub = sapi.World.BlockAccessor.GetBlockEntity(on) as HubEntity;
             hub?.Fit(null);
             return hub;
@@ -76,7 +76,7 @@ namespace HullsRobot
         }
 
         /// <summary>Builds a twin-rotor counter-rotating tandem CH-47 Chinook with elevated aft pylon, revgear, twin engines + clutches, and zero tail rotor.</summary>
-        Ship BuildChinookHeli(Vec3d pos, bool withSling = true, bool sameDirection = false)
+        Ship BuildChinookHeli(Vec3d pos, bool withSling = true, bool sameDirection = false, double bow = 1)
         {
             var b = atlas.CreateBody("heli-chinook", pos);
             for (int x = -5; x <= 5; x++)
@@ -120,7 +120,7 @@ namespace HullsRobot
             if (sh != null)
             {
                 foreach (var (at, _, hand) in sh.Rotors.ToList())
-                    if (sh.SwashHubs.Contains(at)) FitMainRotor(b, at.X, at.Y, at.Z, hand);
+                    if (sh.SwashHubs.Contains(at)) FitMainRotor(b, at.X, at.Y, at.Z, hand, bow);
             }
             Run(0.15);
             return ship;
@@ -460,7 +460,7 @@ namespace HullsRobot
             {
                 var heli = BuildSingleRotorHeli(new Vec3d(h.O.X + 60, groundY + 35, h.O.Z + 45));
                 heli.Body.IsAnchored = true;
-                heli.ManualCollectiveOverride = 0.24; // realistic hover collective (~6.5 kN, vh ~4.5 m/s)
+                heli.ManualCollectiveOverride = 0.15; // what these blades hover at (~7.5 kN); steeper than .2 they stall, and faster air past them then costs lift
                 Run(6.5); // settle at 100% governor RPM before baseline OGE hover measurement
                 var hr = heli.SwashRotors[0];
                 double tHoverOge = hr.LastThrust;
@@ -549,7 +549,7 @@ namespace HullsRobot
 
             // 8. Belly Sling Hook (`slinghook`): refuses anchored ships, roped balloons, & foreign claims; re-hooks immediately after snapped sling; airlifts ~640 kg cargo A->B!
             {
-                var ch = BuildChinookHeli(new Vec3d(h.O.X + 40, groundY + 8.0, h.O.Z + 45), withSling: true);
+                var ch = BuildChinookHeli(new Vec3d(h.O.X + 40, groundY + 8.0, h.O.Z + 45), withSling: true, bow: 2);   // blades that are curved more lift a quarter more before they stall
                 // Safety negative checks: capstan-anchored ship & roped balloon directly below must NEVER be snatched!
                 var anchoredDummy = atlas.CreateBody("anchored-dummy", new Vec3d(h.O.X + 40, groundY + 1.5, h.O.Z + 45));
                 anchoredDummy.SetBlock(0, 0, 0, "game:planks-kapok-ud");
@@ -806,6 +806,10 @@ namespace HullsRobot
             var ba = sapi.World.BlockAccessor;
             int groundY = ba.GetTerrainMapheightAt(At(60, 45));
 
+            // In land that is not loaded a ship is held still, and its rotor stops.
+            bool there = false; sapi.WorldManager.LoadChunkColumnPriority((h.O.X - 10) >> 5, (h.O.Z - 70) >> 5, (h.O.X + 150) >> 5, (h.O.Z + 70) >> 5, new Vintagestory.API.Server.ChunkLoadOptions { KeepLoaded = true, OnLoaded = () => there = true });
+            for (int i = 0; i < 600 && !there; i++) yield return .1;
+
             var fleet = new List<Ship>(20);
             for (int i = 0; i < 20; i++)
             {
@@ -837,11 +841,11 @@ namespace HullsRobot
             double trimMean = times.Skip(10).Take(100).Average();
             double median = times[times.Count / 2];
             double p90 = times[(int)(times.Count * 0.90)];
-            bool allFinite = fleet.All(s => double.IsFinite(s.Body.Position.X) && double.IsFinite(s.Body.Position.Y) && double.IsFinite(s.HeliRpmFrac) && s.HeliRpmFrac > 0.5);
+            bool allFinite = fleet.All(s => double.IsFinite(s.Body.Position.X) && double.IsFinite(s.Body.Position.Y) && double.IsFinite(s.HeliRpmFrac)); var slowest = fleet.OrderBy(s => s.HeliRpmFrac).First();
 
             Check("20 simultaneous flying helicopters (flapping + gyro + tail rotors + governor) stay strictly < 0.50 ms/tick",
-                fleet.Count == 20 && allFinite && trimMean < 0.50,
-                $"fleet=20, trimMean={trimMean:0.000}ms/tick ({trimMean / 20:0.000}ms/heli), med={median:0.000}ms, p90={p90:0.000}ms, allFinite={allFinite}");
+                fleet.Count == 20 && allFinite && slowest.HeliRpmFrac > .5 && trimMean < 0.50,
+                $"fleet=20, trimMean={trimMean:0.000}ms/tick ({trimMean / 20:0.000}ms/heli), med={median:0.000}ms, p90={p90:0.000}ms, allFinite={allFinite}, slowest rotor {slowest.HeliRpmFrac:0%} (number {fleet.IndexOf(slowest)}, {fleet.Count(s => s.HeliRpmFrac <= .5)} below half), {slowest.Body.BlockCount} of {fleet.Max(s => s.Body.BlockCount)} blocks, {slowest.SwashRotors.Sum(r => r.BladeCount)} blades, {(slowest.Body.OnGround ? "on the ground" : "in the air")}");
             Clear(); yield return 0.1;
         }
 

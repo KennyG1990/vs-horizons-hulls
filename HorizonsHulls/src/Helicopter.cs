@@ -39,8 +39,7 @@ namespace HorizonsHulls
         const double MaxCyclicRad = 18.0 * GameMath.DEG2RAD;
         const double MinCollectiveRad = -0.035; // -2.0 deg (autorotation spin-up)
         const double MaxCollectiveRad = 0.42;   // +24.0 deg (max climb / high-altitude / autorotation flare)
-        const double BladeLiftSlope = 5.7;      // 3D finite-aspect-ratio lift slope (1/rad)
-        const double BladeCd0 = 0.012;          // profile drag coefficient
+        const double BladeLiftSlope = 5.7;      // for how fast the disc follows (Lock number) only: what the blades lift comes from their sections
         const double SteamThermalEff = 0.12;    // compact wood-fired aircraft boiler + reciprocating steam thermal efficiency (~12%)
 
         /// <summary>Precomputed O(1) flapping/Lock/inertia constants and live TPP state for one swashplate hub.</summary>
@@ -54,6 +53,9 @@ namespace HorizonsHulls
             // Precomputed once per HubEntity.Version change (0 per-blade loops in flight)
             public double Radius, Area, Inertia, BladeInertia, AvgChord, Solidity, LockNumber, NominalTipSpeed, NominalOmega;
             public int BladeCount;
+            /// <summary>The blades as they were carved, and the collective at which they push hardest just now. Zero: not looked for yet.</summary>
+            public RotorShape Shape;
+            public double BestPitch;
             // Body-frame offsets relative to CoM
             public double ForeOffset, SideOffset, UpOffset;
             // Live Tip-Path-Plane (TPP) scalar state (rad)
@@ -75,6 +77,9 @@ namespace HorizonsHulls
 
         readonly List<HeliRotor> heliSwash = new();
         readonly List<HeliTail> heliTails = new();
+        static double TailArm(HeliTail t) => Math.Max(1.5, Math.Abs(t.LeverArm));
+        /// <summary>How far the blades of the propellers on a rotor's shaft are turned to push ahead, from -1 to 1.</summary>
+        double heliBite;
         readonly List<BlockPos> slingCells = new();
         readonly HashSet<(int X, int Y, int Z)> disabledEngines = new();
         readonly Dictionary<string, double> heliGovInts = new();
@@ -257,7 +262,7 @@ namespace HorizonsHulls
         /// <summary>Precomputes blade-element flapping, solidity, inertia, and Lock number ONCE per HubEntity.Version change.</summary>
         static void SyncRotorSpec(HeliRotor hr, HubEntity hub)
         {
-            if (hub?.Shape is not { Radius: > 0 } s) { hr.Radius = 0; hr.SpecVersion = -1; return; }
+            if (hub?.Shape is not { Radius: > 0 } s) { hr.Radius = 0; hr.SpecVersion = -1; hr.Shape = null; return; }
             if (hr.SpecVersion == hub.Version && hr.Radius > 0) return;
             hr.SpecVersion = hub.Version;
             hr.Radius = s.Radius;
@@ -281,35 +286,111 @@ namespace HorizonsHulls
             hr.BladeInertia = Math.Max(20.0, hr.Inertia / hr.BladeCount);
             double lockRaw = 1.225 * BladeLiftSlope * hr.AvgChord * Math.Pow(hr.Radius, 4.0) / Math.Max(10.0, hr.BladeInertia);
             hr.LockNumber = GameMath.Clamp(lockRaw, 4.5, 9.5);
-            hr.NominalTipSpeed = GameMath.Clamp(38.0 + 4.5 * hr.Radius, 50.0, 74.0);
+            hr.NominalTipSpeed = TipSpeedOf(hr.Radius);
             hr.NominalOmega = hr.NominalTipSpeed / Math.Max(1.0, hr.Radius);
+            hr.Shape = s;
+            hr.BestPitch = 0;
         }
 
-        /// <summary>Computes momentum-theory static OGE hover capacity (kg) for a swashhub lifting shaft.</summary>
+        static double TipSpeedOf(double radius) => GameMath.Clamp(38.0 + 4.5 * radius, 50.0, 74.0);
+
+        /// <summary>
+        /// The collective at which a rotor pushes hardest while the air comes past it so fast from the side and from above. Beyond it the blades stall.
+        /// The faster the air from the side, the less of it the rotor has to draw down itself, and the sooner that is.
+        /// It is followed in small steps from where it was, because every state of a rotor costs a quarter of a millisecond the first time.
+        /// </summary>
+        static double FollowBestPitch(HeliRotor hr, double w, double through, double across, double rho)
+        {
+            const double step = 0.025;
+            double T(double p) => hr.Shape.At(w, through, across, rho, p).Thrust;
+            bool fresh = hr.BestPitch <= 0;
+            double at = fresh ? 0.05 : hr.BestPitch, here = T(at);
+            for (int i = 0; i < (fresh ? 16 : 1); i++)
+            {
+                double up = Math.Min(MaxCollectiveRad, at + step), down = Math.Max(0.05, at - step), more;
+                if (up > at && (more = T(up)) > here) (at, here) = (up, more);
+                else if (!fresh && down < at && (more = T(down)) > here) (at, here) = (down, more);
+                else break;
+            }
+            return hr.BestPitch = at;
+        }
+
+        /// <summary>How fast a rotor turns now, or two thirds of what its governor wants while it is still coming up to speed.</summary>
+        double Turns(HeliRotor hr)
+        {
+            shafts.TryGetValue(hr.ShaftKey, out var st);
+            return Math.Max(0.65 * GameMath.Clamp(hr.NominalOmega / Math.Max(0.05, Math.Abs(hr.Hand)), 8.0, Fastest * 0.92), Math.Abs(st.Speed)) * hr.Hand;
+        }
+
+        /// <summary>The collective at which the first of the rotors would stall, with the air coming past them like this. No hand on the lever goes beyond it.</summary>
+        double CollectiveStop(double through, double across, double rho)
+        {
+            double most = MaxCollectiveRad;
+            for (int i = 0; i < heliSwash.Count; i++) if (heliSwash[i].Shape != null) most = Math.Min(most, FollowBestPitch(heliSwash[i], Turns(heliSwash[i]), through, across, rho));
+            return most;
+        }
+
+        /// <summary>The collective at which all the rotors together push that hard at their speed of this moment, with the air coming past them like this.</summary>
+        double CollectiveFor(double newtons, double through, double across, double rho, double most)
+        {
+            double lo = 0.0, hi = most;
+            for (int it = 0; it < 10; it++)
+            {
+                double mid = 0.5 * (lo + hi), sum = 0;
+                for (int i = 0; i < heliSwash.Count; i++)
+                    if (heliSwash[i].Shape is { } s) sum += Up(heliSwash[i].Side) * s.At(Turns(heliSwash[i]), through, across, rho, mid).Thrust;
+                if (sum < newtons) lo = mid; else hi = mid;
+            }
+            return 0.5 * (lo + hi);
+        }
+
+        /// <summary>A hub that hangs under the hull pushes down.</summary>
+        static double Up(BlockFacing side) => side == BlockFacing.UP ? 1 : -1;
+
+        /// <summary>What the rotors on a shaft can carry at a standstill, in kilograms: their own blades at the collective that lifts most with the power there is, after what plain hubs on the same shaft take. A propeller there takes only what is left.</summary>
         public static IEnumerable<(BlockPos At, double Kg)> HeliCarriers(Shafts.Shaft shaft, System.Func<BlockPos, HubEntity> hubFn, double density)
         {
-            double totalArea = 0;
-            var list = new List<(BlockPos At, double Area, double R)>();
+            var list = new List<(BlockPos At, RotorShape Shape, double Hand, double Up)>();
+            double turns = 0;
             for (int i = 0; i < shaft.Rotors.Count; i++)
             {
                 var r = shaft.Rotors[i];
                 if (!shaft.SwashHubs.Contains(r.At) || !r.Side.IsVertical) continue;
-                var s = hubFn(r.At)?.Shape;
-                if (s is not { Radius: > 0 }) continue;
-                list.Add((r.At, s.Area, s.Radius));
-                totalArea += s.Area;
+                if (hubFn(r.At)?.Shape is not { Radius: > 0 } s) continue;
+                list.Add((r.At, s, r.Hand, Up(r.Side)));
+                turns += TipSpeedOf(s.Radius) / Math.Max(1.0, s.Radius) / Math.Max(0.05, Math.Abs(r.Hand));
             }
-            if (list.Count == 0 || shaft.Engines.Count == 0 || totalArea <= 0) yield break;
+            if (list.Count == 0 || shaft.Engines.Count == 0) yield break;
+            double w = GameMath.Clamp(turns / list.Count, 8.0, Fastest * 0.92), rho = Math.Max(0.15, density);
             double tailReserve = shaft.TailHubs.Count > 0 ? 0.90 : 1.0;
             double gearLoss = Math.Max(0.84, 1.0 - 0.015 * shaft.Gears);
-            double pAvail = EnginePower * shaft.Engines.Count * tailReserve * gearLoss;
-            const double figureOfMerit = 0.78;
-            double tMaxTotal = Math.Pow(figureOfMerit * pAvail * Math.Sqrt(2.0 * Math.Max(0.2, density) * totalArea), 2.0 / 3.0);
-            for (int i = 0; i < list.Count; i++)
+            double pAvail = shaft.Paces.Sum(p => p * Math.Min(EngineTorque, EnginePower / Math.Max(1.0, w * p))) * w * tailReserve * gearLoss;
+            foreach (var r in shaft.Rotors)
             {
-                double share = list[i].Area / totalArea;
-                yield return (list[i].At, (tMaxTotal * share) / G);
+                if ((r.Side.IsVertical ? shaft.SwashHubs : shaft.TailHubs).Contains(r.At) || hubFn(r.At)?.Shape is not { Radius: > 0 } s) continue;
+                var (push, torque) = s.At(w * r.Hand, 0, 0, rho);
+                pAvail -= Math.Abs(torque * w * r.Hand);
+                if (r.Side.IsVertical) yield return (r.At, Up(r.Side) * push / G);
             }
+            pAvail = Math.Max(0, pAvail);
+            (double Thrust, double Power) All(double pitch)
+            {
+                double t = 0, p = 0;
+                foreach (var (_, s, hand, up) in list) { var (push, torque) = s.At(w * hand, 0, 0, rho, pitch); t += up * push; p += Math.Abs(torque * w * hand); }
+                return (t, p);
+            }
+            double best = 0, most = 0, last = 0;
+            var was = All(0);
+            for (double pitch = 0.02; pitch <= MaxCollectiveRad + 1e-9; pitch += 0.02)
+            {
+                var now = All(pitch);
+                double part = now.Power <= pAvail ? 1 : was.Power >= pAvail ? 0 : (pAvail - was.Power) / (now.Power - was.Power);
+                double thrust = was.Thrust + (now.Thrust - was.Thrust) * part;
+                if (thrust > most) (most, best) = (thrust, last + (pitch - last) * part);
+                if (part < 1) break;
+                was = now; last = pitch;
+            }
+            foreach (var (at, s, hand, up) in list) yield return (at, up * Math.Max(0, s.At(w * hand, 0, 0, rho, best).Thrust) / G);
         }
 
         /// <summary>Diagnostic summary of helicopter layout &amp; torque balance for Pre-Flight Overview.</summary>
@@ -376,8 +457,7 @@ namespace HorizonsHulls
             double minHullI = Math.Max(50.0, Math.Min(iDiag.X, Math.Min(iDiag.Y, iDiag.Z)));
             heliMaxGyroPerRotor = 0.40 * minHullI * Math.Max(0.1, heliOmegaW.Length()) / Math.Max(dt, 0.02);
 
-            // Sync all swashhub specs and sum combined disc area & average speed ratio across ALL helicopter shafts
-            double totalDiscArea = 0, avgSolidity = 0, avgVtipNom = 0, speedRatioSum = 0;
+            // Sync all swashhub specs and where they sit across ALL helicopter shafts
             int totalActive = 0;
             double minFore = double.MaxValue, maxFore = double.MinValue;
             for (int i = 0; i < heliSwash.Count; i++)
@@ -387,20 +467,11 @@ namespace HorizonsHulls
                 SyncRotorSpec(hr, m.Hub);
                 if (hr.Radius <= 0) continue;
                 totalActive++;
-                totalDiscArea += hr.Area;
-                avgSolidity += hr.Solidity;
-                avgVtipNom += hr.NominalTipSpeed;
                 if (hr.ForeOffset < minFore) minFore = hr.ForeOffset;
                 if (hr.ForeOffset > maxFore) maxFore = hr.ForeOffset;
-                shafts.TryGetValue(hr.ShaftKey, out var shSt);
-                double nomShaft = GameMath.Clamp(hr.NominalOmega / Math.Max(0.05, Math.Abs(hr.Hand)), 8.0, Fastest * 0.92);
-                speedRatioSum += Math.Abs(shSt.Speed) / Math.Max(1.0, nomShaft);
             }
             if (totalActive > 0)
             {
-                avgSolidity /= totalActive;
-                avgVtipNom /= totalActive;
-                speedRatioSum /= totalActive;
                 heliMidFore = 0.5 * (minFore + maxFore);
                 heliHalfForeSpan = Math.Max(1.0, 0.5 * (maxFore - minFore));
             }
@@ -447,6 +518,10 @@ namespace HorizonsHulls
             }
             else AutoRoll = 0;
 
+            // A propeller on the shaft of a rotor turns as fast as the rotor needs, whatever the ship is to do. So its blades are turned in their roots, and the stick that lowers the nose also sets how hard it pushes.
+            double stick = Trip.ActiveBerth || !Flying ? 0 : GameMath.Clamp(cmdPitch + (HeliManual && !Trip.Running && Man.On == Holds.None ? TrimPitch : 0), -1, 1);
+            heliBite += GameMath.Clamp(Math.Sign(stick) * Math.Max(0, Math.Abs(stick) - 0.15) / 0.85 - heliBite, -1.2 * dt, 1.2 * dt);
+
             if (HeliManual && !Trip.ActiveBerth && !Trip.Running && Man.On == Holds.None)
             {
                 heliEffPitchCmd = GameMath.Clamp(cmdPitch + TrimPitch, -1.0, 1.0);
@@ -457,6 +532,13 @@ namespace HorizonsHulls
                 // Bell/Hiller stabilizer-bar attitude assist: hold commanded pitch/roll attitude cleanly (16.5 deg cruise pitch balances speed vs disc inflow), damp rates, and trim out CoM/sling offsets.
                 double wantPitch = -cmdPitch * (16.5 * GameMath.DEG2RAD);
                 double wantRoll = cmdRoll * (14.0 * GameMath.DEG2RAD);
+                // The tail rotor does not only hold the nose, it also pushes the whole ship sideways. As a pilot would, she leans a little against that. At a berth the lines hold her, and she has to lie level.
+                if (Flying && !Body.OnGround && !Trip.ActiveBerth)
+                {
+                    double push = 0;
+                    for (int i = 0; i < heliTails.Count; i++) push += heliTails[i].LastThrust;
+                    wantRoll -= GameMath.Clamp(Math.Atan2(push, Mass * G), -0.2, 0.2);
+                }
                 double pErr = wantPitch - pitchRad;
                 double rErr = wantRoll - rollRad;
                 if (Flying && !Body.OnGround)
@@ -475,13 +557,16 @@ namespace HorizonsHulls
 
             // Collective pitch scheduling (runs once per tick across full combined disc area)
             bool onGround = Body.OnGround || Body.SubmergedBlocks > 2;
+            var airV = Body.LinearVelocity - Body.Wind;
+            double along = airV.X * heliUpW.X + airV.Y * heliUpW.Y + airV.Z * heliUpW.Z, past = Math.Sqrt(Math.Max(0.0, airV.LengthSq() - along * along)), axialIn = Math.Max(0.0, along);
+            double stop = double.IsNaN(ManualCollectiveOverride) && (Flying || powerOff) ? CollectiveStop(powerOff ? along : 0.75 * axialIn, past, rho) : MaxCollectiveRad;
             if (!double.IsNaN(ManualCollectiveOverride))
             {
                 HeliCollective = GameMath.Clamp(ManualCollectiveOverride, MinCollectiveRad, MaxCollectiveRad);
             }
             else if (powerOff)
             {
-                double targetCol = Climb < 0 ? 0.005 : Climb > 0 ? MaxCollectiveRad : 0.04;
+                double targetCol = Climb < 0 ? 0.005 : Climb > 0 ? stop : 0.04;
                 HeliCollective += GameMath.Clamp(targetCol - HeliCollective, -1.35 * dt, 1.35 * dt);
             }
             else if (!Flying)
@@ -491,8 +576,7 @@ namespace HorizonsHulls
             }
             else if (HeliManual && !Trip.ActiveBerth && !Trip.Running)
             {
-                if (Climb != 0) HeliCollective = GameMath.Clamp(HeliCollective + Climb * 0.14 * dt, MinCollectiveRad, MaxCollectiveRad);
-                else if (Math.Abs(Trim) > 0.01) HeliCollective = GameMath.Clamp(HeliCollective + Trim * 0.06 * dt, MinCollectiveRad, MaxCollectiveRad);
+                HeliCollective = GameMath.Clamp(HeliCollective + (Climb != 0 ? Climb * 0.14 : Math.Abs(Trim) > 0.01 ? Trim * 0.06 : 0) * dt, MinCollectiveRad, stop);
                 // Clean ground engine shutoff in Full Manual mode when holding collective down on the ground
                 landing = (Climb < 0 || Trim < 0) && onGround && HeliCollective <= 0.02 ? landing + dt : 0;
                 if (landing > 0.6) { SetFlying(false); Trim = 0; heliAltHold = double.NaN; }
@@ -505,7 +589,7 @@ namespace HorizonsHulls
                 double wantVy;
                 if (Trip.ActiveBerth)
                 {
-                    wantVy = GameMath.Clamp((heliAltHold - y) * 0.8, -1.5, 1.5);
+                    wantVy = vy;          // the lines raise and lower her, and the rotor only carries her weight
                 }
                 else if (Trip.Running && !double.IsNaN(hold))
                 {
@@ -528,16 +612,11 @@ namespace HorizonsHulls
                     wantVy = GameMath.Clamp((heliAltHold - y) * 0.85, -2.0, 2.0);
                 }
                 double cosTilt = Math.Max(0.70, heliUpW.Y);
-                double curTip = Math.Max(20.0, avgVtipNom * Math.Max(0.65, speedRatioSum));
-                double reqCt = (Mass * G / cosTilt) / Math.Max(1.0, rho * totalDiscArea * curTip * curTip);
-                double lamHover = Math.Sqrt(Math.Max(0.0, reqCt) * 0.5);
-                var airV = Body.LinearVelocity - Body.Wind;
-                double axialIn = Math.Max(0.0, airV.X * heliUpW.X + airV.Y * heliUpW.Y + airV.Z * heliUpW.Z);
-                double saAvg = Math.Max(0.25, avgSolidity * BladeLiftSlope);
-                double baseCol = GameMath.Clamp((6.0 * reqCt) / saAvg + 1.5 * (lamHover + 0.75 * axialIn / curTip), 0.05, 0.38);
-                if (!Body.OnGround) heliColTrimInt = GameMath.Clamp(heliColTrimInt + (wantVy - vy) * dt * 0.06, -0.06, 0.16);
+                double baseCol = CollectiveFor(Mass * G / cosTilt, 0.75 * axialIn, past, rho, stop);
+                // At the stop there is nothing more to learn: what it added there it would only have to unlearn afterwards.
+                if (!Body.OnGround) { if (wantVy < vy || HeliCollective < stop - 0.004) heliColTrimInt = GameMath.Clamp(heliColTrimInt + (wantVy - vy) * dt * 0.06, -0.06, 0.16); }
                 else heliColTrimInt *= Math.Max(0, 1.0 - 2.0 * dt);
-                double colCmd = GameMath.Clamp(baseCol + heliColTrimInt + (wantVy - vy) * 0.085, MinCollectiveRad, MaxCollectiveRad);
+                double colCmd = GameMath.Clamp(baseCol + heliColTrimInt + (wantVy - vy) * 0.085, MinCollectiveRad, stop);
                 HeliCollective += GameMath.Clamp(colCmd - HeliCollective, -0.65 * dt, 0.65 * dt);
 
                 landing = (Climb < 0 || rise < 0) && onGround ? landing + dt : 0;
@@ -572,9 +651,9 @@ namespace HorizonsHulls
 
         /// <summary>
         /// Steps one helicopter shaft (containing 1+ swashhubs and optional tailhubs) in O(1) time with zero allocations.
-        /// Called from <see cref="Engines"/> whenever <c>shaft.HasSwash</c> is true.
+        /// Called from <see cref="Engines"/> whenever <c>shaft.HasSwash</c> is true. Says no when none of its swash hubs has blades: then it is a shaft like any other.
         /// </summary>
-        void StepHeliShaft(Shafts.Shaft shaft, double dt, IBlockAccessor ba, List<(Vec3d At, Vec3d Aft, double Speed)> wash)
+        bool StepHeliShaft(Shafts.Shaft shaft, double dt, IBlockAccessor ba, List<(Vec3d At, Vec3d Aft, double Speed)> wash)
         {
             shafts.TryGetValue(shaft.Key, out var st);
             double w = st.Speed;
@@ -600,9 +679,8 @@ namespace HorizonsHulls
             }
             if (activeSwashCount == 0)
             {
-                shafts[shaft.Key] = (w * Math.Max(0, 1.0 - 2.0 * dt), angle + w * dt);
-                Body.SetSignal(shaft.Key, angle);
-                return;
+                for (int i = 0; i < heliTails.Count; i++) if (heliTails[i].ShaftKey == shaft.Key) heliTails[i].LastThrust = heliTails[i].LastPitch = 0;
+                return false;
             }
             targetShaftOmega = GameMath.Clamp(targetShaftOmega / activeSwashCount, 8.0, Fastest * 0.92);
 
@@ -645,24 +723,24 @@ namespace HorizonsHulls
                 double upSign = hr.Side == BlockFacing.UP ? 1.0 : -1.0;
 
                 // Archetype-specific automatic control mixing
-                double colI = HeliCollective;
+                double colI = HeliCollective, stop = double.IsNaN(ManualCollectiveOverride) && hr.BestPitch > 0 ? hr.BestPitch : MaxCollectiveRad;
                 double cycP = effPitchCmd;
                 double cycR = effRollCmd;
                 if (HelicopterLayout == HeliLayout.TandemChinook)
                 {
                     // Center fore/aft normalization around the midpoint of the two swashhubs so extreme aft cargo never flips signs.
                     double foreNorm = GameMath.Clamp((hr.ForeOffset - heliMidFore) / heliHalfForeSpan, -1.0, 1.0); // +1 fore, -1 aft
-                    colI = GameMath.Clamp(colI - foreNorm * cycP * 0.048, MinCollectiveRad, MaxCollectiveRad);
+                    colI = GameMath.Clamp(colI - foreNorm * cycP * 0.048, MinCollectiveRad, stop);
                     cycR = GameMath.Clamp(cycR - foreNorm * effPedal * 0.65, -1.0, 1.0);
                 }
                 else if (HelicopterLayout == HeliLayout.Coaxial)
                 {
                     // Yaw (A/D): differential collective torque (-effPedal * spinSign * upSign gives +port yaw on +effPedal regardless of hub up/down orientation).
-                    colI = GameMath.Clamp(colI - effPedal * spinSign * upSign * 0.042, MinCollectiveRad, MaxCollectiveRad);
+                    colI = GameMath.Clamp(colI - effPedal * spinSign * upSign * 0.042, MinCollectiveRad, stop);
                 }
                 else if (HelicopterLayout == HeliLayout.MultiRotor && heliSwash.Count >= 3)
                 {
-                    colI = GameMath.Clamp(colI - Math.Sign(hr.ForeOffset) * cycP * 0.03 + Math.Sign(hr.SideOffset) * cycR * 0.03, MinCollectiveRad, MaxCollectiveRad);
+                    colI = GameMath.Clamp(colI - Math.Sign(hr.ForeOffset) * cycP * 0.03 + Math.Sign(hr.SideOffset) * cycR * 0.03, MinCollectiveRad, stop);
                 }
                 hr.Collective = colI;
 
@@ -712,16 +790,14 @@ namespace HorizonsHulls
                 hr.A1 += (GameMath.Clamp(a1Eq, -MaxDiscTiltRad, MaxDiscTiltRad) - hr.A1) * flapAlpha;
                 hr.B1 += (GameMath.Clamp(b1Eq, -MaxDiscTiltRad, MaxDiscTiltRad) - hr.B1) * flapAlpha;
 
-                // 2. Closed-form Coupled Leishman-Glauert BEM Thrust, ETL, IGE, VRS & Autorotation Torque
+                // 2. Thrust and torque from the blade sections, ETL, IGE, VRS & autorotation
                 double thrust = 0, torque = 0;
                 hr.LastVrs = 0; hr.LastEtl = 1.0; hr.LastStall = 0;
                 if (vTip >= 2.0)
                 {
-                    double lamC = uUp / vTip;
-                    double sa = hr.Solidity * BladeLiftSlope;
-                    double sa16 = sa / 16.0;
-                    double lamH0 = colI > 0 ? Math.Sqrt(sa16 * sa16 + (sa / 12.0) * colI) - sa16 : 0.0;
-                    double vh = Math.Max(0.25, lamH0 * vTip);
+                    // Every section of every blade, turned in its root by the collective. A flat board lifts less than a curved blade, a blunt one drags more, and a blade that is set too steep stalls.
+                    double hover = shape.At(wr, 0, 0, rho, colI).Thrust;
+                    double vh = Math.Max(0.25, Math.Sqrt(Math.Max(0.0, hover) / (2.0 * rho * A)));
 
                     // Vortex Ring State (VRS / Settling with Power): steep vertical descent into own downwash recirculates toroidal vortex through the disc
                     double vrs = 0.0;
@@ -736,33 +812,15 @@ namespace HorizonsHulls
                     hr.LastVrs = vrs;
                     if (vrs > 0.25) heliAccumVrs = true;
 
-                    double lamCEff = lamC * (1.0 - 0.90 * vrs);
-                    double lamFloor = Math.Max(0.015, lamH0 * 0.65);
-                    double lamI = lamH0;
-                    double ct = 0.0;
-                    for (int it = 0; it < 3; it++)
-                    {
-                        double lamTotIt = lamCEff + lamI;
-                        double aoa = colI - 1.5 * lamTotIt;
-                        double aoaSoft = Math.Abs(aoa) <= 0.34 ? aoa : Math.Sign(aoa) * (0.34 + 0.25 * (Math.Abs(aoa) - 0.34));
-                        ct = (sa / 6.0) * aoaSoft * (1.0 + 1.5 * mu * mu);
-                        double ctAbs = Math.Abs(ct);
-                        double lamEff = Math.Max(lamFloor, Math.Abs(lamTotIt));
-                        double denom = Math.Sqrt(mu * mu + lamEff * lamEff);
-                        double lamNext = ctAbs > 1e-7 ? Math.Sign(ct) * (ctAbs / (2.0 * denom)) : 0.0;
-                        lamI = 0.5 * lamI + 0.5 * lamNext;
-                    }
-                    hr.LastEtl = lamH0 > 1e-4 ? GameMath.Clamp(1.0 + 0.25 * (1.0 - lamI / lamH0), 1.0, 1.30) : 1.0;
-
-                    double lamTot = lamCEff + lamI * (1.0 + 0.55 * vrs);
-                    if (vrs > 0) ct *= (1.0 - 0.38 * vrs);
+                    (thrust, torque) = shape.At(wr, uUp * (1.0 - 0.90 * vrs), vHoriz, rho, colI);
+                    hr.LastEtl = hover > 1.0 ? GameMath.Clamp(shape.At(wr, 0, vHoriz, rho, colI).Thrust / hover, 1.0, 1.30) : 1.0;
+                    if (vrs > 0) { torque *= 1.0 + 0.20 * vrs; thrust *= (1.0 - 0.38 * vrs); }
 
                     // Retreating-blade stall above mu = 0.38 (establishes real physical V_NE above normal cruise with buffet & retreating-side roll tendency)
                     double stall = GameMath.Clamp((mu - 0.38) / 0.15, 0.0, 1.0);
                     hr.LastStall = stall;
-                    if (stall > 0) ct *= (1.0 - 0.20 * stall);
-
-                    thrust = ct * rho * A * vTip * vTip;
+                    if (stall > 0) thrust *= (1.0 - 0.20 * stall);
+                    double ct = thrust / (rho * A * vTip * vTip);
 
                     if (stall > 0 && thrust > 0)
                     {
@@ -779,11 +837,6 @@ namespace HorizonsHulls
 
                     double a0Eq = GameMath.Clamp(hr.LockNumber * Math.Max(0.0, ct) / (hr.Solidity * 2.2), 0.0, 11.0 * GameMath.DEG2RAD);
                     hr.A0 += (a0Eq - hr.A0) * flapAlpha;
-
-                    double cq0 = (1.0 / 8.0) * hr.Solidity * BladeCd0 * (1.0 + 4.65 * mu * mu);
-                    double cqi = 1.15 * ct * lamTot;
-                    double cq = cq0 + cqi;
-                    torque = cq * rho * A * vTip * vTip * R * spinSign;
 
                     var pushW = aheadW + fwdW * Math.Sin(hr.A1) + rightW * Math.Sin(hr.B1);
                     pushW.Normalize();
@@ -839,6 +892,25 @@ namespace HorizonsHulls
                 heliActiveSwash++;
             }
 
+            // Propellers and plain hubs that share the shaft push and take their power too. The propellers give way first when the engines cannot keep the rotor at its speed.
+            double bite = heliBite * GameMath.Clamp((Math.Abs(w) / targetShaftOmega - 0.90) / 0.07, 0, 1);
+            foreach (var (at, side, hand) in shaft.Propellers)
+            {
+                double before = load; Propel(at, side, hand, w, ba, wash, ref load, ref swung, side == Bow ? bite : side == Bow.Opposite ? -bite : 1);
+                if (side.IsVertical && hand != 0) mainReactionTorqueY -= (load - before) / hand * Up(side);
+            }
+            foreach (var r in shaft.Rotors)
+            {
+                if ((r.Side.IsVertical ? shaft.SwashHubs : shaft.TailHubs).Contains(r.At)) continue;
+                double before = load; Turn(r.At, r.Side, r.Hand, w, angle, dt, ba, wash, ref load, ref swung);
+                if (r.Side.IsVertical && r.Hand != 0) mainReactionTorqueY -= (load - before) / r.Hand * Up(r.Side);          // the tail has to hold against these as well
+            }
+
+            // How hard each tail rotor could turn the ship. They share the work by that.
+            double canTurn = 0;
+            for (int ti = 0; ti < heliTails.Count; ti++)
+                if (heliTails[ti] is var t && t.ShaftKey == shaft.Key && Hub(t.At).Hub?.Shape is { Radius: > 0 } own) canTurn += own.Area * Math.Pow(w * t.Hand * own.Radius, 2) * TailArm(t);
+
             // Step anti-torque variable-pitch tail rotor(s) on this shaft
             for (int ti = 0; ti < heliTails.Count; ti++)
             {
@@ -854,8 +926,8 @@ namespace HorizonsHulls
 
                 double maxTailT = 0.095 * rho * ts.Area * vTipT * vTipT;
                 // Preserve sign of tail lever arm even when mounted close to CoM (never invert sign!).
-                double arm = tail.LeverArm >= 0 ? Math.Max(1.5, tail.LeverArm) : Math.Min(-1.5, tail.LeverArm);
-                double fFeedForward = mainReactionTorqueY / arm;
+                double arm = tail.LeverArm >= 0 ? TailArm(tail) : -TailArm(tail);
+                double fFeedForward = mainReactionTorqueY / arm * (ts.Area * vTipT * vTipT * TailArm(tail) / Math.Max(1e-6, canTurn));
                 double fPedal = Math.Sign(-arm) * effPedal * maxTailT * 0.55;
                 double fTailRight = GameMath.Clamp(fFeedForward + fPedal, -maxTailT, maxTailT);
 
@@ -929,6 +1001,7 @@ namespace HorizonsHulls
             if (shaftTorqueFrac > heliAccumTorqueMax) heliAccumTorqueMax = shaftTorqueFrac;
             if (valve > heliAccumValveMax) heliAccumValveMax = valve;
             heliAccumPower += Math.Max(0.0, enginesTorque * Math.Abs(w));
+            return true;
         }
 
         /// <summary>Publishes aggregated multi-shaft helicopter telemetry and zero-extra-packet client animation signals ONCE per tick.</summary>

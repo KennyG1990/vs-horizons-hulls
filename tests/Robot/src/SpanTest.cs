@@ -230,12 +230,26 @@ namespace HullsRobot
                 atlas.Spans.Count == 1 && Math.Abs(sp.Spec.SlatKgPerBlock - 57.14) < 0.01 && sp.Tension > 3500,
                 $"spans={atlas.Spans.Count}, slatKg={sp.Spec.SlatKgPerBlock:0.00}, T={sp.Tension / G:0}kg");
             yield return .2;
+
+            // vs-atlas-core#121: a bridge that was cut at the far end hangs down on this side, and does so after a restart too
+            var far = CutPosts(); foreach (var p in far) ba.SetBlock(GraniteId, p);
+            var cut = atlas.AddSpan(new SpanSpec { Kind = "bridgewerks:cut", Width = 2.0, SlatKgPerBlock = 18.0, Cable = Coil("iron") }, RopeEnd.ToWorld(TopOf(far[0]), far[0]), RopeEnd.ToWorld(TopOf(far[1]), far[1]), RopeEnd.ToWorld(TopOf(far[2]), far[2]), RopeEnd.ToWorld(TopOf(far[3]), far[3]), 16.3);
+            Run(2.0); atlas.CutSpanCable(cut.Id, false, 16.2); atlas.CutSpanCable(cut.Id, true, 16.2); for (int i = 0; i < 6; i++) { Run(5); yield return .02; }
+            double fell = TopOf(far[2]).Y - cut.LeftPoints[^1].Y; Check("before restart: a bridge cut at the far end hangs down", cut.State != SpanState.Intact && fell > 5, $"{cut.State}, its end is {fell:0.0} below the far post");
+            sapi.WorldManager.SaveGame.StoreData("spn.cut.id", cut.Id.ToByteArray()); yield return .2;
         }
+
+        BlockPos[] CutPosts() => new[] { new BlockPos(h.O.X + 30, h.Surface + 24, h.O.Z + 10, 0), new BlockPos(h.O.X + 30, h.Surface + 24, h.O.Z + 12, 0), new BlockPos(h.O.X + 46, h.Surface + 24, h.O.Z + 10, 0), new BlockPos(h.O.X + 46, h.Surface + 24, h.O.Z + 12, 0) };
 
         IEnumerable<double> AfterSpanRestart()
         {
             Blow(_ => new Vec3d()); yield return 3.0;
             double wasT = BitConverter.ToDouble(sapi.WorldManager.SaveGame.GetData("spn.restart.t"), 0);
+            var hung = atlas.GetSpan(new Guid(sapi.WorldManager.SaveGame.GetData("spn.cut.id")));
+            double Below() => hung == null ? double.NaN : CutPosts()[2].Y + .85 - hung.LeftPoints[^1].Y;
+            double first = Below(); if (hung != null) { var s = hung.GetType().GetProperty("Sim", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(hung); s.GetType().GetMethod("Wake").Invoke(s, null); for (int i = 0; i < 4; i++) { Run(5); yield return .02; } }
+            Check("after restart: a bridge that was cut at the far end still hangs down", hung != null && hung.State != SpanState.Intact && first > 5 && Below() > 5, $"{hung?.State}, its end is {first:0.0} below the far post, and {Below():0.0} after twenty seconds");
+            if (hung != null) atlas.RemoveSpan(hung.Id); foreach (var p in CutPosts()) sapi.World.BlockAccessor.SetBlock(0, p);
             var sp = atlas.Spans.FirstOrDefault();
             if (sp != null)
             {
