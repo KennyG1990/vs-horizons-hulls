@@ -2,11 +2,19 @@
 import importlib.util, json, os, re, subprocess, sys, time, uuid, shutil
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]; T = REPO / "run/test"; MODS = REPO.parent; ROOT = MODS / "vs-live"
-os.environ["VSLIVE_API_PORT"] = "47810"; sys.dont_write_bytecode = True
+os.environ["VSLIVE_API_PORT"] = os.environ.get("CLIENT_PORT", "47810"); sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts/harness/hotload8"))
 import test as h
 spec = importlib.util.spec_from_file_location("cb1", ROOT / "scripts/harness/crossbow1/test.py"); cb1 = importlib.util.module_from_spec(spec); spec.loader.exec_module(cb1)
 assert not h.repo_processes("VsLive.Editor", "VsLive.Engine"), "dev editor already running"
+def shot(to):
+    """A busy computer may not draw a picture in time. That is no reason to end the run."""
+    for i in range(4):
+        try: return cb1.save_shot_fast(to)
+        except Exception as e: why = e; time.sleep(2)
+    print(f"NO PICTURE {to.name}: {why}", flush=True)
+
+
 part = sys.argv[1]; tag = uuid.uuid4().hex[:6]; run = T / f"client-{part}-{tag}"; (run / "data").mkdir(parents=True); shots = run / "shots"; shots.mkdir()
 shutil.copytree(T / "mods-robot", run / "data/Mods")
 blank = run / "blank"; (blank / "assets/hullsblank/lang").mkdir(parents=True); (blank / "assets/hullsblank/lang/en.json").write_text("{}")
@@ -35,12 +43,12 @@ try:
         if part in ("ropes", "rappel", "crew"): h.api("command", {"text": "/robot " + dict(ropes="tower", rappel="park", crew="crew")[part]})
         if part == "show": h.api("command", {"text": "/robot show"})
         if part == "tour": h.api("command", {"text": "/robot tour"})
-        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide") else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
+        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide", "dest") else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
         while time.time() < end and not done:
             lines = [l for l in log.read_text("utf-8", "replace").splitlines() if "[hands]" in l]
             for l in lines[seen:]:
                 t = l.split("[hands] ", 1)[1]
-                if t.startswith("SHOT "): cb1.save_shot_fast(shots / (t[5:].strip() + ".png"))
+                if t.startswith("SHOT "): shot(shots / (t[5:].strip() + ".png"))
                 else: say(t[:300])
                 done |= t.startswith("DONE")
             seen = len(lines); time.sleep(.1)

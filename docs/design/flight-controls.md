@@ -25,7 +25,7 @@ Letting go of the helm changes nothing either.
 | **Altitude**, above the sea (MSL) | Burner and vent | The ship is too heavy or the air too thin |
 | **Heading** | Rudder | No air flows past the rudder, or the wind is stronger |
 | **Speed** | Steam valve | The engine has no more to give |
-| **Place** | Turns the bow into the wind and runs the propeller against it. With [tilting fans](balloons-and-fans.md) the ship can face any way. | The wind is faster than the ship |
+| **Place** | Turns the bow into the wind and runs the propeller against it. The wind carries her off while she turns, from some headings by 50 to 150 blocks, and she takes some minutes to come back. With [tilting fans](balloons-and-fans.md) the ship can face any way. | The wind is faster than the ship |
 
 - A hold only moves the valves and the rudder that you could move yourself. It never moves the ship. When the forces are not there it keeps trying, and its lamp turns orange. The [alarm](alarm.md) will say so aloud.
 - Touching a control takes it back and ends only that hold, with a bell.
@@ -36,12 +36,17 @@ Letting go of the helm changes nothing either.
 
 ## Voyages
 
-The steersman can also fly the ship to a berth or to an open place.
+The steersman can also fly the ship to a berth or to an open place. The window at the helm has a button for the destination. It lists the berths the helmsman may use and the beacons the ship's receiver hears. Another mod can send her as well, also to any open place.
 
+- **Berths have names.** Shift and right-click a berth to name it and to open it to others. It belongs to whoever placed it, like a navigation beacon. The server keeps a list of all berths, so a ship can set out for one whose land is not loaded.
+- **At a beacon** she stops within 20 blocks of it, at least ten blocks above it when nothing is in the way, and stays there. Beacons aboard other ships are not offered.
 - **Finding the way.** Hardly anything slows an airship down but its own engines, and the rudder works only in the stream of the propellers. So it is not steered at its target. The clockwork works out which way the ship has to be pushed to get there and to stop there, lays the bow near that line, and pushes ahead or astern along it. What pushes the ship besides its propellers it learns on the way. The numbers come from [tools/pilotage.py](../../tools/pilotage.py).
 - **Land on the way.** The ship looks ahead for land, trees and buildings, at full speed up to 360 blocks, and climbs over them. It never goes faster than it can stop within what it sees, so it waits in front of a ridge until it is high enough. Land that is not loaded yet is loaded as it comes near. Under a roof it stays below the roof when it fits. To a berth under a roof it comes from the side, low enough to fit in.
-- **At a quay** it comes to the open side, going round the quay or over it when it comes from behind. When it keeps going round in calm air without coming in, it stops after three minutes and tries again. The lines reach 22 blocks. They pull and turn the ship, with a force that holds a balloon in a storm but does not go through a wall. When something is in the way for 15 seconds, the lines are let go and the players nearby are told.
+- **At a quay** it comes to the open side, going round the quay or over it when it comes from behind. When it keeps going round in calm air without coming in, it stops after three minutes and tries again. The lines reach 22 blocks. They pull and turn the ship, with a force that holds a balloon in a storm but does not go through a wall. When something is in the way for 15 seconds, the lines are let go and the players nearby are told. When the ship has caught on the edge of the quay and stands still for eight seconds, she rises above it and comes in again.
 - **At an open place** it stops within 4 or 5 blocks. When it keeps moving about close to it, up to 12 blocks are good enough after a while. In calm air that happens most: nothing slows a sideways drift then.
+- **Setting out from close by.** The wind carries her off while she turns. She gets two and a half minutes for that before the clockwork starts to ask whether she is stuck.
+- **Giving her back.** Rudder, steam and climb end the voyage, and she stays at the altitude she has then. A ship that is let go while the lines draw her in stays where she is, and that berth does not take her again until she has been away. Without a steersman aboard the voyage ends.
+- **Who learns what.** Those aboard are told how a voyage ended. Whoever may not see a private berth or beacon on the list reads "a private place" instead of its name.
 
 **Switching them:** at the helm, F opens a small window of icons, the way it does for the game's own rope and chisel. No typed commands.
 

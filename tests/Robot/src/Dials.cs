@@ -28,6 +28,7 @@ namespace HullsRobot
             Look(World(b, hp, 1, .6, -1)); foreach (var w in Shot("g0-steersman-and-board")) yield return w;
             Look(World(b, hp, 0, .8, 0)); yield return .4; foreach (var w in Click()) yield return w; yield return .8; Look(World(b, hp, 9, 1, 0));
             Check("the gauges appear with the helm", helm.Status.Steering && helm.Board.IsOpened(), $"steering {helm.Status.Steering}, board aboard {helm.Status.HasBoard}, '{Hud()}'");
+            if (helm.Status.Berthed) yield break;          // a berth beside her has her, and only steam casts off
             Key("jump", true); double t = 0; while (helm.Status.Height + Math.Clamp(helm.Status.Climb, 0, .6) * 11 < up && t < 300) { yield return .1; t += .1; } Key("jump", false); yield return 25;
         }
 

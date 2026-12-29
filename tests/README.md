@@ -1,6 +1,6 @@
 # Build and test
 
-You need Windows, Vintage Story 1.22.7 in `%APPDATA%\Vintagestory`, the .NET 10 SDK and Python 3. [Atlas Core](https://github.com/KennyG1990/vs-atlas-core) must lie beside this folder, or set `ATLAS_CORE` to its folder. Results land in `run/test`, which Git ignores.
+You need Windows, Vintage Story 1.22.8 in `%APPDATA%\Vintagestory`, the .NET 10 SDK and Python 3. [Atlas Core](https://github.com/KennyG1990/vs-atlas-core) must lie beside this folder, or set `ATLAS_CORE` to its folder. Results land in `run/test`, which Git ignores.
 
 | Command | What it does |
 |---|---|

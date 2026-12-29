@@ -154,6 +154,8 @@ namespace HorizonsHulls
         [ProtoMember(9)] public bool CanEdit;
         [ProtoMember(10)] public int Rpm;
         [ProtoMember(11)] public int Range;
+        /// <summary>The same window names a mooring berth. Powered then says that a ship lies there.</summary>
+        [ProtoMember(12)] public bool IsBerth;
     }
 
     [ProtoContract]
@@ -166,6 +168,7 @@ namespace HorizonsHulls
         [ProtoMember(5)] public int Z;
         [ProtoMember(6)] public string Name;
         [ProtoMember(7)] public bool IsPublic;
+        [ProtoMember(8)] public bool IsBerth;
     }
 
     [ProtoContract]
@@ -237,17 +240,18 @@ namespace HorizonsHulls
             return res;
         }
 
-        public static string CleanName(string raw)
+        /// <summary>A name as players may read it. The game takes angle brackets for markup, and a lone one can bring down whoever looks at the block.</summary>
+        public static string CleanName(string raw, string otherwise = "Beacon")
         {
-            if (string.IsNullOrWhiteSpace(raw)) return "Beacon";
+            if (string.IsNullOrWhiteSpace(raw)) return otherwise;
             var sb = new StringBuilder(Math.Min(32, raw.Length));
             foreach (char ch in raw.Trim())
             {
-                if (ch < 32 || ch == ';') continue;
+                if (ch < 32 || ch is ';' or '<' or '>') continue;
                 sb.Append(ch);
                 if (sb.Length >= 32) break;
             }
-            return sb.Length > 0 ? sb.ToString() : "Beacon";
+            return sb.ToString().Trim() is { Length: > 0 } name ? name : otherwise;
         }
 
         public void Load()

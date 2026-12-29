@@ -690,6 +690,11 @@ namespace HullsRobot
                 double voySpd = Math.Sqrt(heli.Body.LinearVelocity.X * heli.Body.LinearVelocity.X + heli.Body.LinearVelocity.Z * heli.Body.LinearVelocity.Z);
                 bool voyOk = goRes[0] == "underway" && voyState == VoyageState.Arrived && voyDist < 6.5;
 
+                // Stopped on the way up she stays at the altitude she has, and does not climb on to where she was going.
+                yard.GoThere(heli.Body.Id, new Vec3d(heli.Body.Position.X, heli.Body.Position.Y - heli.Keel + 45, heli.Body.Position.Z + 60), 0.0);
+                Run(6); double stoppedAt = heli.Body.Position.Y; heli.Trip.StopHere(); Run(25); double wentOn = heli.Body.Position.Y - stoppedAt;
+                Check("a helicopter that is stopped while she climbs stays at that altitude", !heli.Trip.Running && Math.Abs(wentOn) < 4, $"{wentOn:0.0} blocks higher 25 s later, holds {heli.Man.On}");
+
                 // Full Manual mode ground shutoff (Minor #1): hold Climb=-1 on ground in Manual -> shuts off cleanly!
                 heli.Trip.CancelVoyage();
                 heli.Man.Release(Holds.Heading | Holds.Speed | Holds.Place);

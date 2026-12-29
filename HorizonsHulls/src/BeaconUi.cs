@@ -11,7 +11,7 @@ namespace HorizonsHulls
     {
         readonly IClientNetworkChannel net;
         OpenBeaconUi data;
-        string editName = "Beacon";
+        string editName = "";
         bool editPublic;
 
         public BeaconDialog(ICoreClientAPI capi, IClientNetworkChannel net) : base(capi) => this.net = net;
@@ -20,7 +20,7 @@ namespace HorizonsHulls
         public void Show(OpenBeaconUi msg)
         {
             data = msg;
-            editName = string.IsNullOrWhiteSpace(msg.Name) ? "Beacon" : msg.Name;
+            editName = !string.IsNullOrWhiteSpace(msg.Name) ? msg.Name : msg.IsBerth ? "" : "Beacon";
             editPublic = msg.IsPublic;
             Compose();
             TryOpen();
@@ -35,16 +35,17 @@ namespace HorizonsHulls
             double w = 340;
             var c = capi.Gui.CreateCompo("horizonshulls-beacon-cfg", dialog)
                 .AddShadedDialogBG(bg)
-                .AddDialogTitleBar(HelmClient.L("beacon-ui-title"), () => TryClose())
+                .AddDialogTitleBar(HelmClient.L(data.IsBerth ? "berth-ui-title" : "beacon-ui-title"), () => TryClose())
                 .BeginChildElements(bg);
 
             double y = 30;
-            string status = data.Powered
+            string status = data.IsBerth ? HelmClient.L(data.Powered ? "berth-ui-taken" : "berth-ui-free")
+                : data.Powered
                 ? HelmClient.L("beacon-status-on", data.Rpm, data.Range)
                 : HelmClient.L("beacon-status-off");
             c.AddStaticText(status, CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, w, 24));
             y += 28;
-            c.AddStaticText(HelmClient.L("beacon-ui-name"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, w, 20));
+            c.AddStaticText(HelmClient.L(data.IsBerth ? "berth-ui-name" : "beacon-ui-name"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, w, 20));
             y += 22;
             c.AddTextInput(ElementBounds.Fixed(0, y, w, 30), s => editName = s, CairoFont.TextInput(), "name");
             y += 38;
@@ -59,7 +60,7 @@ namespace HorizonsHulls
             {
                 c.AddStaticText(privTxt, CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, w, 22));
                 y += 26;
-                c.AddStaticText(HelmClient.L("beacon-ui-readonly"), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, w, 28));
+                c.AddStaticText(HelmClient.L(data.IsBerth ? "berth-ui-readonly" : "beacon-ui-readonly"), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, w, 28));
             }
             SingleComposer = c.EndChildElements().Compose();
             SingleComposer.GetTextInput("name")?.SetValue(editName);
@@ -75,7 +76,8 @@ namespace HorizonsHulls
                 Y = data.Y,
                 Z = data.Z,
                 Name = editName,
-                IsPublic = editPublic
+                IsPublic = editPublic,
+                IsBerth = data.IsBerth
             });
             TryClose();
             return true;
