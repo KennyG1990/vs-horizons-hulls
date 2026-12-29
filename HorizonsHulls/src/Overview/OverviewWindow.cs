@@ -132,6 +132,13 @@ namespace HorizonsHulls.Overview
             if (Report == null || SingleComposer == null) return; var r = Report; string rest, note = r.Refused ?? (r.Ship == null ? L("ashore") : "");
             if (Air) rest = r.Hangs ? L("hangs", Art.Leans(r.Aloft, Bow)) : L("tips"); else rest = !r.Floats && !r.Fills ? L("says-sinks") : r.Fills ? L("says-fills") : !r.Stands ? L("says-falls") : L("lies", Art.Leans(r.Up, Bow));
             if (r.Ship != null && Hull is { } h && (Air ? r.Flying : r.Afloat)) note += L("now", Art.Leans(h.DirectionToLocal(new Vec3d(0, 1, 0)), Bow)); if (r.Moored) note += (note == "" ? "" : "  ") + L("moored");
+            if (r.HeliLayout > 0)
+            {
+                string lk = r.HeliLayout switch { 1 => "heli-layout-single", 2 => "heli-layout-chinook", 3 => "heli-layout-coaxial", _ => "heli-layout-multi" };
+                string hl = L("heli", Lang.Get("horizonshulls:" + lk), Art.Kg(r.MostRotors), Art.Kg(r.MostRotors * 1.16));
+                if (r.HeliTorqueImbalance > 0.25f) hl += " " + L("heli-unbalanced");
+                note += (note == "" ? "" : "  ") + hl;
+            }
             (Lean, Note) = (rest, note); Block = Pointed(); SingleComposer.GetDynamicText("lean")?.SetNewText(Lean); SingleComposer.GetDynamicText("note")?.SetNewText(Note); SingleComposer.GetDynamicText("block")?.SetNewText(Block); SingleComposer.GetDynamicText("move")?.SetNewText(Move); SingleComposer.GetDynamicText("ballast")?.SetNewText(Ballast);
         }
 

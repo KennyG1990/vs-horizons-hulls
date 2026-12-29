@@ -78,6 +78,18 @@ namespace HorizonsHulls
         [ProtoMember(12)] public bool LookAway;
         /// <summary>Step trailing-edge flaps up/down (+1 cycles 0 -> 50% -> 100% -> 0).</summary>
         [ProtoMember(13)] public int FlapsStep;
+        /// <summary>Helicopter pitch cyclic in [-1, 1] (+1 forward / W, -1 aft / S).</summary>
+        [ProtoMember(14)] public float CyclicPitch;
+        /// <summary>Helicopter roll cyclic in [-1, 1] (+1 starboard / E, -1 port / Q).</summary>
+        [ProtoMember(15)] public float CyclicRoll;
+        /// <summary>Helicopter anti-torque yaw pedal in [-1, 1] (+1 port / A, -1 starboard / D).</summary>
+        [ProtoMember(16)] public float Pedal;
+        /// <summary>Toggle Stabilized Assist vs Full Manual helicopter flight mode.</summary>
+        [ProtoMember(17)] public bool ToggleHeliManual;
+        /// <summary>Toggle belly cargo sling hook attach/release.</summary>
+        [ProtoMember(18)] public bool ToggleSling;
+        /// <summary>Capture current cyclic position as hands-off cruise trim in Full Manual mode.</summary>
+        [ProtoMember(19)] public bool CaptureTrim;
     }
 
     /// <summary>What the dials at the helm show.</summary>
@@ -161,5 +173,13 @@ namespace HorizonsHulls
         [ProtoMember(65)] public float CabinAir;
         [ProtoMember(66)] public float HullStrain;
         [ProtoMember(67)] public float CrushDepth;
+        [ProtoMember(68)] public bool IsHelicopter;
+        [ProtoMember(69)] public int HeliLayout;
+        [ProtoMember(70)] public float RotorRpmPct;
+        [ProtoMember(71)] public float TorquePct;
+        [ProtoMember(72)] public bool HeliManual;
+        [ProtoMember(73)] public bool HasSling;
+        [ProtoMember(74)] public bool SlingAttached;
+        [ProtoMember(75)] public bool VrsWarning;
     }
 }

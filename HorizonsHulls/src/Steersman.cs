@@ -15,7 +15,7 @@ namespace HorizonsHulls
         public double? Heading;                 // radians, towards port from east, as the ship's own Bearing
         public double? Speed;                   // through the air
         public Vec3d Place;
-        double helm, valve;
+        double helm, valve, sideTrim;
         double offCourse, tooSlow, adrift;
         bool windy, fetching, turning, astern;
 
@@ -29,11 +29,11 @@ namespace HorizonsHulls
         {
             if (what is Holds.Heading or Holds.Speed) Place = null;
             if (what == Holds.Heading) { Heading = Ship.Wrap(ship.Bearing + ship.Body.AngularVelocity.Y * 1.5); Begin(); }
-            if (what == Holds.Speed) { Speed = ship.Airspeed; valve = GameMath.Clamp(ship.Thrust / Math.Max(1, ship.MostThrust), -.5, 1); tooSlow = 0; }
+            if (what == Holds.Speed) { Speed = ship.Airspeed; valve = GameMath.Clamp(ship.Thrust / Math.Max(1, ship.MostThrust), -.5, 1); sideTrim = 0; tooSlow = 0; }
             if (what != Holds.Place) return;
             Heading = Speed = null;
             Place = ship.Body.Position.Clone();
-            Begin(); valve = 0; adrift = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; windy = fetching = turning = astern = false;
         }
         void Begin() { helm = 0; offCourse = 0; }
 
@@ -65,7 +65,7 @@ namespace HorizonsHulls
         /// <summary>Resets internal station-keeping integrators before a voyage hands terminal approach to <see cref="DriveTo"/>.</summary>
         internal void ResetDrive()
         {
-            Begin(); valve = 0; adrift = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; windy = fetching = turning = astern = false;
         }
 
         /// <summary>Uses the steersman's proven wind-crabbed / still-air station-keeping controller to bring the ship smoothly onto <paramref name="target"/> without mutating player holds.</summary>
@@ -83,7 +83,15 @@ namespace HorizonsHulls
         /// </summary>
         double Steer(double to, double dt)
         {
-            double off = Ship.Wrap(to - ship.Bearing), turning = ship.Turning, power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), flow = ship.RudderFlow;
+            double off = Ship.Wrap(to - ship.Bearing), turning = ship.Turning;
+            if (ship.IsHelicopter)
+            {
+                if (Math.Abs(off) < .25) helm = GameMath.Clamp(helm + off * .25 * dt, -.35, .35);
+                double wantH = GameMath.Clamp(off * 1.8 - turning * 1.1 + helm, -1, 1);
+                ship.Steer += GameMath.Clamp(wantH - ship.Steer, -2.5 * dt, 2.5 * dt);
+                return off;
+            }
+            double power = GameMath.Clamp(ship.TurnPower, 1e-4, .3), flow = ship.RudderFlow;
             if (Math.Abs(off) < .2) helm = GameMath.Clamp(helm + off * .1 * dt, -.6, .6);
             double fast = Math.Sign(off) * Math.Min(.3, Math.Min(Math.Sqrt(1.1 * power * Math.Abs(off)), 2 * Math.Sqrt(power) * Math.Abs(off)));
             double want = GameMath.Clamp((fast - turning) / (3 * power) + helm, -1, 1) * GameMath.Clamp(flow / .3, -1, 1);
@@ -94,7 +102,23 @@ namespace HorizonsHulls
         /// <summary>A speed through the air. What it lacks says how hard the propellers have to push, and what the air takes at that speed, it learns. Least is a thrust it does not go below, ahead or astern.</summary>
         double Push(double speed, double dt, double least = 0)
         {
-            double off = speed - ship.Airspeed, most = ship.MostThrust;
+            double off = speed - ship.Airspeed;
+            if (ship.IsHelicopter)
+            {
+                valve = GameMath.Clamp(valve + off * 0.06 * dt, -0.5, 0.8);
+                double wantH = GameMath.Clamp(valve + off * 0.22, -0.75, 0.85);
+                ship.Throttle += GameMath.Clamp(wantH - ship.Throttle, -2.2 * dt, 2.2 * dt);
+                // Keep helicopter flight coordinated along heading (cancels tail-rotor lateral translating tendency while holding Speed).
+                double bow = ship.Bearing, fx = Math.Cos(bow), fz = -Math.Sin(bow);
+                double rx = -fz, rz = fx;
+                var vAir = ship.Body.LinearVelocity - ship.Body.Wind;
+                double vRight = vAir.X * rx + vAir.Z * rz;
+                sideTrim = GameMath.Clamp(sideTrim - vRight * 0.06 * dt, -0.45, 0.45);
+                double wantR = GameMath.Clamp(sideTrim - vRight * 0.25, -0.55, 0.55);
+                ship.AutoRoll += GameMath.Clamp(wantR - ship.AutoRoll, -2.5 * dt, 2.5 * dt);
+                return off;
+            }
+            double most = ship.MostThrust;
             if (most < 1) { ship.Throttle = 0; return off; }
             double force = valve * most + ship.Moves * off / 8;
             if (force > -.5 * most && force < most || off * valve < 0) valve = GameMath.Clamp(valve + ship.Moves * off / 8 / most * .06 * dt, -.5, 1);
@@ -118,9 +142,38 @@ namespace HorizonsHulls
         void StayOver(double dt, bool voyage = false)
         {
             var at = ship.Body.Position; var wind = ship.Body.Wind; var v = ship.Body.LinearVelocity;
-            double blows = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
             double dx = at.X - Place.X, dz = at.Z - Place.Z, far = Math.Sqrt(dx * dx + dz * dz);
             adrift = far > 15 ? adrift + dt : 0;
+            if (ship.IsHelicopter)
+            {
+                // Critically-damped 4-axis helicopter station-keeping / voyage guidance (kp=0.22..0.25, kv=0.32 -> zeta ~ 0.94, zero orbiting or windup).
+                double maxSpd = voyage ? Math.Min(9.0, far * 0.22) : Math.Min(4.5, far * 0.25);
+                double vxWant = far > 0.15 ? (-dx / far) * maxSpd : 0.0;
+                double vzWant = far > 0.15 ? (-dz / far) * maxSpd : 0.0;
+                double ex = vxWant - v.X, ez = vzWant - v.Z;
+                double bow = ship.Bearing, fx = Math.Cos(bow), fz = -Math.Sin(bow);
+                double rx = -fz, rz = fx; // starboard unit vector
+                double eFwd = ex * fx + ez * fz;
+                double eRight = ex * rx + ez * rz;
+                if (far <= 10.0)
+                {
+                    valve = GameMath.Clamp(valve + eFwd * 0.08 * dt, -0.55, 0.55);
+                    sideTrim = GameMath.Clamp(sideTrim + eRight * 0.08 * dt, -0.55, 0.55);
+                }
+                else
+                {
+                    valve *= Math.Max(0, 1.0 - 0.8 * dt);
+                    sideTrim = GameMath.Clamp(sideTrim + eRight * 0.04 * dt, -0.45, 0.45);
+                }
+                double wantP = GameMath.Clamp(valve + eFwd * 0.32, -0.80, 0.80);
+                double wantR = GameMath.Clamp(sideTrim + eRight * 0.32, -0.75, 0.75);
+                ship.Throttle += GameMath.Clamp(wantP - ship.Throttle, -2.5 * dt, 2.5 * dt);
+                ship.AutoRoll += GameMath.Clamp(wantR - ship.AutoRoll, -2.5 * dt, 2.5 * dt);
+                if (voyage && far > 6.0) Steer(Math.Atan2(-(-dz), -dx), dt);
+                else ship.Steer = GameMath.Clamp(-ship.Turning * 1.1, -0.6, 0.6);
+                return;
+            }
+            double blows = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
             bool wasWindy = windy;
             windy = blows > (windy ? .8 : 1);
             if (windy != wasWindy) { turning = fetching = astern = false; valve = 0; }

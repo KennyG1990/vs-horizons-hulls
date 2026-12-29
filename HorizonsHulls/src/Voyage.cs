@@ -213,6 +213,7 @@ namespace HorizonsHulls
             if (BerthFlying && !ship.Flying) ship.EnsureFlying();
             berthCheckTimer = 0;
             ship.Steer = 0; ship.Throttle = 0; ship.Trim = 0; ship.Climb = 0;
+            ship.CyclicPitch = 0; ship.CyclicRoll = 0; ship.Pedal = 0; ship.AutoRoll = 0;
             ship.Body.IsAnchored = true;
             ship.Body.SetTag(KeepChunksTag, null);
             ship.Body.LinearVelocity = new Vec3d();
@@ -325,9 +326,9 @@ namespace HorizonsHulls
                 return new[] { "error", "cannot-fly", "Ship cannot fly (open-air voyage requires balloon or lifting rotors)." };
             if (ship.MostLift + ship.MostRaised < ship.Mass * 1.01)
                 return new[] { "error", "too-heavy", "Ship is too heavy to fly." };
-            if (!ship.HasEngine || ship.MostThrust < 1)
+            if (!ship.IsHelicopter && (!ship.HasEngine || ship.MostThrust < 1))
                 return new[] { "error", "no-engine", "Ship has no working propulsion engine." };
-            if (!ship.HasRudder)
+            if (!ship.IsHelicopter && !ship.HasRudder)
                 return new[] { "error", "no-rudder", "Ship has no rudder." };
 
             var (orig, center, head, keelY) = berthPos != null && berthOutward != null
@@ -440,6 +441,7 @@ namespace HorizonsHulls
 
             ship.Body.IsAnchored = true;
             ship.Steer = 0; ship.Throttle = 0; ship.Trim = 0; ship.Climb = 0;
+            ship.CyclicPitch = 0; ship.CyclicRoll = 0; ship.Pedal = 0; ship.AutoRoll = 0;
             if (BerthFlying && !ship.Flying) ship.EnsureFlying();
 
             var targetQ = UprightQuat(BerthHeading);
@@ -494,7 +496,7 @@ namespace HorizonsHulls
         {
             if (!Running || ActiveBerth) return;
             bool canVoyage = ship.Balloon || ship.HasRotors;
-            if (!canVoyage || !ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)
+            if (!canVoyage || (!ship.IsHelicopter && (!ship.HasEngine || ship.MostThrust < 1 || !ship.HasRudder)))
             {
                 LastError = !canVoyage ? "cannot-fly" : (!ship.HasEngine || ship.MostThrust < 1) ? "no-engine" : "no-rudder";
                 CancelVoyage();
@@ -616,7 +618,7 @@ namespace HorizonsHulls
                 SaveVoyageTag();
             }
 
-            if (State == VoyageState.Approach)
+            if (ship.IsHelicopter || State == VoyageState.Approach)
             {
                 ship.Man.DriveTo(TargetCenter, dt);
                 return;

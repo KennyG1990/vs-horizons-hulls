@@ -53,6 +53,8 @@ namespace HorizonsHulls
                     }
                 }
                 if (vent > .1 && body.Bags.Count > 0) Shimmer(body, vent);
+                double heliWash = body.GetSignal("heli_wash");
+                if (heliWash > 0.08) Downwash(body, heliWash);
                 if (fire != null && flame > .02) { Loop(body, "fire", "game:sounds/environment/fire", fire, (float)(.25 + .75 * flame), .75f + .25f * (float)flame, 24); used.Add((body.Id, "fire")); }
                 double turns = Turns(body, dt);
                 if (engine != null && turns > .3) { Loop(body, "gears", "game:sounds/effect/gears", engine, (float)Math.Min(.6, turns / 110), GameMath.Clamp((float)turns / 60, .5f, 1.6f), 28); used.Add((body.Id, "gears")); }
@@ -117,6 +119,30 @@ namespace HorizonsHulls
             var at = b.LocalToWorld(new Vec3d(bag.LocalCentre.X, top + 1.05, bag.LocalCentre.Z));
             capi.World.SpawnParticles(new SimpleParticleProperties((float)vent, (float)vent, ColorUtil.ToRgba(38, 255, 255, 255), at.AddCopy(-.5, 0, -.5), at.AddCopy(.5, .1, .5), With(b, -.2, 1, -.2), With(b, .2, 2, .2), 1.1f, -.02f, .5f, 1.1f, EnumParticleModel.Quad)
             { SizeEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, 1.5f), OpacityEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, -34), WithTerrainCollision = false });
+        }
+
+        /// <summary>Client-side rotor downwash dust/water spray beneath low-flying helicopters (driven solely by Body signal, 0 extra packets).</summary>
+        void Downwash(ISubGridBody b, double intensity)
+        {
+            int gx = (int)Math.Floor(b.Position.X), gz = (int)Math.Floor(b.Position.Z);
+            int groundY = capi.World.BlockAccessor.GetRainMapHeightAt(gx, gz);
+            if (b.Position.Y - groundY > 14.0 || groundY < 1) return;
+            var under = new BlockPos(gx, groundY, gz, 0);
+            var blk = capi.World.BlockAccessor.GetBlock(under, BlockLayersAccess.Fluid);
+            bool overWater = blk != null && blk.IsLiquid();
+            int rgba = overWater ? ColorUtil.ToRgba(120, 215, 235, 250) : ColorUtil.ToRgba(95, 195, 180, 155);
+            double ang = capi.World.Rand.NextDouble() * GameMath.TWOPI;
+            double r = 1.5 + capi.World.Rand.NextDouble() * 3.0;
+            double dx = Math.Cos(ang), dz = Math.Sin(ang);
+            double spd = 3.5 + intensity * 6.0;
+            var at = new Vec3d(b.Position.X + dx * r, groundY + 1.08, b.Position.Z + dz * r);
+            capi.World.SpawnParticles(new SimpleParticleProperties(
+                (float)(1.0 + intensity * 2.5), (float)(2.0 + intensity * 4.0), rgba,
+                at.AddCopy(-.4, 0, -.4), at.AddCopy(.4, .15, .4),
+                new Vec3f((float)(dx * spd * 0.7), 0.35f, (float)(dz * spd * 0.7)),
+                new Vec3f((float)(dx * spd), 0.9f, (float)(dz * spd)),
+                0.75f, 0.08f, 0.28f, 0.65f, EnumParticleModel.Quad)
+            { SizeEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, 1.3f), OpacityEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, -120), WithTerrainCollision = false });
         }
 
         public override void Dispose() { foreach (var s in sounds.Values) s.Dispose(); sounds.Clear(); GridLooks.Extra.Clear(); }

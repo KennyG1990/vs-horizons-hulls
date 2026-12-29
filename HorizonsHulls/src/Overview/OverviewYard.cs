@@ -100,6 +100,9 @@ namespace HorizonsHulls.Overview
             Vec3d[] Corners(ISubGridBody of) { var f = Frame.Of(of); return Enumerable.Range(0, 8).Select(i => hull.WorldToLocal(of.LocalToWorld(new Vec3d((i & 1) == 0 ? f.Low.X : f.High.X, (i & 2) == 0 ? f.Low.Y : f.High.Y, (i & 4) == 0 ? f.Low.Z : f.High.Z)))).ToArray(); }
             var r = OverviewReport.Of(b, ship.Balloons.Select(x => (Frame.Of(x), Corners(x)))); r.Ship = hull.Id.ToString("N"); r.Balloons = ship.Balloons.Count == 0 ? null : ship.Balloons.Select(x => x.Id.ToString("N")).ToArray();
             (r.Outside, r.Height, r.Flying, r.Afloat) = ((float)hull.OutsideCelsius, (float)(hull.LocalToWorld(new Vec3d(b.Weight.X, b.Frame.HullLow.Y, b.Weight.Z)).Y - sapi.World.SeaLevel), ship.Flying, hull.SubmergedBlocks > 0);
+            var hInfo = Ship.InspectHeliLayout(ship.Drive, ship.Bow);
+            r.HeliLayout = (int)hInfo.Layout;
+            r.HeliTorqueImbalance = (float)hInfo.NetTorqueImbalance;
             Cost = Stopwatch.GetElapsedTime(t).TotalMilliseconds; return r;
         }
 
@@ -107,7 +110,10 @@ namespace HorizonsHulls.Overview
         {
             var b = build.Weigh(); var balloons = b.Balloons.Zip(build.Balloons, (p, x) => { var f = Frame.Of(p.Body); return (f, new[] { new Vec3d(f.Low.X, f.Low.Y, f.Low.Z) + x.From, new Vec3d(f.High.X, f.High.Y, f.High.Z) + x.From }); });
             var r = OverviewReport.Of(b, balloons); r.At = new[] { build.Origin.X, build.Origin.Y, build.Origin.Z };
-            (r.Outside, r.Height) = ((float)b.Hull.OutsideCelsius, (float)(build.Origin.Y + b.Frame.HullLow.Y - build.Sea)); return r;
+            (r.Outside, r.Height) = ((float)b.Hull.OutsideCelsius, (float)(build.Origin.Y + b.Frame.HullLow.Y - build.Sea));
+            r.HeliLayout = (int)build.HeliLayout;
+            r.HeliTorqueImbalance = (float)build.HeliTorqueImbalance;
+            return r;
         }
 
         public OverviewPlaces Places(Balance b, OverviewAsk m)

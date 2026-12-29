@@ -55,11 +55,26 @@ namespace HorizonsHulls
                 .AddSkillItemGrid(trims, trims.Count, 1, i => Click(trims[i]), second, "trims")
                 .AddDynamicText(HelmClient.L("win-title"), CairoFont.WhiteSmallishText(), name, "name")
                 .AddDynamicText(HelmClient.L("win-help"), CairoFont.WhiteDetailText(), more, "more");
-            if (helm.Status.HasFlaps)
+            if (helm.Status.IsHelicopter)
+            {
+                int cols = helm.Status.HasSling ? 3 : 2;
+                double bw = (wide - 6 * (cols - 1)) / cols;
+                comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, bw, 24), EnumButtonStyle.Small)
+                    .AddSmallButton(HelmClient.L(helm.Status.HeliManual ? "win-heli-manual" : "win-heli-assist"), ToggleHeliMode, ElementBounds.Fixed(bw + 6, 2 * slot + 116, bw, 24), EnumButtonStyle.Small);
+                if (helm.Status.HasSling)
+                    comp.AddSmallButton(HelmClient.L(helm.Status.SlingAttached ? "win-sling-drop" : "win-sling-hook"), ToggleSling, ElementBounds.Fixed(2 * (bw + 6), 2 * slot + 116, bw, 24), EnumButtonStyle.Small);
+            }
+            else if (helm.Status.HasFlaps)
             {
                 double halfW = (wide - 6) * 0.5;
                 comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small)
                     .AddSmallButton(HelmClient.L("win-flaps", Math.Round(helm.Status.Flaps * 100)), StepFlaps, ElementBounds.Fixed(halfW + 6, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small);
+            }
+            else if (helm.Status.HasSling)
+            {
+                double halfW = (wide - 6) * 0.5;
+                comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small)
+                    .AddSmallButton(HelmClient.L(helm.Status.SlingAttached ? "win-sling-drop" : "win-sling-hook"), ToggleSling, ElementBounds.Fixed(halfW + 6, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small);
             }
             else comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, wide, 24), EnumButtonStyle.Small);
             SingleComposer = comp.EndChildElements().Compose();
@@ -70,6 +85,8 @@ namespace HorizonsHulls
         /// <summary>The whole ship with her weight and balance, in a window of its own.</summary>
         public bool LookOver() { capi.ModLoader.GetModSystem<Overview.OverviewClient>().Open(helm.Status.Ship); TryClose(); return true; }
         bool StepFlaps() { helm.Send(new HelmInput { FlapsStep = 1 }); TryClose(); return true; }
+        bool ToggleHeliMode() { helm.Send(new HelmInput { ToggleHeliManual = true }); TryClose(); return true; }
+        bool ToggleSling() { helm.Send(new HelmInput { ToggleSling = true }); TryClose(); return true; }
 
         void Over(List<SkillItem> row, int i)
         {

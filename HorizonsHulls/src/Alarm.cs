@@ -228,7 +228,14 @@ namespace HorizonsHulls
             else if (ship.TotalLeakArea > 0 || worstFlood >= 0.15)
                 Consider(AlarmLevel.Caution, AlarmCause.Flood, 0.82, 0, "alarm-flood-caution");
 
-            // 5. System cautions & notices (anchor drag, failing hold, rotor shake, damage, hold dropped)
+            // 5. System cautions & notices (anchor drag, failing hold, rotor shake, low rotor RPM / VRS, damage, hold dropped)
+            if (ship.IsHelicopter && ship.Flying && !ship.Anchored && !ship.Berthed)
+            {
+                if (ship.HeliVrsWarning)
+                    Consider(AlarmLevel.Danger, AlarmCause.SinkRate, 0.92, 0, "alarm-heli-vrs");
+                else if (ship.HeliRpmFrac > 0.05 && ship.HeliRpmFrac < 0.85)
+                    Consider(AlarmLevel.Caution, AlarmCause.Lift, 0.84, 0, "alarm-heli-rpm");
+            }
             if (ship.AnchorDragging)
                 Consider(AlarmLevel.Caution, AlarmCause.AnchorDrag, 0.7, 0, "alarm-anchor-caution");
             if (ship.Shakes > HubEntity.Bolts * 0.85)

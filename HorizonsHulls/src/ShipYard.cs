@@ -42,7 +42,16 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.Rudder", typeof(BlockRudder));
             api.RegisterBlockClass("HorizonsHulls.Hub", typeof(BlockHub));
             api.RegisterBlockEntityClass("HorizonsHulls.Hub", typeof(HubEntity));
+            api.RegisterBlockClass("HorizonsHulls.SwashHub", typeof(BlockSwashHub));
+            api.RegisterBlockClass("HorizonsHulls.TailHub", typeof(BlockTailHub));
             api.RegisterBlockClass("HorizonsHulls.Gearbox", typeof(BlockGearbox));
+            api.RegisterBlockClass("HorizonsHulls.RevGear", typeof(BlockRevGear));
+            api.RegisterBlockEntityClass("HorizonsHulls.RevGear", typeof(BlockEntityRevGear));
+            api.RegisterBlockClass("HorizonsHulls.Clutch", typeof(BlockClutch));
+            api.RegisterBlockClass("HorizonsHulls.DriveShaft", typeof(BlockDriveShaft));
+            api.RegisterBlockClass("HorizonsHulls.TailBox", typeof(BlockTailBox));
+            api.RegisterBlockClass("HorizonsHulls.Skid", typeof(BlockSkid));
+            api.RegisterBlockClass("HorizonsHulls.SlingHook", typeof(BlockSlingHook));
             api.RegisterBlockClass("HorizonsHulls.CrossGear", typeof(BlockCrossGear));
             api.RegisterBlockClass("HorizonsHulls.Pulley", typeof(BlockPulley));
             api.RegisterBlockEntityClass("HorizonsHulls.Pulley", typeof(BlockEntityPulley));
@@ -173,7 +182,8 @@ namespace HorizonsHulls
                 if (!OnOutwardSide(b, berthPos, outward)) continue;
                 var s = Get(b.Id);
                 if (s == null || s.Berthed || s.Anchored || s.Trip.OnCooldown()) continue;
-                if (Math.Abs(s.Throttle) > 0.05 || s.Climb != 0 || s.Row != 0 || s.Back || Math.Abs(s.Trim) > 0.05) continue;
+                if (Math.Abs(s.Throttle) > 0.05 || s.Climb != 0 || s.Row != 0 || s.Back || Math.Abs(s.Trim) > 0.05
+                    || Math.Abs(s.CyclicPitch) > 0.05 || Math.Abs(s.CyclicRoll) > 0.05 || Math.Abs(s.Pedal) > 0.05) continue;
                 if (s.Trip.Running && !berthPos.Equals(s.Trip.TargetBerth)) continue;
                 var (orig, center, head, keelY) = s.Trip.PoseForBerth(berthPos, outward);
                 double dx = b.Position.X - center.X, dz = b.Position.Z - center.Z;
@@ -389,7 +399,7 @@ namespace HorizonsHulls
             bool airship = (balloons.Count > 0 || blocks.Any(Cloth)) && blocks.Any(p => ba.GetBlock(p).Code.Path.StartsWith("burner"));
             // Rotors that lift do as well as a balloon, and so do horizontal lifting wings, on something with an engine (except submarines with ballast tanks).
             bool hasBallast = blocks.Any(p => ba.GetBlock(p).Code?.ToString() == "horizonshulls:ballasttank");
-            bool lifted = blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && ((!hasBallast && c.Path.StartsWith("wingroot-") && (c.Path.EndsWith("-left") || c.Path.EndsWith("-right"))) || c.Path is "hub-up" or "hub-down" && ba.GetBlockEntity(p) is HubEntity { Pieces.Count: > 0 })) && blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && c.Path.StartsWith("engine-"));
+            bool lifted = blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && ((!hasBallast && c.Path.StartsWith("wingroot-") && (c.Path.EndsWith("-left") || c.Path.EndsWith("-right"))) || (c.Path is "hub-up" or "hub-down" or "swashhub-up" or "swashhub-down") && ba.GetBlockEntity(p) is HubEntity { Pieces.Count: > 0 })) && blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && c.Path.StartsWith("engine-"));
             return !airship && !lifted && wet * 3 < keel.Count ? No("not-in-water", wet, keel.Count) : new(helm, blocks, balloons, null);
         }
 
@@ -483,6 +493,14 @@ namespace HorizonsHulls
             else if (code.StartsWith("horizonshulls:hatch-"))
             {
                 UseHatchCell(by, ship, cell);
+            }
+            else if (code.StartsWith("horizonshulls:revgear-"))
+            {
+                UseRevGearCell(by, ship, cell, sneak);
+            }
+            else if (code == "horizonshulls:slinghook")
+            {
+                UseSlingHookCell(by, ship, at);
             }
             else if (code.StartsWith("horizonshulls:pulley-"))
             {
@@ -618,6 +636,37 @@ namespace HorizonsHulls
             Sound("effect/latch", at);
         }
 
+        void UseRevGearCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
+        {
+            if (Rests(sapi)) return;
+            string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
+            if (code == null || !code.StartsWith("horizonshulls:revgear-")) return;
+            var side = BlockFacing.FromCode(code.Substring(code.LastIndexOf('-') + 1)) ?? BlockFacing.NORTH;
+            var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
+            var be = live != null ? sapi.World.BlockAccessor.GetBlockEntity(live) as BlockEntityRevGear : null;
+            RevGearMode mode; int ratioIdx;
+            if (be != null) { mode = be.Mode; ratioIdx = be.RatioIndex; }
+            else BlockEntityRevGear.ReadConfig(ship.Body.GetBlockEntityData(cell.X, cell.Y, cell.Z), out mode, out ratioIdx);
+            if (sneak) ratioIdx = (ratioIdx + 1) % BlockRevGear.Ratios.Length;
+            else mode = (RevGearMode)(((int)mode + 1) % 10);
+            if (be != null) { be.SetConfig(mode, ratioIdx); ship.Body.SetBlockEntityData(cell.X, cell.Y, cell.Z, be.ExportNbt()); }
+            else ship.Body.SetBlockEntityData(cell.X, cell.Y, cell.Z, BlockEntityRevGear.WriteConfig(mode, ratioIdx));
+            ship.RefreshDrive();
+            ship.BumpRevGearSignal();
+            var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
+            Sound("effect/latch", at);
+            Tell(by, "revgear-set", BlockRevGear.ModeName(mode), BlockAlong.FaceText(BlockRevGear.OutputFace(side, mode)), BlockRevGear.RatioLabel(ratioIdx));
+        }
+
+        void UseSlingHookCell(IServerPlayer by, Ship ship, Vec3d at)
+        {
+            if (Rests(sapi)) return;
+            bool ok = ship.ToggleSling(out string reason, by);
+            Sound(ok ? "effect/latch" : "effect/ropestretch", at);
+            if (!string.IsNullOrEmpty(reason)) Tell(by, reason);
+            if (ship.Helmsman == by.PlayerUID || readers.ContainsKey(by.PlayerUID)) SendStatus(by, ship);
+        }
+
         void Steer(IServerPlayer by, HelmInput m)
         {
             if (m.LookAway) { if (readers.Remove(by.PlayerUID)) net.SendPacket(new HelmStatus(), by); return; }
@@ -625,13 +674,25 @@ namespace HorizonsHulls
             if (ship == null) return;
             if (m.LetGo) { LetGo(ship); return; }
             var at = ship.Body.LocalToWorld(new Vec3d(ship.Helm.X + .5, ship.Helm.Y + .5, ship.Helm.Z + .5));
-            bool manual = m.SetRudder || m.SetSteam || m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0 || m.FlapsStep != 0;
+            bool manual = m.SetRudder || m.SetSteam || m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0 || m.FlapsStep != 0
+                || Math.Abs(m.CyclicPitch) > 0.05f || Math.Abs(m.CyclicRoll) > 0.05f || Math.Abs(m.Pedal) > 0.05f;
             if (manual && ship.Trip.Running) { ship.Trip.CancelVoyage(); Bell(at); }
-            if (ship.Berthed && (m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0)) { ship.Trip.Undock(); Sound("effect/latch", at); }
+            if (ship.Berthed && (m.Climb != 0 || m.Trim != 0 || m.Row != 0 || m.Back || m.Sail != 0 || Math.Abs(m.CyclicPitch) > 0.05f || Math.Abs(m.CyclicRoll) > 0.05f)) { ship.Trip.Undock(); Sound("effect/latch", at); }
             ship.Row = Math.Sign(m.Row);
             ship.Back = m.Back;
             ship.Climb = (ship.CanFly || ship.CanDive) ? Math.Sign(m.Climb) : 0;
             var ended = Holds.None;
+            if (ship.IsHelicopter)
+            {
+                ship.CyclicPitch = float.IsFinite(m.CyclicPitch) ? GameMath.Clamp(m.CyclicPitch, -1f, 1f) : 0;
+                ship.CyclicRoll = float.IsFinite(m.CyclicRoll) ? GameMath.Clamp(m.CyclicRoll, -1f, 1f) : 0;
+                ship.Pedal = float.IsFinite(m.Pedal) ? GameMath.Clamp(m.Pedal, -1f, 1f) : 0;
+                if (Math.Abs(ship.CyclicPitch) > 0.05 || Math.Abs(ship.CyclicRoll) > 0.05) ended |= ship.Man.Release(Holds.Speed | Holds.Place);
+                if (Math.Abs(ship.Pedal) > 0.05) ended |= ship.Man.Release(Holds.Heading | Holds.Place);
+                if (m.ToggleHeliManual) { ship.SetHeliManual(!ship.HeliManual); Sound("effect/latch", at); Tell(by, ship.HeliManual ? "heli-mode-manual" : "heli-mode-assist"); }
+                if (m.CaptureTrim) { ship.CaptureHeliTrim(); Sound("effect/latch", at); Tell(by, "heli-trim-set"); }
+            }
+            if (m.ToggleSling && ship.HasSling) UseSlingHookCell(by, ship, at);
             if (m.SetRudder && float.IsFinite(m.Rudder)) ended |= ship.SetRudder(m.Rudder);
             if (m.SetSteam && float.IsFinite(m.Steam))
             {
@@ -670,8 +731,8 @@ namespace HorizonsHulls
             if (what is not (Holds.Heading or Holds.Speed or Holds.Place)) return;
             if (ship.Man.Release(what) != Holds.None) { Bell(at); return; }
             if (!ship.HasSteersman) { Tell(by, "no-steersman"); return; }
-            if (what != Holds.Speed && !ship.HasRudder) { Tell(by, "no-rudder"); return; }
-            if (what != Holds.Heading && !ship.HasEngine) { Tell(by, "no-engine"); return; }
+            if (what != Holds.Speed && !ship.HasRudder && !ship.IsHelicopter) { Tell(by, "no-rudder"); return; }
+            if (what != Holds.Heading && !ship.HasEngine && !ship.IsHelicopter) { Tell(by, "no-engine"); return; }
             if (what == Holds.Place && !ship.Flying) { Tell(by, "place-aloft"); return; }
             if (ship.Trip.Running) ship.Trip.CancelVoyage();
             if (ship.Berthed) ship.Trip.Undock();
@@ -688,6 +749,9 @@ namespace HorizonsHulls
             ship.Row = 0;
             ship.Back = false;
             ship.Climb = 0;
+            ship.CyclicPitch = 0;
+            ship.CyclicRoll = 0;
+            ship.Pedal = 0;
             if (p?.ConnectionState == EnumClientState.Playing) net.SendPacket(new HelmStatus { Steering = false }, p);
         }
 
@@ -991,7 +1055,8 @@ namespace HorizonsHulls
                 AlarmLevel = (int)ship.Alarm.Level, AlarmText = ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
                 HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom,
                 HasWings = ship.HasWings, HasFlaps = ship.HasFlaps, Flaps = (float)ship.Flaps,
-                CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f
+                CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f,
+                IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning
             }, p);
         }
 
@@ -1004,6 +1069,7 @@ namespace HorizonsHulls
             // Resting on anything counts, also with the bow on the shore and the rest hanging over the water.
             if (ship.Height(sapi.World.BlockAccessor) > 1.5 && (ship.Flying || !body.OnGround)) { Tell(by, "land-first"); return false; }
             if (ship.HasBallast) ship.FlushTankNbt(force: true);
+            if (ship.SlingAttached) ship.ToggleSling(out _);
             var ba = sapi.World.BlockAccessor;
             var east = body.DirectionToWorld(new Vec3d(1, 0, 0));
             int turns = GameMath.Mod((int)Math.Round(Math.Atan2(east.Z, east.X) / (Math.PI / 2)), 4);      // clockwise quarter turns

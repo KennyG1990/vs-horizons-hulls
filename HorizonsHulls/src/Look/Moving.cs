@@ -47,33 +47,36 @@ namespace HorizonsHulls
         public static readonly Vec3f Centre = new(.5f, .5f, .5f), Up = new(0, 1, 0);
         public static Vec3f Dir(BlockFacing f) => new(f.Normali.X, f.Normali.Y, f.Normali.Z);
 
-        // The same blocks and belt links give the same shafts, so work them out once per snapshot.
-        static (IGridView For, long BlocksVer, long BeltVer, Shafts Found) last;
+        // The same blocks, belt links, and revgear configs give the same shafts, so work them out once per snapshot.
+        static (IGridView For, long BlocksVer, long BeltVer, long RevVer, long RevBeVer, Shafts Found) last;
         public static Shafts Drive(IGridView g)
         {
             long bv = g.Body?.BlocksVersion ?? 0;
             long pv = BlockEntityPulley.ClientVersion;
-            if (ReferenceEquals(last.For, g) && last.BlocksVer == bv && last.BeltVer == pv) return last.Found;
+            long rv = (long)Math.Round(g.Body?.GetSignal("revgear_ver") ?? 0);
+            long rbe = BlockEntityRevGear.ClientVersion;
+            if (ReferenceEquals(last.For, g) && last.BlocksVer == bv && last.BeltVer == pv && last.RevVer == rv && last.RevBeVer == rbe) return last.Found;
             IEnumerable<BlockPos> Belts(int x, int y, int z)
             {
                 var links = BlockEntityPulley.LiveLinks(Live.Capi, g.Body, x, y, z);
                 for (int i = 0; i < links.Count; i++) yield return new BlockPos(x + links[i].X, y + links[i].Y, z + links[i].Z, 0);
             }
-            var found = Shafts.Find(g.Body.GetBlockPositions(), g.Body.GetBlockCode, Belts);
-            last = (g, bv, pv, found);
+            byte[] LiveData(int x, int y, int z) => BlockEntityRevGear.LiveData(Live.Capi, g.Body, x, y, z);
+            var found = Shafts.Find(g.Body.GetBlockPositions(), g.Body.GetBlockCode, Belts, LiveData);
+            last = (g, bv, pv, rv, rbe, found);
             return found;
         }
         public static System.Func<ISubGridBody, double> Angle(IGridView g, int x, int y, int z, BlockFacing about)
         {
-            long seenBv = g.Body?.BlocksVersion ?? 0, seenPv = BlockEntityPulley.ClientVersion;
+            long seenBv = g.Body?.BlocksVersion ?? 0, seenPv = BlockEntityPulley.ClientVersion, seenRv = (long)Math.Round(g.Body?.GetSignal("revgear_ver") ?? 0), seenRbe = BlockEntityRevGear.ClientVersion;
             var on = Drive(g).At(x, y, z, about, out double spin); string key = on?.Key; var game = new Live(g.Body, x, y, z, about);
             return b =>
             {
                 if (game.Turns(out double angle)) return angle;
-                long bv = b.BlocksVersion, pv = BlockEntityPulley.ClientVersion;
-                if (bv != seenBv || pv != seenPv)
+                long bv = b.BlocksVersion, pv = BlockEntityPulley.ClientVersion, rv = (long)Math.Round(b.GetSignal("revgear_ver")), rbe = BlockEntityRevGear.ClientVersion;
+                if (bv != seenBv || pv != seenPv || rv != seenRv || rbe != seenRbe)
                 {
-                    seenBv = bv; seenPv = pv;
+                    seenBv = bv; seenPv = pv; seenRv = rv; seenRbe = rbe;
                     key = Drive(g).At(x, y, z, about, out spin)?.Key;
                 }
                 return key == null ? 0 : spin * b.GetSignal(key);

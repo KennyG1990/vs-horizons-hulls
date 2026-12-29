@@ -7,7 +7,9 @@ namespace HorizonsHulls.Course
     static class RotorGuide
     {
         public static Picture For(Dictionary<string, string> set) =>
-            set.TryGetValue("show", out var show) && show == "quad" ? new QuadShip() : new BladeCraft();
+            set.TryGetValue("show", out var show) && show == "quad" ? new QuadShip()
+            : show == "heli" ? new HeliBuild()
+            : new BladeCraft();
     }
 
     /// <summary>Interactive 5-step blade manufacturing walkthrough: Place -> Thin (Board) -> Slope -> Copy/Mirror -> Bolt & Ring.</summary>
@@ -314,6 +316,90 @@ namespace HorizonsHulls.Course
                     s.Dot(Ink.Blue.With(.85), nx - 42, hy - 10 + t * 76, 2.2);
                     s.Dot(Ink.Blue.With(.85), nx + 42, hy - 10 + t * 76, 2.2);
                 }
+            }
+        }
+    }
+
+    /// <summary>Interactive helicopter drivetrain guide: Tab 1 = Single-Rotor + Tail Rotor, Tab 2 = Twin-Rotor Tandem Chinook.</summary>
+    sealed class HeliBuild : Picture
+    {
+        double clock;
+        protected override void Begin()
+        {
+            High = 216;
+            Choices = new[] { L("heli-tab-single"), L("heli-tab-chinook") };
+        }
+        public override void Step(double dt) => clock += dt;
+
+        protected override void Still(Brush b)
+        {
+            b.Rect(Ink.Hole, 10, 10, 472, 166);
+            b.Rect(Ink.Hole, 10, 182, 472, 26);
+            if (Chosen == 0)
+            {
+                // Single-rotor side schematic: Engine -> Clutch -> CrossGear -> SwashHub (up) + DriveShaft -> TailBox -> TailHub
+                b.Say(L("heli-single-title"), 22, 28, 12, Ink.Gold, 0, true);
+                // Fuselage + tail boom
+                b.Shape(Ink.Wood, Ink.Pale, 1.5, 110, 124, 240, 124, 265, 100, 235, 76, 130, 76);
+                b.Rect(Ink.Wood, 240, 96, 170, 16); b.Frame(Ink.Pale, 1.2, 240, 96, 170, 16);
+                // Skids underneath
+                b.Line(Ink.Stone, 3, 130, 144, 240, 144);
+                b.Line(Ink.Stone, 2, 155, 124, 155, 144); b.Line(Ink.Stone, 2, 215, 124, 215, 144);
+                // Engine -> Clutch -> Crossgear -> Mast -> SwashHub
+                b.Rect(Ink.Red, 142, 92, 26, 22); b.Say(L("part-engine"), 155, 162, 10.5, Ink.Text, .5);
+                b.Rect(Ink.Blue, 172, 96, 16, 14); b.Say(L("part-clutch"), 180, 140, 10, Ink.Blue, .5);
+                b.Rect(Ink.Gold, 192, 92, 22, 22);
+                b.Line(Ink.Gold, 3, 203, 92, 203, 52);
+                b.Rect(Ink.Pale, 190, 44, 26, 14); b.Frame(Ink.Gold, 1.4, 190, 44, 26, 14);
+                b.Line(Ink.Pale, 3, 108, 49, 298, 49);
+                b.Say(L("part-swash"), 203, 36, 11, Ink.Gold, .5, true);
+                // Tail driveshaft -> TailBox -> TailHub
+                b.Dash(Ink.Gold, 2.2, 6, 214, 104, 405, 104);
+                b.Rect(Ink.Gold, 404, 95, 18, 18);
+                b.Ring(Ink.Blue, 2.2, 413, 104, 24);
+                b.Say(L("part-tail"), 413, 146, 10.5, Ink.Blue, .5, true);
+                b.Say(L("heli-cap-single"), 246, 199, 11.5, Ink.Gold, .5, true);
+            }
+            else
+            {
+                // Tandem Chinook side schematic: 2 counter-rotating SwashHubs linked by Driveshaft + RevGear + Clutches + 2 Engines
+                b.Say(L("heli-chinook-title"), 22, 28, 12, Ink.Gold, 0, true);
+                b.Shape(Ink.Wood, Ink.Pale, 1.5, 96, 128, 386, 128, 404, 98, 376, 82, 114, 82, 86, 106);
+                // Sync shaft running along fuselage roof through RevGear
+                b.Dash(Ink.Gold, 2.4, 6, 134, 94, 356, 94);
+                b.Rect(Ink.Red, 230, 84, 28, 20); b.Frame(Ink.Gold, 1.4, 230, 84, 28, 20);
+                b.Say(L("part-revgear"), 244, 76, 10.5, Ink.Gold, .5, true);
+                // Twin engines + clutches
+                b.Rect(Ink.Red, 165, 104, 24, 18); b.Rect(Ink.Blue, 192, 106, 14, 14);
+                b.Rect(Ink.Red, 298, 104, 24, 18); b.Rect(Ink.Blue, 280, 106, 14, 14);
+                b.Say(L("heli-twin-eng"), 244, 148, 10.5, Ink.Text, .5);
+                // Fore and aft counter-rotating swashhub masts
+                b.Line(Ink.Gold, 3, 134, 94, 134, 52);
+                b.Line(Ink.Gold, 3, 356, 94, 356, 44);
+                b.Line(Ink.Blue, 3, 62, 50, 206, 50);
+                b.Line(Ink.Gold, 3, 284, 42, 428, 42);
+                b.Say("CCW", 134, 38, 10.5, Ink.Blue, .5, true);
+                b.Say("CW", 356, 32, 10.5, Ink.Gold, .5, true);
+                b.Say(L("heli-cap-chinook"), 246, 199, 11.5, Ink.Gold, .5, true);
+            }
+        }
+
+        public override void Moving(Stage s)
+        {
+            double w = (clock * 220) % 360;
+            if (Chosen == 0)
+            {
+                s.Put("heli-tail-spin", 42, 42, b =>
+                {
+                    for (int i = 0; i < 4; i++) b.At(0, 0, i * 90, () => b.Rect(Ink.Pale, 3, -1.5, 16, 3));
+                    b.Dot(Ink.Gold, 0, 0, 3.5);
+                }, 413, 104, w * 2);
+            }
+            else
+            {
+                double p = 0.5 + 0.5 * Math.Sin(clock * 4.0);
+                s.Dot(Ink.Blue, 134, 50, 3 + p * 2);
+                s.Dot(Ink.Gold, 356, 42, 3 + (1 - p) * 2);
             }
         }
     }

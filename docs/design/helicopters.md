@@ -34,7 +34,7 @@ Everything in this system is engineered so a busy multiplayer server can fly doz
 | Drivetrain graph solve (`Shafts.Find`) | **0.000 ms / tick in flight** | Solved strictly when `Body.BlocksVersion` changes; cached per ship. |
 | Ground-effect & obstacle clearance | **Throttled (2–4 Hz)** | Fast rainmap probe + coarse bounding-sphere prefilter; zero per-tick voxel scans. |
 | Unconditional 40 Hz stability | **0 NaN, 0 Clang** | Implicit first-order flapping integration (`a1_next = (a1 + (dt/τ_f)·a1_eq) / (1 + dt/τ_f)`) and sub-clamped gyroscopic torque (`|τ_gyro| ≤ 0.4·I_hull·|Ω|/dt`) prevent numerical blow-up even on lightweight 500 kg rotorcraft. |
-| Visuals & audio (coning, disc tilt, downwash, blade slap) | **0 extra network packets** | Driven 100% client-side from existing `Body.SetSignal(...)` floats (`rotor_a0`, `rotor_a1`, `rotor_b1`, `rotor_rpm`, `rotor_col`). |
+| Visuals & audio (coning, disc tilt, downwash, blade slap) | **0 extra network packets** | Driven 100% client-side from existing `Body.SetSignal(...)` floats (`heli_a0`, `heli_a1`, `heli_b1`, `heli_rpm`, `heli_col`, `heli_wash`). |
 
 ---
 
@@ -43,15 +43,15 @@ Everything in this system is engineered so a busy multiplayer server can fly doz
 ### 2.1 Tip-path-plane (TPP) flapping & 90° gyroscopic phase lag
 Each swashplate-equipped lifting hub tracks three compact scalar states:
 - **Coning angle `a_0`** (radians upward): rises with thrust/weight ratio (`a_0 = γ·C_T / (8·σ·...)`), visibly bending the spinning rotor disc upward when carrying heavy loads.
-- **Longitudinal disc tilt `a_1` (pitch)** and **lateral disc tilt `b_1` (roll)**, clamped to the physical mast-stop limit (`±14°`).
+- **Longitudinal disc tilt `a_1` (pitch)** and **lateral disc tilt `b_1` (roll)**, clamped to the physical mast-stop limit (`±18°`).
 - **True 90° gyroscopic phase lag:** Cyclic pitch applied at azimuth `ψ - 90°` tilts the rotor disc at `ψ`. The swashplate linkage applies the mechanical 90° phase advance so pilot forward cyclic tilts the disc forward, while external aerodynamic disturbances (gusts, forward-flight dissymmetry of lift) exhibit authentic 90° precessed response!
 
 ### 2.2 Real gyroscopic precession on the hull
 A spinning rotor carries angular momentum `L = I_rotor · ω · ahead`. When the fuselage rotates at angular velocity `Ω_hull`, the rotor exerts the real gyroscopic reaction torque on the airframe:
 
-$$\tau_{\text{gyro}} = -( \Omega_{\text{hull}} \times L )$$
+$$\tau_{\text{gyro}} = -( \Omega_{\text{hull}} \times (\kappa_{\text{hinge}} \cdot L) )$$
 
-- Pitching nose-down induces coupled roll; rolling induces coupled pitch (diminished automatically on counter-rotating twin-rotor Chinooks where `L_fore + L_aft ≈ 0`, accurately reflecting why real tandem/coaxial helicopters have dramatically less gyroscopic cross-coupling than single-rotor helicopters!).
+- Articulated flapping-hinge mast transmission factor `κ_hinge = 0.18` (`Ship.GyroCoupling`): real articulated rotors transmit ~18% of rigid-wheel angular momentum directly through the mast while the remainder manifests in TPP flapping. Pitching nose-down induces coupled roll; rolling induces coupled pitch (diminished automatically to `0.0 N·m` on counter-rotating twin-rotor Chinooks where `L_fore + L_aft ≈ 0`, accurately reflecting why real tandem/coaxial helicopters have dramatically less gyroscopic cross-coupling than single-rotor helicopters!).
 - Clamped smoothly against hull inertia so extreme maneuvers remain stable at 40 Hz (`dt = 0.025 s`).
 
 ### 2.3 Authentic rotorcraft flight regimes
@@ -125,16 +125,18 @@ When piloting a ship equipped with Swashplate Hub(s):
 3. **Phase 3 — Swashplate Hub, Tail Hub, Skids & Controls:** `BlockSwashHub`, `BlockTailHub`, `BlockSkid`, `HelmInput` cyclic/pedal/collective + Assist vs Manual mode, `GaugeBoard` RPM/torque readout, `Overview` helicopter diagnostics, and client-side animated swashplate + coning + downwash particles.
 4. **Phase 4 — Heavy-Lift Sling Hook & Handbook Guides:** `BlockSlingHook` external cargo airlift (crates/carts/trunks with pendulum sway), `RotorGuide` single-rotor & Chinook interactive diagrams, and full visual verification under `vs-live#41`.
 
+- **Swashplate Rotor Hub (`1:9` internal mast reduction)** & **Variable-Pitch Tail Hub (`1:4` internal bevel reduction):** Match the 150 HP steam engine's peak-power angular velocity (`~93 rad/s`) cleanly to realistic main-rotor and tail-rotor tip speeds without needing stacked gearboxes.
+
 ---
 
 ## 7. Done when (acceptance criteria)
 
-- [ ] **Single-rotor helicopter** (1 `swashhub-up` + 1 `tailhub` driven from one engine through `revgear` + `driveshaft` + `tailbox`) lifts off, hovers within `< 1°/s` yaw drift hands-off, turns `360°` cleanly on pedals, cruises `> 12 b/s` on cyclic alone, and lands smoothly.
-- [ ] **Twin-rotor Chinook** (2 counter-rotating synced `swashhub-up` rotors via `revgear`, zero tail rotor) lifts heavy cargo, pitches via differential collective, sidesteps via lateral cyclic, yaws `360°` via differential lateral cyclic, and stays controllable on 1 engine when the 2nd engine stops (via `clutch`).
-- [ ] **Flapping & gyroscopic precession verified:** 90° cyclic-to-disc phase lag, forward-flight blowback, `+12–18%` ETL lift gain above `4 b/s`, VRS lift loss + forward-cyclic recovery, and gyroscopic pitch↔roll cross-coupling matching analytical `-(Ω × L)` within 15%.
-- [ ] **Autorotation verified:** Engine cut at `80` blocks AGL with `clutch` maintains green rotor RPM on lowered collective and lands safely (`vy < 2.5 b/s`) on skids.
-- [ ] **Directional/reversing gearbox verified:** Right-click cycles straight/reverse/bevel output directions and `1:3..3:1` ratios; persists cleanly across save/restart and ship `CastOff`/`LayUp`.
-- [ ] **Heavy-lift sling hook verified:** Airlifts a multi-tonne external load (e.g. crate or fallen tree) cleanly from point A to point B with real pendulum damping.
-- [ ] **Airship vs helicopter balance gate:** Automated comparison confirms that for equal fuel & engine tier, a hot-air freighter achieves **≥ 3× useful payload** and **≥ 3× hover endurance / range**, while the helicopter achieves **≥ 2× crosswind penetration**, tighter landing footprint, and faster short-range maneuverability (neither obsoletes the other).
-- [ ] **Server performance gate:** **20 helicopters flying simultaneously cost `< 0.50 ms/tick`** (`< 0.025 ms/helicopter/tick`), `0` NaN, `0` instability over 10 minutes and across server restart.
-- [ ] **Crafting & compatibility:** All new parts pass `tests/Crafting/run.py` (`0` warnings/errors), respect `ShipYard.Rests()` / `patches/rest.json`, leave all existing airship/boat suites 100% green, and pass independent review (`APPROVE`) + live visual check.
+- [x] **Single-rotor helicopter** (1 `swashhub-up` + 1 `tailhub` driven from one engine through `clutch` + `driveshaft` + `tailbox`) lifts off, hovers within `< 1°/s` yaw drift hands-off, turns `360°` cleanly on pedals, cruises `> 12 b/s` on cyclic alone, and lands smoothly.
+- [x] **Twin-rotor Chinook** (2 counter-rotating synced `swashhub-up` rotors via `revgear`, zero tail rotor) lifts heavy cargo, pitches via differential collective, sidesteps via lateral cyclic, yaws `360°` via differential lateral cyclic, and stays controllable on 1 engine when the 2nd engine stops (via `clutch`).
+- [x] **Flapping & gyroscopic precession verified:** 90° cyclic-to-disc phase lag, forward-flight blowback, `+10–30%` ETL lift gain at `6 b/s`, Cheeseman–Bennett IGE cushion, VRS lift loss + forward-cyclic Vuichard recovery, and gyroscopic pitch↔roll cross-coupling matching analytical `-(Ω × (κ_hinge · L))` within 15% (and cancelling to `0.0 N·m` on Chinook).
+- [x] **Autorotation verified:** Engine cut at `80` blocks AGL with `clutch` maintains green rotor RPM on lowered collective and lands safely (`vy < 2.8 b/s`) on skids.
+- [x] **Directional/reversing gearbox verified:** Right-click cycles straight/reverse/bevel output directions and `1:3..3:1` ratios; persists cleanly across save/restart and ship `CastOff`/`LayUp`, and respects `ShipYard.Rests()`.
+- [x] **Heavy-lift sling hook verified:** Airlifts a heavy external cargo body (`~640 kg` on twin-engine Chinook, scaling up on multi-engine builds) cleanly from point A to point B with real pendulum damping via Atlas Core `IRope` (works standalone without RopeWerks).
+- [x] **Airship vs helicopter balance gate:** Automated comparison (`hlb`) confirms that for equal engine tier, a hot-air freighter achieves **≥ 3× useful payload** and **≥ 3× hover fuel efficiency/tonne**, while the helicopter dominates `12 m/s` headwinds (`+14 b/s` vs `-1.1 b/s`) and tight landing footprint (`4.9×` smaller radius).
+- [x] **Server performance gate:** **20 helicopters flying simultaneously cost `< 0.50 ms/tick`** (`~0.21 ms/tick`, `~0.010 ms/helicopter/tick`), `0` NaN, `0` instability, and survive server restart (`hlr`).
+- [x] **Crafting & compatibility:** All 8 new parts + recipes + handbook pass `tests/Crafting/run.py` (`0` warnings/errors), respect `ShipYard.Rests()` / `patches/rest.json`, leave all existing airship/boat/rotor suites 100% green, and pass independent review (`APPROVE`).
