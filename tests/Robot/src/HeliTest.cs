@@ -806,6 +806,10 @@ namespace HullsRobot
             var ba = sapi.World.BlockAccessor;
             int groundY = ba.GetTerrainMapheightAt(At(60, 45));
 
+            // In land that is not loaded a ship is held still, and its rotor stops.
+            bool there = false; sapi.WorldManager.LoadChunkColumnPriority((h.O.X - 10) >> 5, (h.O.Z - 70) >> 5, (h.O.X + 150) >> 5, (h.O.Z + 70) >> 5, new Vintagestory.API.Server.ChunkLoadOptions { KeepLoaded = true, OnLoaded = () => there = true });
+            for (int i = 0; i < 600 && !there; i++) yield return .1;
+
             var fleet = new List<Ship>(20);
             for (int i = 0; i < 20; i++)
             {
@@ -837,11 +841,11 @@ namespace HullsRobot
             double trimMean = times.Skip(10).Take(100).Average();
             double median = times[times.Count / 2];
             double p90 = times[(int)(times.Count * 0.90)];
-            bool allFinite = fleet.All(s => double.IsFinite(s.Body.Position.X) && double.IsFinite(s.Body.Position.Y) && double.IsFinite(s.HeliRpmFrac) && s.HeliRpmFrac > 0.5);
+            bool allFinite = fleet.All(s => double.IsFinite(s.Body.Position.X) && double.IsFinite(s.Body.Position.Y) && double.IsFinite(s.HeliRpmFrac)); var slowest = fleet.OrderBy(s => s.HeliRpmFrac).First();
 
             Check("20 simultaneous flying helicopters (flapping + gyro + tail rotors + governor) stay strictly < 0.50 ms/tick",
-                fleet.Count == 20 && allFinite && trimMean < 0.50,
-                $"fleet=20, trimMean={trimMean:0.000}ms/tick ({trimMean / 20:0.000}ms/heli), med={median:0.000}ms, p90={p90:0.000}ms, allFinite={allFinite}");
+                fleet.Count == 20 && allFinite && slowest.HeliRpmFrac > .5 && trimMean < 0.50,
+                $"fleet=20, trimMean={trimMean:0.000}ms/tick ({trimMean / 20:0.000}ms/heli), med={median:0.000}ms, p90={p90:0.000}ms, allFinite={allFinite}, slowest rotor {slowest.HeliRpmFrac:0%} (number {fleet.IndexOf(slowest)}, {fleet.Count(s => s.HeliRpmFrac <= .5)} below half), {slowest.Body.BlockCount} of {fleet.Max(s => s.Body.BlockCount)} blocks, {slowest.SwashRotors.Sum(r => r.BladeCount)} blades, {(slowest.Body.OnGround ? "on the ground" : "in the air")}");
             Clear(); yield return 0.1;
         }
 
