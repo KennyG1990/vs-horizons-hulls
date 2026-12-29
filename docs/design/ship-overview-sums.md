@@ -6,9 +6,10 @@ What [the window](ship-overview.md) says, and how it is worked out. All places a
 
 | Name | What it is |
 |---|---|
-| **Empty weight** | Every block, with the cloth of balloons on ropes |
-| **Load** | What pulls down on ropes, and water in the hull |
-| **Weight now** | Both |
+| **Empty weight** | Every block, with the cloth of balloons on ropes (empty shells) |
+| **Cargo in chests** | Bounded weight of items and liquids stored inside containers aboard |
+| **Load** | What pulls down on ropes, riders aboard, and water in the hull |
+| **Weight now** | Empty weight, cargo, and load together |
 | **Maximum takeoff weight** | What the balloons lift at 120 °C in today's air at this height, less one percent. The burner's governor refuses to take off with less to spare |
 | **Left for cargo** | Maximum takeoff weight less weight now |
 
@@ -47,4 +48,4 @@ Every free place that can be reached on foot from the helm, with something to st
 
 - Wind, engine, rudder and anchor. They lean a ship as well, and stop when they stop.
 - Swinging. A ship swings like a lamp, once in about 30 seconds, and hardly anything stops it. The window says where it would come to rest, and beside it how it lies right now.
-- People aboard, since they weigh nothing in the physics yet. When they do, `Gather.Of` is the place to add them.
+- Riders aboard count in `Gather.Of` via `atlas.RidersOn`. Container cargo counts directly in `AtlasCore`'s `Weights.Of(BlockEntity)` and `Paper.Cargo`.

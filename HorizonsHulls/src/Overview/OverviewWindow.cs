@@ -15,7 +15,7 @@ namespace HorizonsHulls.Overview
     /// <summary>The window: the ship in 3D with her marks, the numbers beside it, ballast below. Docs: ship-overview.</summary>
     public sealed class OverviewWindow : GuiDialog
     {
-        const double Wide = 500, Side = 268, Gap = 14, Top = 30, Below = 146; double High = 372, sideW = Side; const float Every = 2; const int Fine = 2;
+        const double Wide = 500, Side = 268, Gap = 14, Top = 30, Below = 168; double High = 372, sideW = Side; const float Every = 2; const int Fine = 2;
         readonly OverviewClient mine; readonly IAtlasPhysicsApi atlas; readonly Picture picture;
         readonly Dictionary<string, LoadedTexture> art = new(), words = new();
         List<(ISubGridBody Body, float[] Place)> models = new(); OverviewClient.ModelLoader modelLoader; List<Art.Line> table = new(); OverviewPlaces places; BlockPos pointed; ElementBounds pane;
@@ -32,6 +32,7 @@ namespace HorizonsHulls.Overview
         public string Lean { get; private set; } = "";
         public string Note { get; private set; } = "";
         public string Block { get; private set; } = "";
+        public string Move { get; private set; } = "";
         public string Ballast { get; private set; } = "";
         /// <summary>Milliseconds: the last picture, the worst frame while painting this ship, opening setup, and one frame without a new one.</summary>
         public double Painting { get; private set; } public double WorstPainting { get; private set; } public double Opening { get; private set; } public double Cost { get; private set; }
@@ -50,7 +51,7 @@ namespace HorizonsHulls.Overview
         internal void Show(OverviewReport r)
         {
             watch.Restart();
-            Report = r; places = null; pointed = null; Ballast = Block = ""; Air = r.CanFly; Balloon = true; asked = false; since = 0; whole = false; painted = -1; WorstPainting = 0; picture.Dispose();
+            Report = r; places = null; pointed = null; Move = Ballast = Block = ""; Air = r.CanFly; Balloon = true; asked = false; since = 0; whole = false; painted = -1; WorstPainting = 0; picture.Dispose();
             modelLoader = r.Ship == null ? mine.StartModels(r.At) : null;
             models = modelLoader?.Models ?? new();
             View.Set(Bow);
@@ -61,8 +62,11 @@ namespace HorizonsHulls.Overview
         internal void Take(OverviewPlaces p)
         {
             asked = false; places = p; int n = p.Cells?.Length / 3 ?? 0; string kg = Art.Kg(p.Piece), lean = Art.Num(Balance.Degrees(p.Up));
-            Ballast = p.Outcome switch { Balance.Outcome.Done => L("ballast-done", n, kg, lean), Balance.Outcome.Short => L("ballast-short", n, kg, lean), Balance.Outcome.Level => L("ballast-level"), Balance.Outcome.TooHeavy => L("ballast-heavy", kg), Balance.Outcome.NoPlace => L("ballast-none"), _ => L("ballast-unsound") };
-            if (n > 0 && Balloon) Bag(false); Say();
+            string ballast = p.Outcome switch { Balance.Outcome.Done => L("ballast-done", n, kg, lean), Balance.Outcome.Short => L("ballast-short", n, kg, lean), Balance.Outcome.Level => L("ballast-level"), Balance.Outcome.TooHeavy => L("ballast-heavy", kg), Balance.Outcome.NoPlace => L("ballast-none"), _ => L("ballast-unsound") };
+            Move = Art.MoveHint(p, Bow, Name);
+            bool moveLevels = !string.IsNullOrEmpty(Move) && p.MoveUp != null && Balance.Degrees(p.MoveUp) < Balance.Level;
+            Ballast = moveLevels ? "" : ballast;
+            if ((n > 0 || !string.IsNullOrEmpty(Move)) && Balloon) Bag(false); Say();
         }
 
         // ------------------------------------------------------------ the window itself
@@ -98,7 +102,9 @@ namespace HorizonsHulls.Overview
             y += 62;
             double lblW = Math.Round(190 * s), numX = Math.Round(194 * s), numW = Math.Max(58, Math.Round(82 * s)), kgX = numX + numW + 4, kgW = 22, whereX = kgX + kgW + 6, whereW = Math.Max(90, wide - whereX);
             c.AddStaticText(L("ballast"), small, ElementBounds.Fixed(0, y + 4, lblW, 20)).AddNumberInput(ElementBounds.Fixed(numX, y, numW, 24), t => piece = t, CairoFont.WhiteDetailText(), "piece").AddStaticText("kg", small, ElementBounds.Fixed(kgX, y + 4, kgW, 20)).AddSmallButton(L("where"), Where, ElementBounds.Fixed(whereX, y + 1, whereW, 22), EnumButtonStyle.Small)
-                .AddDynamicText("", small, ElementBounds.Fixed(0, y + 29, wide, 18), "ballast").AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, lblW, 24)).EndChildElements();
+                .AddDynamicText("", small, ElementBounds.Fixed(0, y + 29, wide, 18), "move")
+                .AddDynamicText("", small, ElementBounds.Fixed(0, y + 48, wide, 18), "ballast")
+                .AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, lblW, 24)).EndChildElements();
             SingleComposer = c.Compose(); SingleComposer.GetNumberInput("piece").SetValue(piece); SingleComposer.GetToggleButton("balloon")?.SetValue(Balloon); if (Report.CanFly) SingleComposer.ToggleButtonsSetValue("way", Air ? 0 : 1); painted = -1; Say();
         }
 
@@ -126,14 +132,19 @@ namespace HorizonsHulls.Overview
             if (Report == null || SingleComposer == null) return; var r = Report; string rest, note = r.Refused ?? (r.Ship == null ? L("ashore") : "");
             if (Air) rest = r.Hangs ? L("hangs", Art.Leans(r.Aloft, Bow)) : L("tips"); else rest = !r.Floats && !r.Fills ? L("says-sinks") : r.Fills ? L("says-fills") : !r.Stands ? L("says-falls") : L("lies", Art.Leans(r.Up, Bow));
             if (r.Ship != null && Hull is { } h && (Air ? r.Flying : r.Afloat)) note += L("now", Art.Leans(h.DirectionToLocal(new Vec3d(0, 1, 0)), Bow)); if (r.Moored) note += (note == "" ? "" : "  ") + L("moored");
-            (Lean, Note) = (rest, note); Block = Pointed(); SingleComposer.GetDynamicText("lean")?.SetNewText(Lean); SingleComposer.GetDynamicText("note")?.SetNewText(Note); SingleComposer.GetDynamicText("block")?.SetNewText(Block); SingleComposer.GetDynamicText("ballast")?.SetNewText(Ballast);
+            (Lean, Note) = (rest, note); Block = Pointed(); SingleComposer.GetDynamicText("lean")?.SetNewText(Lean); SingleComposer.GetDynamicText("note")?.SetNewText(Note); SingleComposer.GetDynamicText("block")?.SetNewText(Block); SingleComposer.GetDynamicText("move")?.SetNewText(Move); SingleComposer.GetDynamicText("ballast")?.SetNewText(Ballast);
         }
 
         double Piece => double.TryParse(piece, System.Globalization.NumberStyles.Float, GlobalConstants.DefaultCultureInfo, out double kg) && kg >= 1 ? Math.Min(kg, 20000) : 0;
         string Pointed()
         {
             if (pointed == null) return L("point"); if (Hull is not { } h || h.GetBlockCode(pointed.X, pointed.Y, pointed.Z) is not { } code) return "";
-            string says = L("this-block", Name(code), Art.Kg(Paper.Weighs(h, pointed.X, pointed.Y, pointed.Z))); bool sound = Air ? Report.Hangs : Report.Floats && Report.Stands;
+            double localCargo = Paper.CargoAt(h, pointed.X, pointed.Y, pointed.Z);
+            double shellKg = Math.Max(0, Paper.Weighs(h, pointed.X, pointed.Y, pointed.Z) - localCargo);
+            double cargoKg = Report.CargoAtCell(pointed.X, pointed.Y, pointed.Z);
+            if (cargoKg <= .5 && localCargo > .5) cargoKg = localCargo;
+            string says = cargoKg > .5 ? L("this-block-cargo", Name(code), Art.Kg(shellKg + cargoKg), Art.Kg(cargoKg)) : L("this-block", Name(code), Art.Kg(shellKg));
+            bool sound = Air ? Report.Hangs : Report.Floats && Report.Stands;
             return !sound || Piece == 0 ? says : says + " " + L("more-here", Art.Kg(Piece), Art.Leans(Report.With(Air, Piece, new Vec3d(pointed.X + .5, pointed.Y + .5, pointed.Z + .5)), Bow));
         }
 
@@ -143,7 +154,7 @@ namespace HorizonsHulls.Overview
         {
             switch (side) { case "side": View.Look(0, 0); break; case "front": View.Look(90, 0); break; case "top": View.Look(0, 90); break; } Bag(side != "top"); Fit(); return true;
         }
-        public void Way(bool air) { Air = air && Report.CanFly; places = null; Ballast = ""; if (Report.CanFly) SingleComposer?.ToggleButtonsSetValue("way", Air ? 0 : 1); Fill(); Say(); }
+        public void Way(bool air) { Air = air && Report.CanFly; places = null; Move = Ballast = ""; if (Report.CanFly) SingleComposer?.ToggleButtonsSetValue("way", Air ? 0 : 1); Fill(); Say(); }
         public void Bag(bool on) { if (Balloon != on) { Balloon = on; painted = -1; whole = false; Fit(); } SingleComposer?.GetToggleButton("balloon")?.SetValue(on); }
         public bool Where()
         {
@@ -208,7 +219,8 @@ namespace HorizonsHulls.Overview
                 }
             }
             else { all.Add(new(Mark.Weight, r.Weight, L("mark-weight"))); if (r.Floats) { all.Add(new(Mark.Buoyancy, r.Buoyancy, L("mark-buoyancy"))); all.Add(new(Mark.Loading, r.Flotation, L("mark-loading"))); } }
-            if (places?.Cells is { Length: > 0 } b && places.Air == Air) for (int i = 0; i < b.Length; i += 3) all.Add(new(Mark.Ballast, Cell(b, i), i == 0 ? L("mark-ballast", b.Length / 3, Art.Kg(places.Piece)) : null, 16));
+            bool moveLevels = places?.MoveFrom is { Length: 3 } && places.MoveTo is { Length: 3 } && places.Air == Air && places.MoveUp != null && Balance.Degrees(places.MoveUp) < Balance.Level;
+            if (!moveLevels && places?.Cells is { Length: > 0 } b && places.Air == Air) for (int i = 0; i < b.Length; i += 3) all.Add(new(Mark.Ballast, Cell(b, i), i == 0 ? L("mark-ballast", b.Length / 3, Art.Kg(places.Piece)) : null, 16));
             return all;
         }
 
@@ -219,7 +231,15 @@ namespace HorizonsHulls.Overview
                 Vec3d lift = r.Lift, foot = new(lift.X, r.Hull[1] - .5, lift.Z); Stroke(lift, foot, 1.5, new(.95f, .9f, .75f, .55f)); Stroke(lift, r.Weight, 3, Art.Colour(Mark.Lift));
             }
             else if (!Air && r.Floats) { Water(); Stroke(r.Weight, r.Buoyancy, 3, Art.Colour(Mark.Buoyancy)); }
-            if (places?.Cells is { } cells && places.Air == Air) for (int i = 0; i < cells.Length; i += 3) Cube(cells[i], cells[i + 1], cells[i + 2], Art.Colour(Mark.Ballast)); if (pointed != null) Cube(pointed.X, pointed.Y, pointed.Z, new(1, 1, 1, .8f));
+            bool moveLevels = places?.MoveFrom is { Length: 3 } && places.MoveTo is { Length: 3 } && places.Air == Air && places.MoveUp != null && Balance.Degrees(places.MoveUp) < Balance.Level;
+            if (!moveLevels && places?.Cells is { } cells && places.Air == Air) for (int i = 0; i < cells.Length; i += 3) Cube(cells[i], cells[i + 1], cells[i + 2], Art.Colour(Mark.Ballast));
+            if (places?.MoveFrom is { Length: 3 } mf && places.MoveTo is { Length: 3 } mt && places.Air == Air)
+            {
+                Cube(mf[0], mf[1], mf[2], Art.Colour(Mark.Lift));
+                Cube(mt[0], mt[1], mt[2], Art.Colour(Mark.Loading));
+                Stroke(new Vec3d(mf[0] + .5, mf[1] + .5, mf[2] + .5), new Vec3d(mt[0] + .5, mt[1] + .5, mt[2] + .5), 2.2, Art.Colour(Mark.Lift));
+            }
+            if (pointed != null) Cube(pointed.X, pointed.Y, pointed.Z, new(1, 1, 1, .8f));
 
             var said = all.Where(m => m.Says != null).ToList(); var spots = said.Select(m => { var p = View.At(m.At); var t = Word(m.Says); return (p.X, p.Y, (double)t.Width, (double)t.Height); }).ToList(); double away = GuiElement.scaled(24); var taken = all.Select(m => { var p = View.At(m.At); return (p.X, p.Y, GuiElement.scaled(m.Size)); }).ToList(); var at = Labels.Place(spots, View.Wide, View.High, away, 2, taken);
             for (int i = 0; i < said.Count; i++) { bool right = at[i].X > spots[i].X; Stroke(spots[i].X, spots[i].Y, right ? at[i].X - 2 : at[i].X + spots[i].Item3 + 2, at[i].Y + spots[i].Item4 * .5, 1.2, new(.93f, .86f, .72f, .6f)); }

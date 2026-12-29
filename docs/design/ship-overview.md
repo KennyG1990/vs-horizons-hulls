@@ -43,8 +43,8 @@ Facts only. Why hot air lifts is a matter for the encyclopedia.
 
 - The ship is drawn level, as on a drawing board, and the line between the centres shows the lean. A tilted picture would tilt the other way in half of the views.
 - No perspective. Side, front and top are then true to scale, and a block is as long at the bow as at the stern.
-- Empty weight is every block, crates included. The game does not know which block is cargo, and guessing would make the number wrong for somebody.
-- What lies in a chest weighs nothing, and people aboard weigh nothing. That is how the physics works today, so the window says the same.
+- Empty weight is every block, crates included, without the cargo inside them. Container cargo (chests, crates, trunks, barrels, vessels) is counted separately and shown as *Cargo in chests* whenever containers hold cargo, using Atlas Core's bounded stowage scale (~540 kg for a full 16-slot chest of granite/ore, 50 kg for a full 50 L barrel). When a loaded container causes lean, *Show where to put it* suggests moving that container first alongside ballast placements.
+- Riders aboard count in physics and external load.
 - No new block. The parts that open it are on every ship anyway.
 
 ## Done when

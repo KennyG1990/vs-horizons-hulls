@@ -46,6 +46,7 @@ namespace HorizonsHulls.Overview
 
         [ProtoMember(10)] public int Blocks;
         [ProtoMember(11)] public float Empty;
+        [ProtoMember(8)] public float Cargo;
         [ProtoMember(12)] public float Load;
         [ProtoMember(13)] public float LiftNow;
         [ProtoMember(14)] public float MostLift;
@@ -89,8 +90,19 @@ namespace HorizonsHulls.Overview
         [ProtoMember(52)] public string[] KindCodes;
         [ProtoMember(53)] public int[] KindCounts;
         [ProtoMember(54)] public float[] KindKg;
+        /// <summary>Hull-local coordinates [x,y,z,...] and cargo weights for up to 16 heaviest loaded containers (null when empty).</summary>
+        [ProtoMember(55)] public int[] CargoAt;
+        [ProtoMember(56)] public float[] CargoKg;
 
-        public float Weighs => Empty + Load;
+        public float Weighs => Empty + Cargo + Load;
+        public double CargoAtCell(int x, int y, int z)
+        {
+            if (CargoAt == null || CargoKg == null) return 0;
+            int n = Math.Min(CargoAt.Length / 3, CargoKg.Length);
+            for (int i = 0; i < n; i++)
+                if (CargoAt[i * 3] == x && CargoAt[i * 3 + 1] == y && CargoAt[i * 3 + 2] == z) return CargoKg[i];
+            return 0;
+        }
         public float MostTakeoff => (float)(MostLift / Balance.Margin);
         /// <summary>What she may weigh at most, and what is left of it, in the air or on the water.</summary>
         public float Most(bool air) => air ? MostTakeoff : Weighs + Room;
@@ -106,12 +118,16 @@ namespace HorizonsHulls.Overview
             var all = f.Kinds.ToList(); int blocks = f.Blocks; Vec3d low = V(f.Low), high = V(f.High);
             if (balloons != null) foreach (var (frame, corners) in balloons) { all.AddRange(frame.Kinds); blocks += frame.Blocks; foreach (var c in corners) { low = new(Math.Min(low.X, c.X), Math.Min(low.Y, c.Y), Math.Min(low.Z, c.Z)); high = new(Math.Max(high.X, c.X), Math.Max(high.Y, c.Y), Math.Max(high.Z, c.Z)); } }
             var kinds = all.GroupBy(k => k.Code).Select(g => (Code: g.Key, Count: g.Sum(k => k.Count), Kg: g.Sum(k => k.Kg))).OrderByDescending(k => k.Kg).Take(6).ToList(); var hook = b.CanFly ? b.Hook() : null; var four = b.CanFly ? b.Hooks() : null;
+            var loaded = AtlasCore.Physics.Paper.Containers(b.Hull).OrderByDescending(c => c.CargoKg).Take(16).ToList();
+            int[] cargoAt = loaded.Count > 0 ? loaded.SelectMany(c => new[] { c.X, c.Y, c.Z }).ToArray() : null;
+            float[] cargoKg = loaded.Count > 0 ? loaded.Select(c => (float)c.CargoKg).ToArray() : null;
             return new OverviewReport
             {
-                Bow = b.Bow.Code, Blocks = blocks, Empty = (float)b.Empty, Load = (float)b.Load, LiftNow = (float)b.LiftNow, MostLift = (float)b.MostLift, MostRotors = (float)b.MostRotors, CanFly = b.CanFly, Moored = b.Moored, Weight = b.Weight,
+                Bow = b.Bow.Code, Blocks = blocks, Empty = (float)b.Empty, Cargo = (float)b.Cargo, Load = (float)b.Load, LiftNow = (float)b.LiftNow, MostLift = (float)b.MostLift, MostRotors = (float)b.MostRotors, CanFly = b.CanFly, Moored = b.Moored, Weight = b.Weight,
                 Lift = b.Lift, Held = b.Held, HeldZ = (float)b.HeldZ, Aloft = b.Aloft, Hangs = b.Hangs, Hook = hook is { } h ? new[] { h.Cell.X, h.Cell.Y, h.Cell.Z } : null, HookAt = hook?.Knot, HookOff = (float)(hook?.Beside ?? 0), Hooks = four?.SelectMany(q => new[] { q.Cell.X, q.Cell.Y, q.Cell.Z }).ToArray(),
                 Floats = w.Floats, Stands = w.Stands, Fills = w.Fills, Up = w.Up, Line = (float)w.Line, Buoyancy = w.Buoyancy, Flotation = w.Flotation, Draught = (float)w.Draught, Freeboard = (float)w.Freeboard, Room = (float)b.WaterRoom, Gives = w.Gives.Select(g => (float)g).ToArray(),
-                Hull = Box(V(f.HullLow), V(f.HullHigh)), All = Box(low, high), KindCodes = kinds.Select(k => k.Code).ToArray(), KindCounts = kinds.Select(k => k.Count).ToArray(), KindKg = kinds.Select(k => (float)k.Kg).ToArray()
+                Hull = Box(V(f.HullLow), V(f.HullHigh)), All = Box(low, high), KindCodes = kinds.Select(k => k.Code).ToArray(), KindCounts = kinds.Select(k => k.Count).ToArray(), KindKg = kinds.Select(k => (float)k.Kg).ToArray(),
+                CargoAt = cargoAt, CargoKg = cargoKg
             };
         }
     }
@@ -126,5 +142,11 @@ namespace HorizonsHulls.Overview
         /// <summary>Cells, three numbers each.</summary>
         [ProtoMember(4)] public int[] Cells;
         [ProtoMember(5)] public Spot Up;
+        /// <summary>Optional single loaded container move that trims the ship without adding weight.</summary>
+        [ProtoMember(6)] public int[] MoveFrom;
+        [ProtoMember(7)] public int[] MoveTo;
+        [ProtoMember(8)] public string MoveCode;
+        [ProtoMember(9)] public float MoveKg;
+        [ProtoMember(10)] public Spot MoveUp;
     }
 }
