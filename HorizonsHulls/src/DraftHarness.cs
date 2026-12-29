@@ -320,6 +320,8 @@ namespace HorizonsHulls
         public const string AttrHitchY = "atlasHitchY";
         public const string AttrStamina = "atlasHarnessStamina";
         public const string AttrOwner = "atlasHarnessOwner";
+        public const string AttrHarnessItem = "atlasHarnessItem";
+        public const string TeamOwnerTag = "atlasTeamOwner";
         public const string DraftTag = "horizonshulls.draft";
         public const string DraftBrakeTag = "horizonshulls.draftbrake";
         public const string SeatBowTag = "horizonshulls.draftbow";
@@ -442,12 +444,14 @@ namespace HorizonsHulls
             target.WatchedAttributes.SetDouble(AttrMassKg, spec.MassKg);
             target.WatchedAttributes.SetDouble(AttrHitchY, spec.HitchY);
             target.WatchedAttributes.SetDouble(AttrStamina, 1.0);
+            target.WatchedAttributes.SetString(AttrHarnessItem, "horizonshulls:harness");
             if (by != null) target.WatchedAttributes.SetString(AttrOwner, by.PlayerUID);
             target.WatchedAttributes.MarkPathDirty(AttrHarnessed);
             target.WatchedAttributes.MarkPathDirty(AttrDraftId);
             target.WatchedAttributes.MarkPathDirty(AttrMassKg);
             target.WatchedAttributes.MarkPathDirty(AttrHitchY);
             target.WatchedAttributes.MarkPathDirty(AttrStamina);
+            target.WatchedAttributes.MarkPathDirty(AttrHarnessItem);
             target.WatchedAttributes.MarkPathDirty(AttrOwner);
             if (slot != null && (by == null || by.WorldData.CurrentGameMode != EnumGameMode.Creative))
             {
@@ -481,17 +485,21 @@ namespace HorizonsHulls
                     }
                 }
             }
+            string returnItemCode = target.WatchedAttributes.GetString(AttrHarnessItem, "horizonshulls:harness");
             target.WatchedAttributes.RemoveAttribute(AttrHarnessed);
             target.WatchedAttributes.RemoveAttribute(AttrDraftId);
             target.WatchedAttributes.RemoveAttribute(AttrMassKg);
             target.WatchedAttributes.RemoveAttribute(AttrHitchY);
             target.WatchedAttributes.RemoveAttribute(AttrStamina);
+            target.WatchedAttributes.RemoveAttribute(AttrHarnessItem);
             target.WatchedAttributes.RemoveAttribute(AttrOwner);
             target.WatchedAttributes.MarkAllDirty();
             target.Attributes?.SetDouble("atlasPullFx", 0);
             target.Attributes?.SetDouble("atlasPullFz", 0);
             target.Attributes?.SetBool("atlasSimValid", false);
-            if (sapi.World.GetItem(new AssetLocation("horizonshulls:harness")) is { } item)
+            var item = (!string.IsNullOrEmpty(returnItemCode) ? sapi.World.GetItem(new AssetLocation(returnItemCode)) : null)
+                ?? sapi.World.GetItem(new AssetLocation("horizonshulls:harness"));
+            if (item != null)
             {
                 var stack = new ItemStack(item, 1);
                 if (by == null || !by.InventoryManager.TryGiveItemstack(stack, true))
@@ -989,6 +997,9 @@ namespace HorizonsHulls
                 if (!aEnt && !bEnt) continue;
                 long eid = aEnt ? r.A.EntityId : r.B.EntityId;
                 Guid bid = aEnt ? r.B.BodyId : r.A.BodyId;
+                var targetBody = atlas.GetBody(bid);
+                if (targetBody == null) continue;
+                if (targetBody.Tags.TryGetValue(TeamOwnerTag, out var teamOwner) && !string.Equals(teamOwner, "horizonshulls", StringComparison.OrdinalIgnoreCase)) continue;
                 if (sapi.World.GetEntityById(eid) is not { Alive: true } ent) continue;
                 if (!ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
                 var spec = Registry.GetById(ent.WatchedAttributes.GetString(AttrDraftId, ""));
