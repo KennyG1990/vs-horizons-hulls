@@ -128,7 +128,10 @@ namespace HullsRobot
                 mob.Pos.SetFrom(mob.ServerPos);
                 var sys = sapi.ModLoader.Systems.First(m => m.GetType().Name == "AtlasPhysicsModSystem");
                 var yardObj = sys.GetType().GetField("ropes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(sys);
-                var stepFn = (Action<double>)Delegate.CreateDelegate(typeof(Action<double>), yardObj, yardObj.GetType().GetMethod("Step", BindingFlags.Public | BindingFlags.Instance));
+                var stepMi = yardObj.GetType().GetMethod("Step", BindingFlags.Public | BindingFlags.Instance);
+                Action<double> stepFn = stepMi.GetParameters().Length == 2
+                    ? ((Action<double, IReadOnlySet<Guid>>)Delegate.CreateDelegate(typeof(Action<double, IReadOnlySet<Guid>>), yardObj, stepMi)) is var fn2 ? (dt => fn2(dt, null)) : null
+                    : (Action<double>)Delegate.CreateDelegate(typeof(Action<double>), yardObj, stepMi);
                 var flushFn = (Action)Delegate.CreateDelegate(typeof(Action), yardObj, yardObj.GetType().GetMethod("FlushEntityTethers", BindingFlags.Public | BindingFlags.Instance));
                 // Warm up across 4 rounds (1600 ticks + brief yields) so .NET 10 TieredPGO finishes full Tier-1 JIT promotion of RopeYard.Step/RopeLine.Pull.
                 for (int round = 0; round < 4; round++)
