@@ -14,7 +14,9 @@ def ver(root):
     raw = json.loads((root / "modinfo.json").read_text("utf-8"))["version"]
     parts = (raw.partition("-")[0].split(".") + ["0", "0", "0", "0"])[:4]
     return ".".join(parts), raw
+ONLY = {n for n in os.environ.get("ONLY", "").split(",") if n}          # with ONLY=HeavyWorld,Robot everything else stays as it was built last time
 def proj(name, src, refs, root):
+    if ONLY and name not in ONLY and (O / name / f"{name}.dll").exists(): return O / name / f"{name}.dll"
     d = W / "obj" / name; d.mkdir(parents=True, exist_ok=True)
     asm_v, info_v = ver(root)
     (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>{asm_v}</AssemblyVersion><FileVersion>{asm_v}</FileVersion><InformationalVersion>{info_v}</InformationalVersion><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")

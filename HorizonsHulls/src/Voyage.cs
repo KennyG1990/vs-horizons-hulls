@@ -13,11 +13,13 @@ namespace HorizonsHulls
     /// <summary>
     /// Exact berth clamping (smooth draw-in + zero-drift holding + zero-jolt release) and open-air "go there" autopilot for a <see cref="Ship"/> (#36).
     /// </summary>
-    public sealed class Voyage
+    public sealed partial class Voyage
     {
         public const double CaptureDist = 10.0;
         public const double CaptureVert = 4.5;
         public const double CaptureSpeed = 2.4;
+        /// <summary>So far her crew throws a line at the end of a voyage, and so fast she may still be. The lines are far stronger than her engines, and they stop her.</summary>
+        const double LineReach = 22.0, LineSpeed = 3.2;
         const double DrawMoveSpeed = 1.6;       // blocks/s while drawing smoothly into the berth
         const double DrawTurnSpeed = 0.65;      // rad/s while squaring heading/level
         const double SnapPosEps = 0.015;
@@ -47,9 +49,12 @@ namespace HorizonsHulls
         public double TargetHeading { get; private set; }
         public double TargetKeelY { get; private set; }
         public string LastError { get; private set; }
-        double valve;
         double stallTimer;
         double noProgressTimer;
+        /// <summary>So long she has been moving about close to an open place without coming to rest on it.</summary>
+        double about;
+        /// <summary>How high her keel has been on this voyage while she could not get on, so that climbing counts as getting on.</summary>
+        double highest = double.NegativeInfinity; bool anew;
         double bestDist = double.MaxValue;
 
         public bool Running => State is VoyageState.Takeoff or VoyageState.Cruise or VoyageState.Approach or VoyageState.Berthing;
@@ -206,6 +211,8 @@ namespace HorizonsHulls
             if (ship.Anchored) ship.RaiseAnchor();
             ActiveBerth = true;
             Clamped = false;
+            if (berthPos != null) refused.Remove(berthPos);
+            LastError = null;
             BerthPos = berthPos?.Copy();
             BerthOrigin = originWorld.Clone();
             BerthHeading = Ship.Wrap(headingRad);
@@ -214,11 +221,8 @@ namespace HorizonsHulls
             berthCheckTimer = 0;
             ship.Steer = 0; ship.Throttle = 0; ship.Trim = 0; ship.Climb = 0;
             ship.CyclicPitch = 0; ship.CyclicRoll = 0; ship.Pedal = 0; ship.AutoRoll = 0;
-            ship.Body.IsAnchored = true;
-            ship.Body.SetTag(KeepChunksTag, null);
-            ship.Body.LinearVelocity = new Vec3d();
-            ship.Body.AngularVelocity = new Vec3d();
-            AnchorRopedBalloons();
+            ship.Body.SetTag(KeepChunksTag, "1");          // she still moves, so the land has to be there until she is fast
+            MakeFast();
             SaveBerthTag();
             return true;
         }
@@ -273,7 +277,8 @@ namespace HorizonsHulls
         public bool Undock(double cooldownSec = 12.0)
         {
             if (!ActiveBerth) return false;
-            ActiveBerth = false;
+            bool held = Clamped || settling;
+            ActiveBerth = settling = false;
             Clamped = false;
             BerthPos = null;
             BerthOrigin = null;
@@ -288,10 +293,13 @@ namespace HorizonsHulls
             }
             ship.Body.SetTag(Ship.BerthTag, null);
             ship.Body.SetTag(KeepChunksTag, null);
-            ship.Body.LinearVelocity = new Vec3d();
-            ship.Body.AngularVelocity = new Vec3d();
-            ship.Body.IsAnchored = false;
-            ReleaseRopedBalloons();
+            if (held)
+            {
+                ship.Body.LinearVelocity = new Vec3d();
+                ship.Body.AngularVelocity = new Vec3d();
+                ship.Body.IsAnchored = false;
+                ReleaseRopedBalloons();
+            }
             ship.PrepareZeroJoltRelease();
             ship.Body.Wake();
             return true;
@@ -307,6 +315,7 @@ namespace HorizonsHulls
             State = VoyageState.Idle;
             TargetBerth = null;
             TargetOrigin = TargetCenter = null;
+            ForgetLand();
             stallTimer = 0;
             noProgressTimer = 0;
             bestDist = double.MaxValue;
@@ -354,15 +363,19 @@ namespace HorizonsHulls
             TargetHeading = head;
             TargetKeelY = keelY;
             LastError = null;
-            valve = 0;
             stallTimer = 0;
             noProgressTimer = 0;
             bestDist = double.MaxValue;
-            ship.Man.ResetDrive();
+            about = 0;
+            highest = double.NegativeInfinity; anew = false;
+            ForgetLand();
+            home = ship.Body.Position.Clone();
+            ship.Man.BeginFlight();
 
             double dist = FlatDist(ship.Body.Position, center);
             double dy = Math.Abs((ship.Body.Position.Y - ship.Keel) - keelY);
-            if (TargetBerth != null && dist < CaptureDist && dy < CaptureVert && ship.Body.LinearVelocity.Length() < CaptureSpeed)
+            var n = WayOut(TargetBerth, center, head);
+            if (TargetBerth != null && (n == null || CanCatch(ship.Body.Position, n)) && dist < CaptureDist && dy < CaptureVert && ship.Body.LinearVelocity.Length() < CaptureSpeed)
             {
                 State = VoyageState.Berthing;
                 EngageBerth(TargetBerth, TargetOrigin, TargetHeading, true);
@@ -426,6 +439,8 @@ namespace HorizonsHulls
         public void StepBerth(double dt, IBlockAccessor ba = null)
         {
             if (cooldown > 0) cooldown = Math.Max(0, cooldown - dt);
+            world = ba ?? world;
+            if (refused.Count > 0 && !ActiveBerth) refused.RemoveAll(q => FlatDist(ship.Body.Position, q.ToVec3d()) > CaptureDist + ship.Body.BoundingRadius + 4);
             if (!ActiveBerth) return;
 
             // Detect berths broken/removed offline or across server restarts.
@@ -439,13 +454,16 @@ namespace HorizonsHulls
                 }
             }
 
-            ship.Body.IsAnchored = true;
             ship.Steer = 0; ship.Throttle = 0; ship.Trim = 0; ship.Climb = 0;
             ship.CyclicPitch = 0; ship.CyclicRoll = 0; ship.Pedal = 0; ship.AutoRoll = 0;
             if (BerthFlying && !ship.Flying) ship.EnsureFlying();
 
             var targetQ = UprightQuat(BerthHeading);
             var targetCom = ComForOrigin(BerthOrigin, targetQ);
+
+            // The lines draw her in. Only when she lies there to within a hand is she made fast, exactly in her place.
+            if (!Clamped && !settling && !DrawIn(dt, targetCom, targetQ)) return;
+            ship.Body.IsAnchored = true;
 
             if (Clamped)
             {
@@ -463,7 +481,7 @@ namespace HorizonsHulls
                 return;
             }
 
-            // Smooth draw-in towards exact BerthOrigin and upright BerthHeading (slerping pitch, roll, and yaw together).
+            // The last hand's breadth, towards exact BerthOrigin and upright BerthHeading (slerping pitch, roll, and yaw together).
             var curOrig = ship.Body.LocalToWorld(new Vec3d());
             var curRot = QuatNorm(ship.Body.Rotation);
             var diff = BerthOrigin - curOrig;
@@ -475,6 +493,7 @@ namespace HorizonsHulls
                 ship.Body.SetPose(targetCom, targetQ);
                 SyncRopedBalloons(BerthOrigin, targetQ);
                 Clamped = true;
+                ship.Body.SetTag(KeepChunksTag, null);
                 SaveBerthTag();
                 if (State == VoyageState.Berthing)
                 {
@@ -508,18 +527,27 @@ namespace HorizonsHulls
             var vel = ship.Body.LinearVelocity;
             var wind = ship.Body.Wind;
             double keelY = pos.Y - ship.Keel;
-            double dx = TargetCenter.X - pos.X, dz = TargetCenter.Z - pos.Z;
+            // She makes for the water or the air in front of a quay, not for the quay, so that she comes to it from outside.
+            var n = WayOut(TargetBerth, TargetCenter, TargetHeading);
+            // From far away she keeps well off, so that coming from behind she gets round it, and the lines can reach her when she is there.
+            var aimAt = n == null ? TargetCenter : TargetCenter + n * (FlatDist(pos, TargetCenter) > 30 ? 15 : 6);
+            double dx = aimAt.X - pos.X, dz = aimAt.Z - pos.Z;
             double dist = Math.Sqrt(dx * dx + dz * dz);
-            double dy = TargetKeelY - keelY;
+            double dy = TargetKeelY - keelY, near = FlatDist(pos, TargetCenter);
             double speed = Math.Sqrt(vel.X * vel.X + vel.Z * vel.Z);
 
             if (State == VoyageState.Takeoff)
             {
                 // Climb clear of ground/water before accelerating into cruise (ships starting aloft at skyports already have clear >= 2.2).
                 double clear = ship.Height(ba);
-                ship.HoldHeight = clear < 2.5 ? Math.Max(TargetKeelY, keelY + 3.0 - clear) : TargetKeelY;
+                LookAhead(dt, ba, pos, dx, dz, dist, keelY);
+                double aim = Keel();
+                ship.HoldHeight = clear < 2.5 ? Math.Min(under, Math.Max(aim, keelY + 3.0 - clear)) : aim;
                 ship.Throttle = 0; ship.Steer = 0;
-                if (clear >= 2.2)
+                if (keelY > highest + 1) { highest = keelY; noProgressTimer = 0; }
+                else if ((noProgressTimer += dt) >= StallTimeoutSec * 2.0) { Stall(); return; }
+                // Beside a quay she rises above it first, or she would catch on it when she turns. Only when something above keeps her down she tries all the same.
+                if (clear >= 2.2 && (keelY >= stands || noProgressTimer > 15))
                 {
                     State = dist <= ApproachDist ? VoyageState.Approach : VoyageState.Cruise;
                     if (State == VoyageState.Approach) ship.Man.ResetDrive();
@@ -529,15 +557,17 @@ namespace HorizonsHulls
                 return;
             }
 
-            // Smoothly hold destination keel altitude during Cruise and Approach.
-            ship.HoldHeight = TargetKeelY;
+            // Hold the altitude of the destination during Cruise and Approach, or more where the land in between is higher.
+            LookAhead(dt, ba, pos, dx, dz, dist, keelY);
+            ship.HoldHeight = Keel();
 
+            double windSpeed = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z); about = dist >= 40 ? 0 : speed > .15 ? about + dt : about;
             // Arrival & final-approach berth check!
             if (TargetBerth != null)
             {
                 // Check berth availability on final approach (well clear of any parked ship's hull/balloon) so arriving ships hold off cleanly instead of colliding.
-                double checkRange = CaptureDist + ship.Body.BoundingRadius + 6.0;
-                if (dist < checkRange && ba.GetChunkAtBlockPos(TargetBerth) != null)
+                double checkRange = LineReach + ship.Body.BoundingRadius + 6.0;
+                if (near < checkRange && ba.GetChunkAtBlockPos(TargetBerth) != null)
                 {
                     bool exists = ba.GetBlock(TargetBerth) is BlockBerth;
                     bool busy = false;
@@ -552,7 +582,7 @@ namespace HorizonsHulls
                         return;
                     }
                 }
-                if (dist < CaptureDist && Math.Abs(dy) < CaptureVert && speed < CaptureSpeed)
+                if (near < (n == null ? CaptureDist : LineReach) && (n == null || CanCatch(pos, n)) && Math.Abs(dy) < CaptureVert && speed < (n == null ? CaptureSpeed : LineSpeed))
                 {
                     // Re-verify berth still exists and is unoccupied right before docking (never merge two ships or clamp to air!).
                     bool exists = ba.GetChunkAtBlockPos(TargetBerth) != null && ba.GetBlock(TargetBerth) is BlockBerth;
@@ -573,7 +603,7 @@ namespace HorizonsHulls
                     return;
                 }
             }
-            else if (dist < 4.5 && Math.Abs(dy) < 2.5 && speed < 2.2)
+            else if (dist < 4.5 + GameMath.Clamp(about / 15 - 2, 0, 8) && Math.Abs(dy) < 2.5 && speed < 2.2)          // near is good enough after a while, but not for a ship that something holds
             {
                 CompleteOpenAirArrival();
                 return;
@@ -583,9 +613,10 @@ namespace HorizonsHulls
             // Valid arrivals have already returned above, so any non-arriving voyage making no new best-distance progress
             // (including blocked within CaptureDist or orbiting an obstacle) must eventually trip "stalled" and clear atlas.keepChunks.
             double closing = dist > 1e-4 ? (vel.X * dx + vel.Z * dz) / dist : 0;
-            if (dist < bestDist - 1.5)
+            if (ship.Man.Anew && !anew) { anew = true; stallTimer = noProgressTimer = 0; }          // she went round and round, and has stopped to try once more
+            if (dist < bestDist - 1.5 || Gains(keelY))          // climbing over a mountain is getting on too
             {
-                bestDist = dist;
+                bestDist = Math.Min(bestDist, dist);
                 stallTimer = 0;
                 noProgressTimer = 0;
             }
@@ -598,80 +629,42 @@ namespace HorizonsHulls
                     stallTimer += dt;
                 if (stallTimer >= StallTimeoutSec || noProgressTimer >= StallTimeoutSec * 2.0)
                 {
-                    LastError = "stalled";
-                    CancelVoyage();
-                    ship.Throttle = 0; ship.Steer = 0;
+                    Stall();
                     return;
                 }
             }
 
-            double windSpeed = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
             var prevState = State;
-            // In calm/light air within 65 blocks (or any time close & slow), Steersman.DriveTo pivots on the spot and glides straight to exact arrival.
-            bool useStation = (windSpeed < 0.8 && dist <= 65.0 && speed < 2.2) || (dist <= 16.0 && speed < 1.6);
+            // In calm air within 65 blocks of an open place, Steersman.DriveTo pivots on the spot and glides straight to exact arrival. At a quay the lines do the rest from far off.
+            bool useStation = n == null && windSpeed < 0.8 && dist <= 65.0 && speed < 2.2;
             if (useStation) State = VoyageState.Approach;
-            else if (dist > 80.0 && State == VoyageState.Approach) State = VoyageState.Cruise;
+            else if ((dist > 80.0 || (n != null || windSpeed > 1.2) && !ship.IsHelicopter) && State == VoyageState.Approach) State = VoyageState.Cruise;          // the wind may get up on the way in
             if (State != prevState)
             {
+                // How she is steered changes, not how she is getting on: the wind may change it over and over.
                 if (State == VoyageState.Approach) ship.Man.ResetDrive();
-                stallTimer = 0; noProgressTimer = 0; bestDist = dist;
+                stallTimer = 0;
                 SaveVoyageTag();
             }
 
             if (ship.IsHelicopter || State == VoyageState.Approach)
             {
-                ship.Man.DriveTo(TargetCenter, dt);
+                ship.Man.LoseCount();
+                ship.Man.DriveTo(wait ?? aimAt, dt);
                 return;
             }
 
-            // Proven 2D wind-corrected open-air Cruise & decelerating approach:
-            // scale braking deceleration gently with windSpeed (0.055 in calm air avoids long-leg full-speed overshoot, 0.12 in crosswinds keeps brisk crabbing authority).
-            double decel = GameMath.Clamp(0.055 + 0.025 * windSpeed, 0.055, 0.12);
-            double maxGround = Math.Min(6.0, Math.Sqrt(2.0 * decel * Math.Max(0, dist - 2.5)) + 0.45);
-            double ux = dist > 1e-4 ? dx / dist : Math.Cos(TargetHeading);
-            double uz = dist > 1e-4 ? dz / dist : -Math.Sin(TargetHeading);
-            double vGx = ux * maxGround, vGz = uz * maxGround;
+            // Before land that is too high, or not known yet, she waits until she has climbed or it is.
+            ship.Man.FlyTo(dx, dz, Within(Math.Min(tooHigh, sight)), dt, n != null);
+        }
 
-            // Wind-corrected air velocity vector: vAir = vGround - wind.
-            double vAx = vGx - wind.X, vAz = vGz - wind.Z;
-            double wantAir = Math.Sqrt(vAx * vAx + vAz * vAz);
-            double wantHead = wantAir > 0.15 ? Math.Atan2(-vAz, vAx) : Math.Atan2(-uz, ux);
-
-            // PD rudder steering toward wantHead (with RudderFlow sign matching Steersman so reverse wash never steers backwards).
-            // Center the rudder during forward-motion reverse braking so strong reverse slipstream does not slew the hull sideways.
-            double along = vel.X * ux + vel.Z * uz;
-            double off = Ship.Wrap(wantHead - ship.Bearing);
-            double power = GameMath.Clamp(ship.TurnPower, 1e-4, 0.3);
-            double wantRate = Math.Sign(off) * Math.Min(0.30, Math.Min(Math.Sqrt(1.1 * power * Math.Abs(off)), 2.0 * Math.Sqrt(power) * Math.Abs(off)));
-            double rudderCmd = (Math.Abs(off) <= 0.55 && along > 0.3 && ship.RudderFlow < -0.5)
-                ? 0
-                : GameMath.Clamp((wantRate - ship.Turning) / (3.0 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / 0.3, -1, 1);
-            ship.Steer += GameMath.Clamp(rudderCmd - ship.Steer, -1.5 * dt, 1.5 * dt);
-
-            double most = ship.MostThrust;
-            if (most < 1) { ship.Throttle = 0; return; }
-
-            if (Math.Abs(off) > 0.55)
-            {
-                // Pivot tightly on the spot using alternating prop wash instead of surging wide off-course while misaligned.
-                double bow = ship.Bearing, fx = Math.Cos(bow), fz = -Math.Sin(bow);
-                double goes = vel.X * fx + vel.Z * fz;
-                double wash = (goes > 0.25 ? -0.35 : 0.35);
-                ship.Throttle += GameMath.Clamp(wash - ship.Throttle, -0.6 * dt, 0.6 * dt);
-                valve = 0;
-                return;
-            }
-            double targetAir = Math.Min(wantAir * Math.Max(0.25, Math.Cos(off)), 7.0);
-            if (along > maxGround + 0.30)
-                targetAir = Math.Min(targetAir, ship.Airspeed - (along - maxGround) * 2.2);
-
-            double err = targetAir - ship.Airspeed;
-            double force = valve * most + ship.Moves * err / 6.0;
-            if (force > -0.5 * most && force < most || err * valve < 0)
-                valve = GameMath.Clamp(valve + ship.Moves * err / 6.0 / most * 0.06 * dt, -0.5, 1.0);
-            double want = GameMath.Clamp(force / most, -0.5, 0.9);
-            want += GameMath.Clamp(2.0 * (want - ship.Thrust / most), -0.4, 0.4);
-            ship.Throttle += GameMath.Clamp(GameMath.Clamp(want, -0.5, 0.9) - ship.Throttle, -0.5 * dt, 0.5 * dt);
+        /// <summary>Something keeps her from getting on. She stays where she is.</summary>
+        void Stall()
+        {
+            CancelVoyage();
+            LastError = "stalled";
+            ship.Throttle = 0; ship.Steer = 0;
+            if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place);
         }
 
         // ------------------------------------------------------------ persistence
@@ -715,8 +708,9 @@ namespace HorizonsHulls
             BerthFlying = p[8] == "1";
             Clamped = p[9] == "1";
             ActiveBerth = true;
-            ship.Body.IsAnchored = true;
-            AnchorRopedBalloons();
+            MakeFast();
+            if (Clamped) { ship.Body.IsAnchored = true; AnchorRopedBalloons(); }
+            else ship.Body.SetTag(KeepChunksTag, "1");
         }
 
         void SaveVoyageTag()
