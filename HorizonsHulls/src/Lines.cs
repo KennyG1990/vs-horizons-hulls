@@ -146,19 +146,20 @@ namespace HorizonsHulls
         /// <summary>What was found under roofs, by place. Looked at again every ten seconds.</summary>
         readonly Dictionary<(int X, int Z, int From), (double Top, double Lid)> roofed = new();
 
-        /// <summary>What she has to clear below a roof when she comes along with her keel so high, and where the roof begins above it. Without a gap that she fits in, all of it is land. So is a tree, even where there is room under its branches.</summary>
+        /// <summary>What she has to clear below a roof when she comes along with her keel so high, and where the roof begins above it. Without a gap at about her own altitude that she fits in, all of it is land. So is a tree, even where there is room under its branches.</summary>
         (double Top, double Lid) Below(IBlockAccessor ba, int x, int z, double keelY, int roof)
         {
             // what lies just under her still counts, or she would sink onto it again
-            int from = Math.Max(1, (int)Math.Floor(keelY - LandClear) - 1), room = (int)Math.Ceiling(ship.TopRelKeel) + 1, last = from - 1; double top = roof + 1, lid = double.MaxValue;
+            int from = Math.Max(1, (int)Math.Floor(keelY - LandClear) - 1), room = (int)Math.Ceiling(ship.TopRelKeel) + 1, last = from - 1, far = (int)keelY + room + 16; double top = roof + 1, lid = double.MaxValue;
             if (roofed.TryGetValue((x, z, from), out var known)) return known;
             spot.Set(x, roof, z); var cover = ba.GetBlock(spot); bool tree = cover.BlockMaterial == EnumBlockMaterial.Leaves || cover.Code?.Path.StartsWith("log-grown") == true;
             for (int y = from; y <= roof && !tree; y++)
             {
                 spot.Set(x, y, z); if ((y == from || (y & 31) == 0) && ba.GetChunkAtBlockPos(spot) == null) return (roof + 1, double.MaxValue);          // not loaded, and it would look like air
+                if (top <= roof && y > far) { lid = y; break; }          // high enough, whatever is above
                 if (ba.GetBlock(spot).GetCollisionBoxes(ba, spot) is not { Length: > 0 }) { if (y - last >= room && top > roof) top = last < from ? double.NegativeInfinity : last + 1; }
                 else if (top <= roof) { lid = y; break; }
-                else last = y;
+                else if ((last = y) > keelY + LandClear + 1) break;
             }
             return roofed[(x, z, from)] = (top, lid);
         }
@@ -177,7 +178,7 @@ namespace HorizonsHulls
             var n = WayOut(TargetBerth, TargetCenter, TargetHeading); bool outside = n != null && OffQuay(pos, n) > 1.5, fits = ship.Balloons.Count == 0; double reach = 0;
             foreach (var r in ship.SwashRotors) reach = Math.Max(reach, Math.Sqrt(r.ForeOffset * r.ForeOffset + r.SideOffset * r.SideOffset) + r.Radius + 1);
             double wide = Math.Min(14, Math.Max(reach, ship.Body.BoundingRadius)), askew = ship.Bearing - Math.Atan2(-dz, dx), beam = Math.Min(14, Math.Max(reach, ship.HullHalfLength * Math.Abs(Math.Sin(askew)) + ship.HullHalfWidth * Math.Abs(Math.Cos(askew)) + 1)), end = Math.Min(far, n != null ? dist - wide : dist - wide - 3), ux = dx / dist, uz = dz / dist, close = 2 * wide + 4, nearby = wide + 24;
-            double edge = n == null ? 0 : (TargetBerth.X + .5) * n.X + (TargetBerth.Z + .5) * n.Z + 1, low = double.MaxValue, fit = double.MaxValue, roofs = double.NegativeInfinity; int lanes = (int)Math.Ceiling(beam);
+            double edge = n == null ? 0 : (TargetBerth.X + .5) * n.X + (TargetBerth.Z + .5) * n.Z + 1, low = double.MaxValue, fit = double.MaxValue, roofs = double.NegativeInfinity, pass = double.MaxValue, passAt = double.MaxValue, passTop = double.NegativeInfinity; int lanes = (int)Math.Ceiling(beam);
             for (int k = -lanes; k <= lanes; k++)
             {
                 // Block by block around her, or she would catch on a single post. Far ahead every third lane will do.
@@ -188,19 +189,29 @@ namespace HorizonsHulls
                     if (x >> 5 != lastX || z >> 5 != lastZ) { lastX = x >> 5; lastZ = z >> 5; map = Land(ba, lastX, lastZ); }
                     int known = map?[(z & 31) * 32 + (x & 31)] ?? 0; if (known <= 0) { if (s <= 0) continue; sight = Math.Min(sight, Math.Max(0, s - wide)); break; }
                     double top = known + 1; if (top <= over - LandClear && top + 1 <= keelY) continue;
-                    bool there = Math.Abs(x - TargetCenter.X) < close && Math.Abs(z - TargetCenter.Z) < close; double at = there ? Math.Min(keelY, TargetKeelY) : keelY;
+                    bool there = Math.Abs(x - TargetCenter.X) < close && Math.Abs(z - TargetCenter.Z) < close; double at = there && s > wide ? Math.Min(keelY, TargetKeelY) : keelY;
                     if (fits && top > at + 2 && (there || s < nearby) && Below(ba, x, z, at, known) is var gap && gap.Top < top)
                     {
                         double tops = gap.Lid - ship.TopRelKeel;
-                        if (keelY <= tops) { top = gap.Top; under = Math.Min(under, tops - .5); }
+                        if (keelY <= tops)
+                        {
+                            if (s <= wide) under = Math.Min(under, tops - .5); else { pass = Math.Min(pass, tops - .5); passAt = Math.Min(passAt, s - wide); passTop = Math.Max(passTop, top + LandClear); }
+                            top = gap.Top;
+                        }
                         else if (there && s > wide) { low = Math.Min(low, s - wide); fit = Math.Min(fit, tops - .5); roofs = Math.Max(roofs, top + LandClear); continue; }
                     }
-                    double clear = there && off && top <= TargetKeelY + 1.5 ? .5 : home != null && Math.Abs(x - home.X) < close && Math.Abs(z - home.Z) < close ? 1 : LandClear;
+                    double clear = there && off && top <= TargetKeelY + (n == null ? 1.5 : CaptureVert - 1) ? .5 : home != null && Math.Abs(x - home.X) < close && Math.Abs(z - home.Z) < close ? 1 : LandClear;
                     clear = Math.Max(.3, Math.Min(clear, room - top)); double least = top + GameMath.Clamp(clear - .5, 0, 1);
                     if (top + clear > over) over = top + clear;
                     if (s < wide && least > stands) stands = least;
                     if (s > 0 && least > keelY && s - wide < tooHigh) tooHigh = Math.Max(0, s - wide);
                 }
+            }
+            if (under < double.MaxValue) under = Math.Min(under, pass);
+            else if (Math.Max(TargetKeelY, over) > pass)
+            {
+                // There is room under something ahead, but she has to go higher than that: over it all.
+                over = Math.Max(over, passTop); if (keelY < passTop - 2) tooHigh = Math.Min(tooHigh, passAt);
             }
             if (low < double.MaxValue)
             {

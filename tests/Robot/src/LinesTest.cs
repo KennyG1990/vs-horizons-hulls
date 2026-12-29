@@ -69,8 +69,8 @@ namespace HullsRobot
             void Quay(BlockPos at, int deep) { for (int x = -2; x <= 2; x++) for (int z = -deep; z <= 0; z++) Build(at.X + x, at.Y - 1, at.Z + z); Build(at.X, at.Y, at.Z, h.Id("horizonshulls:berth-south")); }
             var s = Flyer(-40, h.Surface, 0); yield return .3; Up(s, 18); var home = s.Body.Position.Clone(); double keel = home.Y - s.Keel, wide = s.Body.BoundingRadius; var level = s.Trip.UprightQuat(0);
 
-            // a ridge that is much too high, at full speed
-            int ridge = (int)home.X + 330, top = (int)keel + 60; for (int x = 0; x < 3; x++) for (int z = -30; z <= 30; z++) for (int y = top - 75; y <= top; y++) Build(ridge + x, y, (int)home.Z + z); yield return .5;
+            // a ridge that is much too high and has a niche at her altitude, at full speed
+            int ridge = (int)home.X + 330, top = (int)keel + 60; for (int x = 0; x < 3; x++) for (int z = -30; z <= 30; z++) for (int y = top - 75; y <= top; y++) if (x == 2 || Math.Abs(z) > 5 || y < keel - 3 || y > keel + 2 * wide + 6) Build(ridge + x, y, (int)home.Z + z); yield return .5;          // with a niche that she fits in
             Here(s); Run(2); yard.GoThere(s.Body.Id, new Vec3d(home.X + 390, keel, home.Z), 0); double gap = 99, over = 99, fast = 0; int sec = 0;
             while (s.Trip.Running && sec < 600) { Run(1, () => { double x = s.Body.Position.X, low = s.Body.Position.Y - s.Keel - top - 1; fast = Math.Max(fast, s.Body.LinearVelocity.X); if (x < ridge && low < 0) gap = Math.Min(gap, ridge - x - wide); if (Math.Abs(x - ridge - 1.5) < 4) over = Math.Min(over, low); }); if (++sec % 20 == 0) yield return .02; }
             Check("at full speed she stops in front of a ridge that is much too high, and goes on when she is above it", gap > .5 && over > .3 && s.Trip.State == VoyageState.Arrived, $"{gap:0.0} blocks between bow and rock, {over:0.0} above it, up to {fast:0.0} blocks a second, {s.Trip.State} {s.Trip.LastError} after {sec} s"); Raze(); yield return .2;
