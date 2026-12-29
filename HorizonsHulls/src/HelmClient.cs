@@ -141,14 +141,18 @@ namespace HorizonsHulls
                 if (fresh) { net.SendPacket(new DraftInput { LetGo = true }); draftStatus.Driving = false; }
                 return;
             }
-            // Empty-hand Sneak + right-click on a harnessed animal unharnesses it cleanly.
+            // Empty-hand Sneak + right-click on a harnessed animal unharnesses it cleanly (defer to owning mod if tagged with another harness item).
             if (fresh && capi.World.Player.InventoryManager.ActiveHotbarSlot?.Empty == true && (Held("sneak") || capi.World.Player.Entity.Controls.Sneak)
                 && capi.World.Player.CurrentEntitySelection?.Entity is { Alive: true } ent && ent.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed))
             {
-                handled = EnumHandling.PreventDefault;
-                net.SendPacket(new DraftInput { UnharnessEntityId = ent.EntityId });
-                capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
-                return;
+                string hItem = ent.WatchedAttributes.GetString(DraftSystem.AttrHarnessItem, "");
+                if (string.IsNullOrEmpty(hItem) || string.Equals(hItem, "horizonshulls:harness", StringComparison.OrdinalIgnoreCase))
+                {
+                    handled = EnumHandling.PreventDefault;
+                    net.SendPacket(new DraftInput { UnharnessEntityId = ent.EntityId });
+                    capi.World.Player.TriggerFpAnimation(EnumHandInteract.HeldItemInteract);
+                    return;
+                }
             }
             if (Aimed() is { } hit)
             {
