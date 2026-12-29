@@ -147,6 +147,7 @@ namespace HorizonsHulls
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
             if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
             if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
+            if (!Trip.Running && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
             if (body.Tags.TryGetValue(NavTag, out var nv)) RestoreNavTag(nv);
             if (Trip.ActiveBerth && Flying) PrepareZeroJoltRelease();
         }

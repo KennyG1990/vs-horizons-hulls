@@ -176,10 +176,21 @@ namespace HorizonsHulls
                 double maxPace = voyage ? Math.Min(1.6, Math.Sqrt(2 * .03 * Math.Max(0, far - 1.5)) + .25) : Math.Min(.65, .035 * far);
                 (pace, tx, tz) = (maxPace, -dx / far, -dz / far);
                 bool ahead = tx * fx + tz * fz >= 0;
-                double off = Steer(Math.Atan2(-tz, tx) + (ahead ? 0 : Math.PI), dt);
+                double wantHead = Math.Atan2(-tz, tx) + (ahead ? 0 : Math.PI);
+                double off;
+                // Do not throw hard rudder into reverse braking wash while gliding ahead or pivoting during a voyage:
+                // strong reverse slipstream on a stern rudder shoves a low-drag airship sideways off its approach corridor.
+                if (voyage && ship.RudderFlow < -0.5 && (ahead || turning))
+                {
+                    off = Ship.Wrap(wantHead - ship.Bearing);
+                    ship.Steer += GameMath.Clamp(-ship.Steer, -1.5 * dt, 1.5 * dt);
+                }
+                else
+                    off = Steer(wantHead, dt);
                 bool wasTurning = turning;
                 double lo = voyage ? .06 : .14, hi = voyage ? .14 : .32;
-                turning = Math.Abs(off) > (turning ? lo : hi);
+                double perp = Math.Abs(dx * fz - dz * fx);
+                turning = !(voyage && far < 25.0 && perp < 3.0) && Math.Abs(off) > (turning ? lo : hi);
                 if (turning)
                 {
                     astern = goes > .10 || (goes >= -.10 && astern);

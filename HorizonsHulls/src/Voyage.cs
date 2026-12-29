@@ -24,6 +24,7 @@ namespace HorizonsHulls
         const double SnapAngEps = 0.008;
         const double StallTimeoutSec = 150.0;
         const double ApproachDist = 18.0;
+        const string KeepChunksTag = "atlas.keepChunks";
 
         readonly Ship ship;
 
@@ -48,6 +49,7 @@ namespace HorizonsHulls
         public string LastError { get; private set; }
         double valve;
         double stallTimer;
+        double noProgressTimer;
         double bestDist = double.MaxValue;
 
         public bool Running => State is VoyageState.Takeoff or VoyageState.Cruise or VoyageState.Approach or VoyageState.Berthing;
@@ -212,6 +214,7 @@ namespace HorizonsHulls
             berthCheckTimer = 0;
             ship.Steer = 0; ship.Throttle = 0; ship.Trim = 0; ship.Climb = 0;
             ship.Body.IsAnchored = true;
+            ship.Body.SetTag(KeepChunksTag, null);
             ship.Body.LinearVelocity = new Vec3d();
             ship.Body.AngularVelocity = new Vec3d();
             AnchorRopedBalloons();
@@ -283,6 +286,7 @@ namespace HorizonsHulls
                 ship.Body.SetTag(Ship.VoyageTag, null);
             }
             ship.Body.SetTag(Ship.BerthTag, null);
+            ship.Body.SetTag(KeepChunksTag, null);
             ship.Body.LinearVelocity = new Vec3d();
             ship.Body.AngularVelocity = new Vec3d();
             ship.Body.IsAnchored = false;
@@ -294,13 +298,19 @@ namespace HorizonsHulls
 
         public void CancelVoyage()
         {
-            if (!Running && State != VoyageState.Arrived) return;
+            if (!Running && State != VoyageState.Arrived)
+            {
+                if (ship.Body.Tags.ContainsKey(KeepChunksTag)) ship.Body.SetTag(KeepChunksTag, null);
+                return;
+            }
             State = VoyageState.Idle;
             TargetBerth = null;
             TargetOrigin = TargetCenter = null;
             stallTimer = 0;
+            noProgressTimer = 0;
             bestDist = double.MaxValue;
             ship.Body.SetTag(Ship.VoyageTag, null);
+            ship.Body.SetTag(KeepChunksTag, null);
         }
 
         // ------------------------------------------------------------ GoThere command
@@ -345,6 +355,7 @@ namespace HorizonsHulls
             LastError = null;
             valve = 0;
             stallTimer = 0;
+            noProgressTimer = 0;
             bestDist = double.MaxValue;
             ship.Man.ResetDrive();
 
@@ -366,6 +377,7 @@ namespace HorizonsHulls
             State = VoyageState.Takeoff;
             ship.EnsureFlying();
             ship.HoldHeight = Math.Max(keelY, ship.Body.Position.Y - ship.Keel);
+            ship.Body.SetTag(KeepChunksTag, "1");
             SaveVoyageTag();
             return new[] { "underway", "Takeoff" };
         }
@@ -374,6 +386,7 @@ namespace HorizonsHulls
         {
             State = VoyageState.Arrived;
             ship.Body.SetTag(Ship.VoyageTag, null);
+            ship.Body.SetTag(KeepChunksTag, null);
             ship.HoldHeight = TargetKeelY;
             ship.Throttle = 0;
             ship.Steer = 0;
@@ -508,7 +521,7 @@ namespace HorizonsHulls
                 {
                     State = dist <= ApproachDist ? VoyageState.Approach : VoyageState.Cruise;
                     if (State == VoyageState.Approach) ship.Man.ResetDrive();
-                    stallTimer = 0; bestDist = dist;
+                    stallTimer = 0; noProgressTimer = 0; bestDist = dist;
                     SaveVoyageTag();
                 }
                 return;
@@ -558,20 +571,36 @@ namespace HorizonsHulls
                     return;
                 }
             }
-            else if (dist < 4.5 && Math.Abs(dy) < 2.5 && speed < 1.8)
+            else if (dist < 4.5 && Math.Abs(dy) < 2.5 && speed < 2.2)
             {
                 CompleteOpenAirArrival();
                 return;
             }
 
-            // Stall/unreachable timeout (e.g. impassable headwind or obstacle).
-            if (dist < bestDist - 1.5) { bestDist = dist; stallTimer = 0; }
-            else if ((stallTimer += dt) >= StallTimeoutSec && dist > CaptureDist)
+            // Stall/unreachable timeout (e.g. impassable headwind, wall, or vertical overhang).
+            // Valid arrivals have already returned above, so any non-arriving voyage making no new best-distance progress
+            // (including blocked within CaptureDist or orbiting an obstacle) must eventually trip "stalled" and clear atlas.keepChunks.
+            double closing = dist > 1e-4 ? (vel.X * dx + vel.Z * dz) / dist : 0;
+            if (dist < bestDist - 1.5)
             {
-                LastError = "stalled";
-                CancelVoyage();
-                ship.Throttle = 0; ship.Steer = 0;
-                return;
+                bestDist = dist;
+                stallTimer = 0;
+                noProgressTimer = 0;
+            }
+            else
+            {
+                noProgressTimer += dt;
+                if (dist <= 80.0 && closing > 0.25)
+                    stallTimer = Math.Max(0, stallTimer - 0.5 * dt);
+                else
+                    stallTimer += dt;
+                if (stallTimer >= StallTimeoutSec || noProgressTimer >= StallTimeoutSec * 2.0)
+                {
+                    LastError = "stalled";
+                    CancelVoyage();
+                    ship.Throttle = 0; ship.Steer = 0;
+                    return;
+                }
             }
 
             double windSpeed = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
@@ -583,7 +612,7 @@ namespace HorizonsHulls
             if (State != prevState)
             {
                 if (State == VoyageState.Approach) ship.Man.ResetDrive();
-                stallTimer = 0; bestDist = dist;
+                stallTimer = 0; noProgressTimer = 0; bestDist = dist;
                 SaveVoyageTag();
             }
 
@@ -593,8 +622,10 @@ namespace HorizonsHulls
                 return;
             }
 
-            // Proven 2D wind-corrected open-air Cruise & decelerating approach (verified on 200+ block crosswind flights):
-            double maxGround = Math.Min(6.0, Math.Sqrt(2.0 * 0.12 * Math.Max(0, dist - 2.5)) + 0.45);
+            // Proven 2D wind-corrected open-air Cruise & decelerating approach:
+            // scale braking deceleration gently with windSpeed (0.055 in calm air avoids long-leg full-speed overshoot, 0.12 in crosswinds keeps brisk crabbing authority).
+            double decel = GameMath.Clamp(0.055 + 0.025 * windSpeed, 0.055, 0.12);
+            double maxGround = Math.Min(6.0, Math.Sqrt(2.0 * decel * Math.Max(0, dist - 2.5)) + 0.45);
             double ux = dist > 1e-4 ? dx / dist : Math.Cos(TargetHeading);
             double uz = dist > 1e-4 ? dz / dist : -Math.Sin(TargetHeading);
             double vGx = ux * maxGround, vGz = uz * maxGround;
@@ -605,10 +636,14 @@ namespace HorizonsHulls
             double wantHead = wantAir > 0.15 ? Math.Atan2(-vAz, vAx) : Math.Atan2(-uz, ux);
 
             // PD rudder steering toward wantHead (with RudderFlow sign matching Steersman so reverse wash never steers backwards).
+            // Center the rudder during forward-motion reverse braking so strong reverse slipstream does not slew the hull sideways.
+            double along = vel.X * ux + vel.Z * uz;
             double off = Ship.Wrap(wantHead - ship.Bearing);
             double power = GameMath.Clamp(ship.TurnPower, 1e-4, 0.3);
             double wantRate = Math.Sign(off) * Math.Min(0.30, Math.Min(Math.Sqrt(1.1 * power * Math.Abs(off)), 2.0 * Math.Sqrt(power) * Math.Abs(off)));
-            double rudderCmd = GameMath.Clamp((wantRate - ship.Turning) / (3.0 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / 0.3, -1, 1);
+            double rudderCmd = (Math.Abs(off) <= 0.55 && along > 0.3 && ship.RudderFlow < -0.5)
+                ? 0
+                : GameMath.Clamp((wantRate - ship.Turning) / (3.0 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / 0.3, -1, 1);
             ship.Steer += GameMath.Clamp(rudderCmd - ship.Steer, -1.5 * dt, 1.5 * dt);
 
             double most = ship.MostThrust;
@@ -625,7 +660,6 @@ namespace HorizonsHulls
                 return;
             }
             double targetAir = Math.Min(wantAir * Math.Max(0.25, Math.Cos(off)), 7.0);
-            double along = vel.X * ux + vel.Z * uz;
             if (along > maxGround + 0.30)
                 targetAir = Math.Min(targetAir, ship.Airspeed - (along - maxGround) * 2.2);
 
@@ -727,7 +761,9 @@ namespace HorizonsHulls
                 State = ActiveBerth ? VoyageState.Berthing : (VoyageState)st;
             else
                 State = ActiveBerth ? VoyageState.Berthing : VoyageState.Cruise;
+            if (!ActiveBerth && Running) ship.Body.SetTag(KeepChunksTag, "1");
             stallTimer = 0;
+            noProgressTimer = 0;
             bestDist = double.MaxValue;
         }
 
