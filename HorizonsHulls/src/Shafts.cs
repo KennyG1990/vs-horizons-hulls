@@ -35,7 +35,8 @@ namespace HorizonsHulls
             /// <summary>True when at least one swashplate rotor hub sits on this shaft.</summary>
             public bool HasSwash => SwashHubs.Count > 0;
             /// <summary>It only turns rotors that lift (plus optional lateral anti-torque tail rotors on the same helicopter shaft). Then the steam for it does not depend on how fast the ship is to go, but on what is to be carried.</summary>
-            public bool Lifts => Rotors.Count > 0 && Propellers.Count == 0
+            /// A swash hub has its own governor, so there a propeller or a plain hub may sit on the same shaft.
+            public bool Lifts => HasSwash || Rotors.Count > 0 && Propellers.Count == 0
                 && Rotors.Any(r => r.Side.IsVertical)
                 && Rotors.All(r => r.Side.IsVertical || TailHubs.Contains(r.At));
             /// <summary>It only drives ballast pumps (no propellers or rotors), so the submarine ballast governor runs it automatically.</summary>

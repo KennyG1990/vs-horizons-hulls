@@ -318,7 +318,8 @@ namespace HullsRobot
                 int lowY = Math.Max(2, sapi.World.SeaLevel - 1);
                 var lowSite = new BlockPos(site.X, lowY, site.Z + 96, 0);
                 sapi.WorldManager.LoadChunkColumnPriority(lowSite.X >> 5, lowSite.Z >> 5);
-                yield return 0.3;
+                // on a busy computer it takes longer than a moment, and blocks in a chunk that is not there are not set
+                for (int i = 0; i < 100 && (i < 3 || ba.GetChunkAtBlockPos(lowSite) == null || ba.GetChunkAtBlockPos(lowSite.AddCopy(-6, 0, -6)) == null || ba.GetChunkAtBlockPos(lowSite.AddCopy(6, 0, 6)) == null); i++) yield return 0.1;
                 ClearWaterPad(lowSite, 6, 6, 7);
                 var bulkLow = sapi.World.GetBlockAccessorBulkUpdate(false, false);
                 for (int x = -4; x <= 4; x++)

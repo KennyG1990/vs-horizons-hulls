@@ -1,5 +1,5 @@
 """Run robot parts on stock 1.22.7 dedicated servers, in parallel. Build first. Usage: server.py a b c d, or no letters for all.
-Parts q and ovc measure cost, so run them alone. N sets how many servers run at once (4)."""
+Parts q and ovc measure cost, so run them alone. N sets how many servers run at once (4), PORT the first port, for a second run beside it."""
 import json, os, re, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -17,7 +17,7 @@ def once(data, port, env, cmds, done, sec, out):
         out.append("FAIL timeout waiting for " + t); return False
     def cmd(t): s.stdin.write((t + "\r\n").encode()); s.stdin.flush()
     try:
-        if wait("Dedicated Server now running", 60):
+        if wait("Dedicated Server now running", 180):
             for c in cmds: cmd(c)
             wait(done, sec)
     finally:
@@ -57,6 +57,7 @@ def go(part, port):
     if part == "voyr": once(data, port, env, ["/robot voyrb"], "[robot] DONE", 160, out)
     if part == "brchr": once(data, port, env, ["/robot brchrb"], "[robot] DONE", 80, out)
     if part == "hlr": once(data, port, env, ["/robot hlrb"], "[robot] DONE", 80, out)
+    if part == "impr": once(data, port, env, ["/robot imprb"], "[robot] DONE", 60, out)
     if part == "rb": once(data, port, env, ["/robot rbb"], "[robot] DONE", 40, out)
     if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
@@ -71,6 +72,6 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "brch", "brchr", "hl", "hlb", "hlp", "hlr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "brch", "brchr", "hl", "hlb", "hlp", "hlr", "hls", "lin", "lif", "bhg", "vw", "wf", "impr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
-        for f in as_completed([ex.submit(go, p, 47941 + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)
+        for f in as_completed([ex.submit(go, p, int(os.environ.get("PORT", 47941)) + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)

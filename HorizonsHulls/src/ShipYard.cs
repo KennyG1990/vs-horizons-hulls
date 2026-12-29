@@ -181,7 +181,7 @@ namespace HorizonsHulls
                 if (!WithinCoarseRange(b, berthPos, Voyage.CaptureDist + 4.0)) continue;
                 if (!OnOutwardSide(b, berthPos, outward)) continue;
                 var s = Get(b.Id);
-                if (s == null || s.Berthed || s.Anchored || s.Trip.OnCooldown()) continue;
+                if (s == null || s.Berthed || s.Anchored || s.Trip.OnCooldown() || s.Trip.Refuses(berthPos)) continue;
                 if (Math.Abs(s.Throttle) > 0.05 || s.Climb != 0 || s.Row != 0 || s.Back || Math.Abs(s.Trim) > 0.05
                     || Math.Abs(s.CyclicPitch) > 0.05 || Math.Abs(s.CyclicRoll) > 0.05 || Math.Abs(s.Pedal) > 0.05) continue;
                 if (s.Trip.Running && !berthPos.Equals(s.Trip.TargetBerth)) continue;
@@ -305,12 +305,18 @@ namespace HorizonsHulls
 
         public void ApplyForces(ISubGridBody body, double dt, ICoreServerAPI api)
         {
-            Get(body.Id)?.Work(dt, api, bp =>
+            var ship = Get(body.Id);
+            ship?.Work(dt, api, bp =>
             {
                 bool exists = bp != null && bp.dimension == 0 && api.World.BlockAccessor.GetChunkAtBlockPos(bp) != null && api.World.BlockAccessor.GetBlock(bp) is BlockBerth;
                 bool busy = exists && OccupantOf(bp, body.Id) != null;
                 return (exists, busy);
             });
+            if (ship?.Trip.LetGoAt is { } quay)
+            {
+                ship.Trip.LetGoAt = null;
+                foreach (var p in api.World.GetPlayersAround(quay, 32, 32)) Tell(p as IServerPlayer, "berth-blocked");
+            }
         }
 
         void Tell(IServerPlayer p, string key, params object[] args) => p?.SendIngameError("horizonshulls-" + key, Lang.GetL(p.LanguageCode, "horizonshulls:" + key, args));
