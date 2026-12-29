@@ -40,14 +40,19 @@ namespace HullsHarbour
             };
         }
 
-        /// <summary>The game picks its own spawn while a player joins and can undo a teleport, so keep at it until they stand on the quay.</summary>
-        void Bring(IServerPlayer p, Vec3d quay, int tries)
+        /// <summary>The game picks its own spawn while a player joins and can undo a teleport, so keep at it until they have stood on the quay for three seconds. A slow computer needs minutes until its player is in the world.</summary>
+        void Bring(IServerPlayer p, Vec3d quay, int tries, int stood = 0)
         {
-            if (tries > 20) { sapi.Logger.Warning($"[harbour] gave up bringing the player to the quay, they are at {p.Entity?.Pos.XYZ}"); return; }
-            if (p.ConnectionState != EnumClientState.Playing || p.Entity == null) { sapi.Event.RegisterCallback(_ => Bring(p, quay, tries + 1), 1000); return; }
-            if (p.Entity.Pos.DistanceTo(quay) < 4 && tries > 2) { p.SetModdata("hullsharbour", new byte[] { 1 }); sapi.Logger.Notification("[harbour] player stands on the quay"); return; }
-            if (p.Entity.Pos.DistanceTo(quay) >= 4) p.Entity.TeleportToDouble(quay.X, quay.Y, quay.Z);
-            sapi.Event.RegisterCallback(_ => Bring(p, quay, tries + 1), 1000);
+            if (p.ConnectionState == EnumClientState.Offline) return;
+            if (tries > 600) { sapi.Logger.Warning($"[harbour] gave up bringing the player to the quay, they are at {p.Entity?.Pos.XYZ}"); return; }
+            if (p.ConnectionState == EnumClientState.Playing && p.Entity is { } e)
+            {
+                stood = e.Pos.DistanceTo(quay) < 4 ? stood + 1 : 0;
+                if (stood >= 3) { p.SetModdata("hullsharbour", new byte[] { 1 }); sapi.Logger.Notification($"[harbour] player stands on the quay, after {tries} s"); return; }
+                // One at a time: a new teleport before the player's game has answered makes the last one void.
+                if (stood == 0 && tries % (e.Teleporting ? 15 : 3) == 0) e.TeleportToDouble(quay.X, quay.Y, quay.Z);
+            }
+            sapi.Event.RegisterCallback(_ => Bring(p, quay, tries + 1, stood), 1000);
         }
 
         public int Id(string code) => sapi.World.GetBlock(new AssetLocation(code))?.Id ?? throw new Exception("no block " + code);

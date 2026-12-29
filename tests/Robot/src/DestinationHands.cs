@@ -30,7 +30,7 @@ namespace HullsRobot
 
         IEnumerable<double> Dest()
         {
-            double w0 = 0; while (FindBlock("horizonshulls:capstan", 24) == null && w0 < 40) { yield return .5; w0 += .5; } yield return 3;
+            double w0 = 0; while (FindBlock("horizonshulls:engine", 24) == null && w0 < 240) { yield return .5; w0 += .5; } yield return 3; if (FindBlock("horizonshulls:engine", 24) == null) { Check("the ship lies in the harbour", false, $"no engine within 24 blocks of {Me.Pos.AsBlockPos}"); yield break; }
             var sba = Robot.Server.World.BlockAccessor; var yard = Robot.Server.ModLoader.GetModSystem<ShipYard>(); var me = Me.Pos.XYZ;
 
             // a berth placed and named by hand
@@ -41,7 +41,7 @@ namespace HullsRobot
             named.SingleComposer.GetTextInput("name").SetValue("Home"); foreach (var w in Shot("d1-berth-window", true)) yield return w; foreach (var w in Press(named, "save")) yield return w; yield return .5; yard.Berths.TryGet(rec.Pos, out var now); Check("and names it", now?.Name == "Home" && !named.IsOpened(), $"'{now?.Name}'");
 
             // a landing in the air some way off, open to all
-            for (double w = 0; w < 90 && FindBlock("horizonshulls:engine", 24) == null; w += .5) yield return .5; var wheel = FindBlock("horizonshulls:engine", 24)?.AddCopy(6, 0, 0); if (wheel == null) { Check("the ship lies in the harbour", false, $"no engine within 24 blocks of {Me.Pos.AsBlockPos}"); yield break; } var at = wheel.AddCopy(105, 15, -34); int rock = Robot.Server.World.GetBlock(new AssetLocation("game:planks-walnut-ud")).Id;
+            var wheel = FindBlock("horizonshulls:engine", 24).AddCopy(6, 0, 0); var at = wheel.AddCopy(105, 15, -34); int rock = Robot.Server.World.GetBlock(new AssetLocation("game:planks-walnut-ud")).Id;
             for (int x = -4; x <= 4; x++) for (int z = -5; z <= 0; z++) for (int y = -1; y <= 6; y++) sba.SetBlock(y == -1 ? rock : 0, at.AddCopy(x, y, z)); sba.SetBlock(Robot.Server.World.GetBlock(new AssetLocation("horizonshulls:berth-south")).Id, at); yield return .6; (sba.GetBlockEntity(at) as BlockEntityBerth)?.Configure("Market", true, null);
 
             foreach (var w in TakeOff(12)) yield return w; if (flown == null) yield break; Log($"she sets out from {(helm.Status.Berthed ? "her berth" : "the air")}");
