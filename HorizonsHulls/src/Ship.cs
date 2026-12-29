@@ -470,7 +470,46 @@ namespace HorizonsHulls
             }
         }
 
-        bool UnderWater(Vec3d p, IBlockAccessor ba) => Body.SubmergedBlocks > 0 && ba.GetBlock(new BlockPos((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z), 0), BlockLayersAccess.Fluid).IsLiquid();
+        readonly BlockPos surfProbe = new(0);
+
+        double WaterSurfaceAt(Vec3d p, IBlockAccessor ba)
+        {
+            if (Body.SubmergedBlocks <= 0) return double.NegativeInfinity;
+            int bx = (int)Math.Floor(p.X), bz = (int)Math.Floor(p.Z);
+            if (double.IsFinite(Body.WaterSurfaceY))
+            {
+                int sy = GameMath.Clamp((int)Math.Floor(Body.WaterSurfaceY - 0.05), 1, ba.MapSizeY - 1);
+                surfProbe.Set(bx, sy, bz);
+                var sf = ba.GetBlock(surfProbe, BlockLayersAccess.Fluid);
+                if (sf != null && sf.IsLiquid())
+                {
+                    double wh = 0.0;
+                    if (atlas != null && Math.Abs(p.Y - Body.WaterSurfaceY) <= 5.0 && ba.GetRainMapHeightAt(bx, bz) <= sy + 1)
+                        wh = atlas.WaveHeightAt(p.X, p.Z);
+                    return Body.WaterSurfaceY + wh;
+                }
+            }
+            int by = GameMath.Clamp((int)Math.Floor(p.Y), 1, ba.MapSizeY - 1);
+            surfProbe.Set(bx, by, bz);
+            var f = ba.GetBlock(surfProbe, BlockLayersAccess.Fluid);
+            if (f == null || !f.IsLiquid()) return double.NegativeInfinity;
+            int topY = by;
+            for (int step = 0; step < 4 && topY + 1 < ba.MapSizeY; step++)
+            {
+                surfProbe.Set(bx, topY + 1, bz);
+                var above = ba.GetBlock(surfProbe, BlockLayersAccess.Fluid);
+                if (above != null && above.IsLiquid()) { topY++; f = above; }
+                else break;
+            }
+            if (topY > by) return topY + (f.LiquidLevel > 0 ? f.LiquidLevel / 8.0 : 1.0);
+            return topY + (f.LiquidLevel > 0 ? f.LiquidLevel / 8.0 : 1.0);
+        }
+
+        bool UnderWater(Vec3d p, IBlockAccessor ba)
+        {
+            double surf = WaterSurfaceAt(p, ba);
+            return double.IsFinite(surf) && p.Y < surf;
+        }
 
         // ------------------------------------------------------------ hot air
 
@@ -863,13 +902,15 @@ namespace HorizonsHulls
                 var side = BlockFacing.FromCode(code.Substring(code.LastIndexOf('-') + 1)).Normali;
                 Vec3d aftL = new(-side.X, 0, -side.Z), portL = new(side.Z, 0, -side.X);
                 var at = Body.LocalToWorld(new Vec3d(p.X + .5 + aftL.X * .5, p.Y + .5, p.Z + .5 + aftL.Z * .5));
-                bool wet = UnderWater(at, ba);
-                var flow = (wet ? new Vec3d() : Body.Wind) - Body.VelocityAt(at);
+                double surf = WaterSurfaceAt(at, ba);
+                bool wet = double.IsFinite(surf) && at.Y < surf;
+                var washAdd = new Vec3d();
                 foreach (var (hub, aft, stream) in wash)
                 {
                     var d = at - hub; double behind = d.X * aft.X + d.Y * aft.Y + d.Z * aft.Z;
-                    if (behind > 0 && behind < 5 && d.LengthSq() - behind * behind < 2.2 * 2.2) flow = flow + aft * (stream * .85);
+                    if (behind > 0 && behind < 5 && d.LengthSq() - behind * behind < 2.2 * 2.2) washAdd = washAdd + aft * (stream * .85);
                 }
+                var flow = (wet ? new Vec3d() : Body.Wind) - Body.VelocityAt(at) + washAdd;
                 var back = Body.DirectionToWorld(aftL);
                 RudderFlow += (flow.X * back.X + flow.Y * back.Y + flow.Z * back.Z) / rudders.Count;
                 double sin = Math.Sin(Rudder), cos = Math.Cos(Rudder);
@@ -880,12 +921,25 @@ namespace HorizonsHulls
                     Body.AddForce(n * (.5 * Body.AirDensity * RudderArea * speed * speed * Board((flow.X * n.X + flow.Y * n.Y + flow.Z * n.Z) / speed)), at);
                     continue;
                 }
-                // The blade is three blocks tall. On a boat only its foot is in the water, and that is where the push is.
+                // The blade is three blocks tall (-0.94..+1.94 matching rudder.json). Integrate each third's actual submerged fraction against the continuous water/wave surface so shallow curved-keel hulls and wave crests keep smooth rudder authority.
+                const double SliceH = 0.96;
                 foreach (double up in Blade)
                 {
-                    var part = Body.LocalToWorld(new Vec3d(p.X + .5 + aftL.X * .5, p.Y + up, p.Z + .5 + aftL.Z * .5)); bool under = UnderWater(part, ba); var past = (under ? new Vec3d() : Body.Wind) - Body.VelocityAt(part);
-                    double speed = past.Length(); if (speed < .02) continue;
-                    Body.AddForce(n * (.5 * (under ? 1000 : Body.AirDensity) * RudderArea / Blade.Length * speed * speed * Board((past.X * n.X + past.Y * n.Y + past.Z * n.Z) / speed)), part);
+                    var part = Body.LocalToWorld(new Vec3d(p.X + .5 + aftL.X * .5, p.Y + up, p.Z + .5 + aftL.Z * .5));
+                    double wetFrac = double.IsFinite(surf) ? GameMath.Clamp((surf - (part.Y - SliceH * .5)) / SliceH, 0.0, 1.0) : 0.0;
+                    double partArea = RudderArea / Blade.Length;
+                    if (wetFrac > 1e-3)
+                    {
+                        var pastW = new Vec3d() - Body.VelocityAt(part) + washAdd;
+                        double spW = pastW.Length();
+                        if (spW >= .02) Body.AddForce(n * (.5 * 1000 * partArea * wetFrac * spW * spW * Board((pastW.X * n.X + pastW.Y * n.Y + pastW.Z * n.Z) / spW)), part);
+                    }
+                    if (wetFrac < 1.0 - 1e-3)
+                    {
+                        var pastA = Body.Wind - Body.VelocityAt(part) + washAdd;
+                        double spA = pastA.Length();
+                        if (spA >= .02) Body.AddForce(n * (.5 * Body.AirDensity * partArea * (1.0 - wetFrac) * spA * spA * Board((pastA.X * n.X + pastA.Y * n.Y + pastA.Z * n.Z) / spA)), part);
+                    }
                 }
             }
         }

@@ -764,18 +764,32 @@ namespace HorizonsHulls
         {
             get
             {
-                foreach (var f in BlockFacing.HORIZONTALS)
+                if (Api?.World == null || Pos == null) return true;
+                var ba = Api.World.BlockAccessor;
+                var atlas = Atlas;
+                (int sx, int sz) SpanAt(int dy)
                 {
-                    int n = 0;
-                    for (int i = 1; i < 12; i++)
+                    int x = 0, z = 0;
+                    foreach (var f in BlockFacing.HORIZONTALS)
                     {
-                        scanProbe.Set(Pos.X + f.Normali.X * i, Pos.Y - 2, Pos.Z + f.Normali.Z * i);
-                        if (Api.World.BlockAccessor.GetBlock(scanProbe).Id == 0) break;
-                        n++;
+                        int n = 0;
+                        for (int i = 1; i < 16; i++)
+                        {
+                            scanProbe.Set(Pos.X + f.Normali.X * i, Pos.Y + dy, Pos.Z + f.Normali.Z * i);
+                            if (ba.GetChunkAtBlockPos(scanProbe) == null) break;
+                            var blk = ba.GetBlock(scanProbe, BlockLayersAccess.Solid);
+                            if (blk == null || blk.Id == 0 || Underfoot.GivesWay(blk) || atlas?.IsLandscape(blk) == true) break;
+                            n++;
+                        }
+                        if (f.Axis == EnumAxis.X) x += n;
+                        else z += n;
                     }
-                    if (f.Axis == EnumAxis.X && n >= 4) return true;
-                    if (f.Axis == EnumAxis.Z && n >= 4) return false;
+                    return (x, z);
                 }
+                var (spanX, spanZ) = SpanAt(-2);
+                if (spanX != spanZ) return spanX > spanZ;
+                (spanX, spanZ) = SpanAt(-1);
+                if (spanX != spanZ) return spanX > spanZ;
                 var cl = Cluster;
                 if (cl.HasBurner && cl.WidthX != cl.DepthZ) return cl.WidthX > cl.DepthZ;
                 return true;
