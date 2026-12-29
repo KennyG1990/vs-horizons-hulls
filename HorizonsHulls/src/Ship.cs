@@ -147,7 +147,7 @@ namespace HorizonsHulls
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
             if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
             if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
-            if (!Trip.Running && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
+            if (!Trip.Running && !(Trip.ActiveBerth && !Trip.Clamped) && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
             if (body.Tags.TryGetValue(NavTag, out var nv)) RestoreNavTag(nv);
             if (body.Tags.TryGetValue(WearTag, out var wr)) RestoreWearTag(wr);
             RestoreHeliTags();
@@ -421,6 +421,7 @@ namespace HorizonsHulls
         // ------------------------------------------------------------ one step of 25 milliseconds
 
         ICoreServerAPI api;
+        internal ICoreServerAPI Api => api;
         public void Work(double dt, ICoreServerAPI api, System.Func<BlockPos, (bool Exists, bool Busy)> checkBerth = null)
         {
             this.api = api; rotorClock += dt; Carry(dt);
@@ -857,35 +858,15 @@ namespace HorizonsHulls
             // In the air a balloon ship swings like a pendulum, so the second half of the steam comes on slowly; winged planes get crisp throttle.
             double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
             Thrust = Raised = Shakes = 0; Level(dt);
-            const double D = PropellerSize;
             if (IsHelicopter) BeginHeliTick(dt, ba);
             foreach (var shaft in Drive.All)
             {
-                if (shaft.HasSwash) { StepHeliShaft(shaft, dt, ba, wash); continue; }
+                if (shaft.HasSwash && StepHeliShaft(shaft, dt, ba, wash)) continue;
                 shafts.TryGetValue(shaft.Key, out var s);
                 double w = s.Speed, load = 0, swung = 0;
-                foreach (var (at, side, hand) in shaft.Propellers)
-                {
-                    double pace = Math.Abs(hand), turns = w * pace / GameMath.TWOPI * D;          // tip travel per turn times turns, blocks per second
-                    var hub = Body.LocalToWorld(Middle(at)); var ahead = Body.DirectionToWorld(new Vec3d(side.Normali.X, side.Normali.Y, side.Normali.Z));
-                    bool wet = UnderWater(hub, ba); double rho = wet ? 1000 : Body.AirDensity;
-                    var u = Body.VelocityAt(hub) - (wet ? new Vec3d() : Body.Wind);
-                    double inflow = u.X * ahead.X + u.Y * ahead.Y + u.Z * ahead.Z;
-                    // Thrust and torque of a real two- to three-bladed propeller: less thrust the faster it already moves through the air.
-                    double thrust = .13 * rho * D * D * Math.Abs(turns) * (turns - inflow / 1.25);
-                    double torque = .085 * rho * D * D * D / GameMath.TWOPI * (turns * Math.Abs(turns) - inflow * Math.Abs(inflow) / (1.35 * 1.35) * (turns >= 0 ? 1 : -1));
-                    load += torque * pace; swung += PropellerInertia * pace * pace;
-                    if (Math.Abs(thrust) > 5)
-                    {
-                        Body.AddForce(ahead * thrust, hub);
-                        Body.AddTorque(ahead * (-Math.Sign(hand) * torque));                     // whatever turns the air one way is itself pushed the other way
-                        Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z);
-                        double push = inflow * Math.Abs(inflow) + 2 * thrust / (rho * Math.PI * D * D / 4), stream = Math.Sign(push) * Math.Sqrt(Math.Abs(push)) - inflow;
-                        wash.Add((hub, ahead * -1, stream));
-                    }
-                }
+                foreach (var (at, side, hand) in shaft.Propellers) Propel(at, side, hand, w, ba, wash, ref load, ref swung);
                 foreach (var r in shaft.Rotors) Turn(r.At, r.Side, r.Hand, w, s.Angle, dt, ba, wash, ref load, ref swung);
-                double engines = 0, valve = shaft.Lifts ? Raise : shaft.PumpsOnly ? Math.Abs(pumpDemand) : steam;
+                double engines = 0, valve = shaft.Lifts && !shaft.HasSwash ? Raise : shaft.PumpsOnly ? Math.Abs(pumpDemand) : steam;
                 foreach (double pace in shaft.Paces) engines += valve * pace * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w) * pace));
                 double rub = (valve == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + swung;
                 w += (engines - load) / inertia * dt;
@@ -899,6 +880,29 @@ namespace HorizonsHulls
             }
             if (IsHelicopter) EndHeliTick(dt);
             return wash;
+        }
+
+        /// <summary>One propeller for one moment: what it pushes, and what it takes from the shaft. Bite is how far its blades are turned in their roots: 1 as they are made, 0 edge on to the stream, below nothing to push backwards.</summary>
+        void Propel(BlockPos at, BlockFacing side, double hand, double w, IBlockAccessor ba, List<(Vec3d At, Vec3d Aft, double Speed)> wash, ref double load, ref double swung, double bite = 1)
+        {
+            const double D = PropellerSize;
+            double pace = Math.Abs(hand), turns = w * pace / GameMath.TWOPI * D;          // tip travel per turn times turns, blocks per second
+            var hub = Body.LocalToWorld(Middle(at)); var ahead = Body.DirectionToWorld(new Vec3d(side.Normali.X, side.Normali.Y, side.Normali.Z));
+            bool wet = UnderWater(hub, ba); double rho = wet ? 1000 : Body.AirDensity;
+            var u = Body.VelocityAt(hub) - (wet ? new Vec3d() : Body.Wind);
+            double inflow = u.X * ahead.X + u.Y * ahead.Y + u.Z * ahead.Z;
+            // Thrust and torque of a real two- to three-bladed propeller: less thrust the faster it already moves through the air.
+            double thrust = .13 * rho * D * D * Math.Abs(turns) * (turns * bite - inflow / 1.25 * Math.Abs(bite));
+            double torque = .085 * rho * D * D * D / GameMath.TWOPI * (turns * Math.Abs(turns) * (.1 + .9 * bite * bite) - inflow * Math.Abs(inflow) / (1.35 * 1.35) * bite * (turns >= 0 ? 1 : -1));
+            load += torque * pace; swung += PropellerInertia * pace * pace;
+            if (Math.Abs(thrust) > 5 || bite != 1)
+            {
+                Body.AddForce(ahead * thrust, hub);
+                Body.AddTorque(ahead * (-Math.Sign(hand) * torque));                     // whatever turns the air one way is itself pushed the other way
+                Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z);
+                double push = inflow * Math.Abs(inflow) + 2 * thrust / (rho * Math.PI * D * D / 4), stream = Math.Sign(push) * Math.Sqrt(Math.Abs(push)) - inflow;
+                wash.Add((hub, ahead * -1, stream));
+            }
         }
 
         // ------------------------------------------------------------ rudders, oars, sails, anchor

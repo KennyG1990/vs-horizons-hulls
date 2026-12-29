@@ -9,7 +9,7 @@ namespace HorizonsHulls
     /// The clockwork beside the helm. It has two hands: one on the wheel, one on the steam valve, and moves them no further than the helmsman could.
     /// When the air does not carry the ship where it should go, the clockwork cannot either, and says so.
     /// </summary>
-    public sealed class Steersman
+    public sealed partial class Steersman
     {
         readonly Ship ship;
         public double? Heading;                 // radians, towards port from east, as the ship's own Bearing
