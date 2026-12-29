@@ -32,6 +32,7 @@ namespace HorizonsHulls
         HelmWindow window;
         BeaconDialog beaconDialog;
         ReceiverDialog receiverDialog;
+        DestinationDialog destinations;
         HelmStatus status = new();
         DraftStatus draftStatus = new();
         HelmSettings settings = new();
@@ -56,6 +57,7 @@ namespace HorizonsHulls
             net.SetMessageHandler<DraftStatus>(m => draftStatus = m ?? new DraftStatus());
             net.SetMessageHandler<OpenBeaconUi>(m => beaconDialog?.Show(m));
             net.SetMessageHandler<OpenReceiverUi>(m => receiverDialog?.Show(m));
+            net.SetMessageHandler<OpenDestinations>(m => destinations?.Show(m));
             api.Input.InWorldAction += OnAction;
             api.Event.MouseDown += e => { if (e.Button == EnumMouseButton.Right) freshPress = true; };
             api.Event.RegisterGameTickListener(Tick, 20);
@@ -67,6 +69,7 @@ namespace HorizonsHulls
                 window = new HelmWindow(capi, this);
                 beaconDialog = new BeaconDialog(capi, net);
                 receiverDialog = new ReceiverDialog(capi, net);
+                destinations = new DestinationDialog(capi, this);
                 // The key that picks a tool's mode picks the ship's holds while you have the helm. Everywhere else it does what it always did.
                 var key = capi.Input.GetHotKeyByCode("toolmodeselect");
                 var usual = key?.Handler;
@@ -95,7 +98,7 @@ namespace HorizonsHulls
             };
         }
 
-        public override void Dispose() { board?.Dispose(); beaconDialog?.Dispose(); receiverDialog?.Dispose(); base.Dispose(); }
+        public override void Dispose() { board?.Dispose(); beaconDialog?.Dispose(); receiverDialog?.Dispose(); destinations?.Dispose(); base.Dispose(); }
 
         internal string Name(string hotkey) => capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.ToString();
         bool Held(string hotkey) => capi.Input.KeyboardKeyState[capi.Input.GetHotKeyByCode(hotkey).CurrentMapping.KeyCode];
@@ -247,7 +250,8 @@ namespace HorizonsHulls
             if (s.HasRudder) line.Add(L("hud-rudder", RudderText(s.Rudder)));
             line.Add(L("hud-speed", Num(s.Speed)));
             line.Add(L("hud-wind", Num(s.Wind), L(s.WindAlong > .5 ? "wind-astern" : s.WindAlong < -.5 ? "wind-ahead" : "wind-abeam")));
-            if (s.Berthed) line.Add(L("hud-berthed"));
+            if (s.Voyaging) line.Add(VoyageLine(s));
+            else if (s.Berthed) line.Add(L("hud-berthed"));
             else if (s.Anchored) line.Add(L("hud-anchored"));
             if (!s.HasRudder && !s.IsHelicopter) line.Add(L("hud-norudder"));
             string nav = NavLine(s);
@@ -298,6 +302,7 @@ namespace HorizonsHulls
         public HelmStatus Status => status;
         public GaugeBoard Board => board;
         public HelmWindow Window => window;
+        public DestinationDialog Destinations => destinations;
         public HelmSettings Settings => settings;
         internal void Save() => capi.StoreModConfig(settings, SettingsFile);
         internal ISubGridBody Body => Guid.TryParse(status.Ship, out var id) ? atlas.GetBody(id) : null;
@@ -330,6 +335,9 @@ namespace HorizonsHulls
         }
 
         internal void Send(HelmInput m) { m.Climb = climb; m.Row = row; m.Back = back; m.CyclicPitch = heliPitch; m.CyclicRoll = heliRoll; m.Pedal = heliPedal; net.SendPacket(m); }
+        internal void Order(SetOut m) { m.ShipId = status.Ship; net.SendPacket(m); }
+        internal static string Called(string name) => string.IsNullOrEmpty(name) ? L("berth-nameless") : name;
+        static string VoyageLine(HelmStatus s) => s.VoyageTo == null ? L("hud-voyage-on", Num(s.VoyageLeft, "0")) : L("hud-voyage", s.VoyageTo, Num(s.VoyageLeft, "0"));          // another mod may have sent her
         internal void Amidships() { wheel.At = 0; Send(new HelmInput { SetRudder = true }); }
 
         void Tick(float dt)
@@ -341,8 +349,8 @@ namespace HorizonsHulls
             {
                 if (!atHelm) { atHelm = true; wheel = new Lever { At = status.Rudder }; valve = new Lever { At = status.Throttle }; Tell(); }
                 // What the clockwork moved is where the hand finds it.
-                if ((status.On & (Holds.Heading | Holds.Place)) != 0) wheel.At = status.Rudder;
-                if ((status.On & (Holds.Speed | Holds.Place)) != 0) valve.At = status.Throttle;
+                if (status.Voyaging || (status.On & (Holds.Heading | Holds.Place)) != 0) wheel.At = status.Rudder;
+                if (status.Voyaging || (status.On & (Holds.Speed | Holds.Place)) != 0) valve.At = status.Throttle;
                 var m = new HelmInput();
                 bool left = Held("walkleft"), right = Held("walkright"), up = Held("walkforward"), down = Held("walkbackward");
                 bool changed;
@@ -390,13 +398,14 @@ namespace HorizonsHulls
                     alarmLine = L(prefixKey, bodyText) + "\n";
                 }
                 string navDrop = status.HasReceiver && status.NavState >= (int)BeaconSignalState.Unpowered ? NavLine(status) + "\n" : "";
-                hud.Show(dials ? navDrop + (status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
+                hud.Show(dials ? navDrop + (status.Voyaging ? VoyageLine(status) + "\n" : status.Berthed ? L("hud-berthed") + "\n" : status.Anchored ? L("hud-anchored") + "\n" : "") + Keys(status) : alarmLine + Dials(), dials, dials ? board.Takes : 0);
                 return;
             }
             atHelm = back = wasTrim = false;
             climb = row = 0;
             heliPitch = heliRoll = heliPedal = 0;
             if (window.IsOpened()) window.TryClose();
+            if (destinations.IsOpened()) destinations.TryClose();
             if (draftStatus.Driving)
             {
                 bool up = Held("walkforward"), down = Held("walkbackward"), left = Held("walkleft"), right = Held("walkright"), brake = Held("sneak");

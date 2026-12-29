@@ -42,7 +42,7 @@ Never played Vintage Story? Good. Start here. You need no experience, and nothin
 
 ### 1. Get the game
 
-Buy and install **Vintage Story** from [vintagestory.at](https://www.vintagestory.at). Start it once and log in with the account you bought it with. These mods are made for version **1.22.7**.
+Buy and install **Vintage Story** from [vintagestory.at](https://www.vintagestory.at). Start it once and log in with the account you bought it with. These mods are made for version **1.22.8**.
 
 ### 2. Put the mods in
 
@@ -96,14 +96,26 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 
 | File | What it is |
 |---|---|
-| [Atlas Core 0.3.0-rc.9](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.9) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.8](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.8) | This mod |
-| [Harbour 0.1.0-rc.8](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.8) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
-| [RopeWerks 0.1.0-rc.8](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.8) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
+| [Atlas Core 0.3.0-rc.10](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.10) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.9](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.9) | This mod |
+| [Harbour 0.1.0-rc.9](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.9) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [RopeWerks 0.1.0-rc.9](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.9) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
 
 These are **release candidates**: tested hard, on plain servers and in the running game, but not yet by crowds. Keep a copy of a world you love.
+
+---
+
+## Which mod does what
+
+| | What it is for | What it leaves to the others |
+|---|---|---|
+| **[Atlas Core](https://github.com/KennyG1990/vs-atlas-core)** | The physics: weight, air, water, collisions, how a rope pulls and how a blade lifts. Everything else stands on it | It adds no ships and no ropes to build |
+| **[RopeWerks](https://github.com/KennyG1990/vs-ropewerks)** | The ropes you build with: coils, chains, winches, hooks, pulleys, ladders, drawbridges | It adds no ships. Ships work without it |
+| **Horizons & Hulls** (this one) | The ships: hulls, balloons, engines, rotors, wings, helm, gauges, berths | It adds no ropes or winches. It works without RopeWerks |
+
+Atlas Core is always required. The other two are your choice: one of them, or both.
 
 ---
 
@@ -184,13 +196,15 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 | `Space` / `Shift` | Climb / sink. Let go, and the ship holds its altitude |
 | `W` / `S` | More steam / less |
 | `A` / `D` | Rudder. It stays where you leave it. Both together: back to the middle |
-| `F` | Holds and trim: altitude, heading, speed, place, steady climb, MSL or AGL |
+| `F` | Holds and trim: altitude, heading, speed, place, steady climb, MSL or AGL. Here is the button for the destination, too |
 
 | On the ship | |
 |---|---|
 | Right-click the capstan | Launch. After that: anchor up, anchor down |
 | `Shift` and right-click the capstan, landed | Turn the ship back into blocks |
 | `Shift` and right-click the helm | Ship overview, also in flight |
+
+**Let her find the way herself.** Put a clockwork steersman beside the helm and a mooring berth on every quay. `Shift` and right-click a berth to give it a name. Then press `F` at the helm, choose the destination, and go and cook dinner: she casts off, climbs over what is in the way, and her lines pull her in at the other end. With a beacon receiver aboard she finds navigation beacons as well. Touch the rudder, and she is yours again.
 
 **Reading the altitude dial.** MSL is how high you are above the sea. AGL is how much air is left between the ship and whatever is below it: land, treetops or water, measured under the whole ship and not only its middle. Next to a mountain MSL can say 80 while AGL says 2. Believe AGL. Click the dial to swap which one the needle shows.
 
@@ -216,13 +230,13 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## What comes next
 
-**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.8/docs/design/blades-you-shape.md)
+**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/design/blades-you-shape.md)
 
 ---
 
 ## For the curious
 
-[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.8/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.9/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.8/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.8/docs/NORTH-STAR.md)
+[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.10/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 

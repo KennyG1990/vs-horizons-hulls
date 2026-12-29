@@ -91,7 +91,7 @@ namespace HorizonsHulls
         /// <summary>True when wind or thrust exceeds what this ship's single capstan anchor can hold.</summary>
         public bool AnchorDragging { get; private set; }
         double anchorDragTime;
-        internal double HoldHeight { get => hold; set => hold = value; }
+        internal double HoldHeight { get => hold; set => hold = heliAltHold = value; }          // a helicopter keeps its own
         internal void EnsureFlying() { if (!Flying) SetFlying(true); }
         internal void PrepareZeroJoltRelease() { hold = Body.Position.Y - Keel; landing = bias = felt = 0; lastClimb = 0; asked = 0; eased = 0; }
 
@@ -332,6 +332,8 @@ namespace HorizonsHulls
         /// <summary>How fast air or water streams past the rudder towards the stern. Below nothing it comes from behind, and the rudder works the other way round.</summary>
         public double RudderFlow { get; private set; }
         public bool HasSteersman { get; private set; }
+        /// <summary>When somebody last asked at the helm where she can go.</summary>
+        internal long LastAsked = -1000;
         public bool HasBoard { get; private set; }
         public bool HasAlarm => alarmCell != null;
         public Vec3d AlarmWorldPos => alarmCell != null ? Body.LocalToWorld(Middle(alarmCell)) : Body.Position;

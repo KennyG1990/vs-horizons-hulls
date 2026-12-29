@@ -77,6 +77,7 @@ namespace HorizonsHulls
                     .AddSmallButton(HelmClient.L(helm.Status.SlingAttached ? "win-sling-drop" : "win-sling-hook"), ToggleSling, ElementBounds.Fixed(halfW + 6, 2 * slot + 116, halfW, 24), EnumButtonStyle.Small);
             }
             else comp.AddSmallButton(HelmClient.L("over-title"), LookOver, ElementBounds.Fixed(0, 2 * slot + 116, wide, 24), EnumButtonStyle.Small);
+            if (helm.Status.HasBalloon || helm.Status.MostRotors > 0) comp.AddSmallButton(HelmClient.L("win-destination"), Destination, ElementBounds.Fixed(0, 2 * slot + 146, wide, 24), EnumButtonStyle.Small, "destination");
             SingleComposer = comp.EndChildElements().Compose();
             SingleComposer.GetSkillItemGrid("holds").OnSlotOver = i => Over(holds, i);
             SingleComposer.GetSkillItemGrid("trims").OnSlotOver = i => Over(trims, i);
@@ -84,6 +85,8 @@ namespace HorizonsHulls
 
         /// <summary>The whole ship with her weight and balance, in a window of its own.</summary>
         public bool LookOver() { capi.ModLoader.GetModSystem<Overview.OverviewClient>().Open(helm.Status.Ship); TryClose(); return true; }
+        /// <summary>Asks for the list of places. It opens in a window of its own when the answer comes.</summary>
+        public bool Destination() { helm.Order(new SetOut { Order = HelmOrder.Ask }); TryClose(); return true; }
         bool StepFlaps() { helm.Send(new HelmInput { FlapsStep = 1 }); TryClose(); return true; }
         bool ToggleHeliMode() { helm.Send(new HelmInput { ToggleHeliManual = true }); TryClose(); return true; }
         bool ToggleSling() { helm.Send(new HelmInput { ToggleSling = true }); TryClose(); return true; }

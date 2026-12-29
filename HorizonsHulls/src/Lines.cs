@@ -86,7 +86,7 @@ namespace HorizonsHulls
             }
 
             if (left < nearest - .05) { nearest = left; stuck = 0; } else stuck += dt;
-            if (stuck > (hangs ? 2 : 1) * GiveUpSec || (pulling += dt) > AtMostSec) { var quay = BerthPos; Undock(20); LastError = "berth-blocked"; LetGoAt = body.Position.Clone(); if (quay != null && !refused.Contains(quay)) refused.Add(quay); if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place); return false; }
+            if (stuck > (hangs ? 2 : 1) * GiveUpSec || (pulling += dt) > AtMostSec) { var quay = BerthPos; if (State == VoyageState.Berthing) Tell("voyage-blocked"); Undock(20); LastError = "berth-blocked"; LetGoAt = body.Position.Clone(); if (quay != null && !refused.Contains(quay)) refused.Add(quay); if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place); return false; }
 
             // The speed that is asked of a hanging ship builds up slowly, from that of hull and balloons together. What the lines have to hold for long, such as the wind, is told from that too. Told from the hull alone, which weighs little and swings, they would keep it swinging.
             var goes = v; if (hangs) { goes = v * body.Moves; double all = body.Moves; foreach (var b in ship.Balloons) { goes += b.LinearVelocity * b.Moves; all += b.Moves; } goes *= 1 / all; }
@@ -120,12 +120,17 @@ namespace HorizonsHulls
         double under = double.MaxValue, stands = double.NegativeInfinity, lowest = double.MaxValue;
         /// <summary>She has to come down before she goes on.</summary>
         bool sinks;
+        /// <summary>
+        /// So long she has not moved although her place at the quay is near, and so long she looks all around her because of that.
+        /// The end of the way is not looked at, or she would rise in front of every quay and the lines would miss her. When she has caught on its edge from the side or from behind, that edge has to count.
+        /// </summary>
+        double still, caught; const double StillFor = 8, RiseFor = 45;
         Vec3d wait, home;
         /// <summary>Land that was looked at when it was loaded for her, by chunk. Nothing there yet when it was only asked for.</summary>
         readonly Dictionary<long, ushort[]> land = new();
         readonly BlockPos spot = new(0, 0, 0, 0);
 
-        void ForgetLand() { over = stands = double.NegativeInfinity; tooHigh = sight = under = lowest = double.MaxValue; lookIn = 0; wait = null; sinks = false; land.Clear(); roofed.Clear(); }
+        void ForgetLand() { over = stands = double.NegativeInfinity; tooHigh = sight = under = lowest = double.MaxValue; lookIn = 0; wait = null; sinks = false; still = caught = 0; land.Clear(); roofed.Clear(); }
 
         /// <summary>How much of her speed the engines take off, in blocks a second every second.</summary>
         double Slows => ship.IsHelicopter ? .8 : Math.Min(Steersman.Brakes, .3 * ship.MostThrust / Math.Max(1, ship.Moves));
@@ -172,12 +177,14 @@ namespace HorizonsHulls
         void LookAhead(double dt, IBlockAccessor ba, Vec3d pos, double dx, double dz, double dist, double keelY)
         {
             if ((forgetIn -= dt) < 0) { forgetIn = 10; roofed.Clear(); foreach (var key in land.Where(e => e.Value == null).Select(e => e.Key).ToList()) land.Remove(key); }
+            var goes = ship.Body.LinearVelocity; still = TargetBerth != null && dist is > 3 and < 40 && goes.X * goes.X + goes.Z * goes.Z < .06 ? still + dt : 0;
+            caught = still > StillFor ? RiseFor : caught - dt;
             if ((lookIn -= dt) > 0) { Judge(pos); return; }
             double room = under; lookIn = .3; over = stands = double.NegativeInfinity; tooHigh = sight = under = double.MaxValue; sinks = false; if (dist < 1e-3) { wait = null; return; }
             var v = ship.Body.LinearVelocity; double far = Math.Min(LookMost, LookNear + (v.X * v.X + v.Z * v.Z) / (2 * Math.Max(.02, Slows)));
             var n = WayOut(TargetBerth, TargetCenter, TargetHeading); bool outside = n != null && OffQuay(pos, n) > 1.5, fits = ship.Balloons.Count == 0; double reach = 0;
             foreach (var r in ship.SwashRotors) reach = Math.Max(reach, Math.Sqrt(r.ForeOffset * r.ForeOffset + r.SideOffset * r.SideOffset) + r.Radius + 1);
-            double wide = Math.Min(14, Math.Max(reach, ship.Body.BoundingRadius)), askew = ship.Bearing - Math.Atan2(-dz, dx), beam = Math.Min(14, Math.Max(reach, ship.HullHalfLength * Math.Abs(Math.Sin(askew)) + ship.HullHalfWidth * Math.Abs(Math.Cos(askew)) + 1)), end = Math.Min(far, n != null ? dist - wide : dist - wide - 3), ux = dx / dist, uz = dz / dist, close = 2 * wide + 4, nearby = wide + 24;
+            double wide = Math.Min(14, Math.Max(reach, ship.Body.BoundingRadius)), askew = ship.Bearing - Math.Atan2(-dz, dx), beam = Math.Min(14, Math.Max(reach, ship.HullHalfLength * Math.Abs(Math.Sin(askew)) + ship.HullHalfWidth * Math.Abs(Math.Cos(askew)) + 1)), end = Math.Min(far, n == null ? dist - wide - 3 : caught > 0 && !outside ? Math.Max(dist - wide, wide) : dist - wide), ux = dx / dist, uz = dz / dist, close = 2 * wide + 4, nearby = wide + 24;
             double edge = n == null ? 0 : (TargetBerth.X + .5) * n.X + (TargetBerth.Z + .5) * n.Z + 1, low = double.MaxValue, fit = double.MaxValue, roofs = double.NegativeInfinity, pass = double.MaxValue, passAt = double.MaxValue, passTop = double.NegativeInfinity; int lanes = (int)Math.Ceiling(beam);
             for (int k = -lanes; k <= lanes; k++)
             {
