@@ -726,6 +726,7 @@
  "harness-wild": "Only tamed elk or bred (generation 2+) adult wolves will work in harness.",
  "harness-fitted": "Leather draft harness fitted ({0}).",
  "harness-not-yours": "This harness belongs to {0}.",
+ "team-not-yours": "An animal in this team wears the harness of {0}.",
  "animal-not-yours": "This animal belongs to {0}.",
  "animal-of-village": "This animal belongs to a village.",
  "harness-removed": "Harness removed.",
