@@ -9,17 +9,17 @@ namespace HullsRobot
     {
         /// <summary>
         /// snk: a balloon stops only as fast as her burners add heat. Let go while sinking, landing with the key held, and coming down at the end of a voyage: with three burners, with one, and with one in a
-        /// balloon three times as large.
+        /// balloon three times as large. snc: the same at ten degrees below zero, where a balloon needs little heat and stops latest.
         /// </summary>
-        IEnumerable<double> Sinking()
+        IEnumerable<double> Sinking(bool cold = false)
         {
-            int n = 0; var ba = sapi.World.BlockAccessor; var held = typeof(HorizonsHulls.Ship).GetProperty("HoldHeight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var usual = celsius; if (cold) celsius = -10; int n = 0; var ba = sapi.World.BlockAccessor; var held = typeof(HorizonsHulls.Ship).GetProperty("HoldHeight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             foreach (var (burners, grow) in new[] { (3, 1.0), (1, 1.0), (1, 1.5) })
             {
                 Clear(); Calm(); Blow(_ => new Vec3d()); yield return .2;
                 var s = Flyer(45, h.Surface, 0, grow); s.Climb = 1; Run(2); Up(s, 30);
                 foreach (var p in s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:burner").Skip(burners).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "horizonshulls:planking-ebony");
-                string ship = $"{burners} burner{(burners > 1 ? "s" : "")}, {s.Bags.Sum(b => b.Volume):0} blocks of hot air, {s.Mass:0} kg";
+                string ship = $"{burners} burner{(burners > 1 ? "s" : "")}, {s.Bags.Sum(b => b.Volume):0} blocks of hot air, {s.Mass:0} kg{(cold ? ", 10 degrees below zero" : "")}";
                 // Up again, and quiet: every case begins the same way.
                 IEnumerable<double> Settle(double above) { s.Climb = 0; held.SetValue(s, s.Body.Position.Y - s.Keel + above - s.Clearance(ba)); for (int i = 0; i < 60 && (i < 10 || Math.Abs(s.Clearance(ba) - above) > 1.5 || Math.Abs(s.Body.LinearVelocity.Y) > .1); i++) { Run(10, () => Keep(s)); yield return .02; } }
 
@@ -41,7 +41,7 @@ namespace HullsRobot
                 double hard = 0, down = 0; s.Climb = -1; while (s.Flying && down < 300) { if (s.Clearance(ba) > .3) hard = s.Body.LinearVelocity.Y; Run(.25, () => Keep(s)); down += .25; if (down % 20 == 0) yield return .02; }
                 s.Climb = 0; Check($"with the key held she comes down softly ({ship})", !s.Flying && hard > -.9, $"40 blocks in {down:0} s, {-hard:0.00} a second at the end");
             }
-            Blow(null); Clear();
+            celsius = usual; Blow(null); Clear();
         }
     }
 }

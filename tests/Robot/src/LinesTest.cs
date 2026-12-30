@@ -1,6 +1,7 @@
 using System.Reflection;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HorizonsHulls;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -60,12 +61,15 @@ namespace HullsRobot
             Check("a ship on her way climbs over a ridge and comes down behind it", go[0] == "underway" && past && lowest > .5 && s.Trip.State == VoyageState.Arrived && miss < 6 && Math.Abs(down) < 4, $"{lowest:0.0} blocks between keel and ridge, {s.Trip.State} {s.Trip.LastError} after {sec:0} s, {miss:0.0} from the place, {down:0.0} above it");
 
             // in still air she sets out while she still drifts across the way, and a bank lies there that is higher than her keel
-            foreach (var p in built) ba.SetBlock(0, p); built.Clear(); int bank = (int)from.Z + 34; top = (int)keel + 6; double girth = Math.Min(14, s.Body.BoundingRadius);
+            foreach (var p in built) ba.SetBlock(0, p); built.Clear(); int bank = (int)from.Z + 34; top = (int)keel + 6;
             for (int x = -20; x <= 100; x++) for (int z = 0; z < 3; z++) for (int y = top - 10; y <= top; y++) Build((int)from.X + x, y, bank + z); yield return .3;
             s.Trip.CancelVoyage(); s.Man.Release(Holds.Heading | Holds.Speed | Holds.Place); s.Body.SetPose(from, s.Trip.UprightQuat(0)); Here(s); Run(2); s.Body.LinearVelocity = new Vec3d(0, s.Body.LinearVelocity.Y, 2);
+            // Only what is really over the bank counts, block by block. Her middle says nothing: she is still rising when that comes near.
+            var parts = s.Body.GetBlockPositions().ToList(); int floor = parts.Min(p => p.Y); parts = parts.Where(p => p.Y < floor + 5).ToList(); int tick = 0;
+            double OverBank() { double least = 99; foreach (var p in parts) { var at = s.Body.LocalToWorld(new Vec3d(p.X + .5, p.Y + .5, p.Z + .5)); if (at.Z > bank - .5 && at.Z < bank + 3.5) least = Math.Min(least, at.Y - .5 - top - 1); } return least; }
             go = yard.GoThere(s.Body.Id, new Vec3d(from.X + 90, keel, from.Z), 0); lowest = 99; sec = 0; double widest = 0, highest = 0;
-            while (s.Trip.Running && sec < 300) { Run(1, () => { double low = s.Body.Position.Y - s.Keel, aside = s.Body.Position.Z - from.Z; widest = Math.Max(widest, aside); highest = Math.Max(highest, low - keel); if (Math.Abs(s.Body.Position.Z - bank - 1.5) < girth + 1.5) lowest = Math.Min(lowest, low - top - 1); }); sec++; if (sec % 20 == 0) yield return .02; }
-            Check("drifting across her way in still air she rises above what lies there", go[0] == "underway" && s.Trip.State == VoyageState.Arrived && highest > 6 && lowest > 0, $"{widest:0} blocks off the way at most, {highest:0.0} up, {(lowest < 99 ? $"{lowest:0.0} blocks over the bank" : "never at the bank")}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s");
+            while (s.Trip.Running && sec < 300) { Run(1, () => { double low = s.Body.Position.Y - s.Keel, aside = s.Body.Position.Z - from.Z; widest = Math.Max(widest, aside); highest = Math.Max(highest, low - keel); if (++tick % 5 == 0) lowest = Math.Min(lowest, OverBank()); }); sec++; if (sec % 20 == 0) yield return .02; }
+            Check("drifting across her way in still air she rises above what lies there", go[0] == "underway" && s.Trip.State == VoyageState.Arrived && highest > 6 && lowest is > 0 and < 99, $"{widest:0} blocks off the way at most, {highest:0.0} up, {(lowest < 99 ? $"{lowest:0.0} blocks between hull and bank" : "never over the bank")}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s");
             Clear(); foreach (var p in built) ba.SetBlock(0, p);
         }
 

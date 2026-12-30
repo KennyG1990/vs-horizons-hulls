@@ -718,7 +718,7 @@ namespace HorizonsHulls
                 if (!(fades > 0)) fades = 0;          // also before the air in her bags is known
                 landLook -= dt; land += vy * dt;
                 double Land() { if (landLook <= 0) (landLook, land) = (.5, Clearance(ba)); return land; }
-                if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -2; }
+                if (Climb != 0) { hold = double.NaN; bias = 0; asked = Climb; want = Climb > 0 ? 2 : -2; }          // what she learned while holding is wrong as soon as she moves, and slow burners need minutes to unlearn it
                 else
                 {
                     if (rise != 0) hold = double.NaN;
