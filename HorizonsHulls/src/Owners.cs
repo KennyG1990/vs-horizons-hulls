@@ -46,6 +46,7 @@ namespace HorizonsHulls
 
     public sealed partial class Ship
     {
+        /// <summary>What <see cref="ShipOwner.Write"/> gives. Other mods read it and write it, so name and form stay.</summary>
         public const string OwnerTag = "horizonshulls.owner";
         internal ShipOwner Owner { get => Body.Tags.TryGetValue(OwnerTag, out var text) ? ShipOwner.Read(text) : null; set => Body.SetTag(OwnerTag, value?.Write()); }
 

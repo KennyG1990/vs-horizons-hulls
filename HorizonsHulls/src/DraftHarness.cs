@@ -332,7 +332,7 @@ namespace HorizonsHulls
         /// <summary>The one question that every mod with animals in harness asks: Func of animal and body, see <see cref="WhoPulls"/>.</summary>
         public const string WhoKey = "atlas.whopulls";
         public const string DraftTag = "horizonshulls.draft";
-        /// <summary>Who readied a cart or took its reins last.</summary>
+        /// <summary>Who readied a cart or took its reins last: one player id. RopeWerks reads it to know who may take an animal off, so name and content stay.</summary>
         public const string LastDriverTag = "horizonshulls.lastdriver";
         public const string DraftBrakeTag = "horizonshulls.draftbrake";
         public const string SeatBowTag = "horizonshulls.draftbow";
