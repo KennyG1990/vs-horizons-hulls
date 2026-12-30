@@ -327,7 +327,6 @@ namespace HorizonsHulls
         internal double RudderShove => rudders.Count == 0 ? 0 : YawInertia * rudders.Count / Math.Max(1, RudderArms * Moves);
         double RudderArms { get { double arm = 0; foreach (var p in rudders) { double dx = p.X + .5 - Body.LocalCenterOfMass.X, dz = p.Z + .5 - Body.LocalCenterOfMass.Z; arm += Math.Abs(dx * Bow.Normali.X + dz * Bow.Normali.Z); } return arm; } }
         double YawInertia { get { double turns = Body.Inertia.Y; foreach (var b in balloons) turns += b.Inertia.Y; return turns; } }
-        /// <summary>How fast her bow comes up, in radians a second.</summary>
         /// <summary>
         /// How she swings under her balloon when she nods: the square of the turns in a second, in radians, and how many degrees a push of one newton for each kilogram that moves leans her back. Her weight hangs under the middle of the
         /// lift and draws her upright, and all that moves has to turn along: a small ship swings once in 22 seconds, the largest once in 70. A steersman who reckons with the wrong time pushes her when he means to calm her.
@@ -344,6 +343,7 @@ namespace HorizonsHulls
                 return (GameMath.Clamp(upright / turns, .002, .4), GameMath.Clamp(.78 * GameMath.RAD2DEG * Moves * (Body.LocalCenterOfMass.Y - screws / n) / upright, -600, 600));
             }
         }
+        /// <summary>How fast her bow comes up, in radians a second.</summary>
         internal double Nodding { get { var side = Body.DirectionToWorld(new Vec3d(-Bow.Normali.Z, 0, Bow.Normali.X)); var w = Body.AngularVelocity; return w.X * side.X + w.Y * side.Y + w.Z * side.Z; } }
         public double MostLift => Bags.Sum(b => b.MostLiftKg);
         /// <summary>How much warmer than the air around the burners can keep the balloon.</summary>
