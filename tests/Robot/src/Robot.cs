@@ -601,7 +601,9 @@ namespace HullsRobot
             for (int x = 14; x <= 82; x++) for (int z = -14; z <= 14; z++) ba.SetBlock(rock, new BlockPos(h.O.X + x, roof, h.O.Z + z, 0));
             var s = Flyer(45, h.Surface, 0); double Top() => s.Body.GetBlockPositions().Max(p => s.Body.LocalToWorld(new Vec3d(p.X + .5, p.Y + 1, p.Z + .5)).Y) - roof;
             s.Climb = 1; for (int i = 0; i < 1200; i++) { var q = s.Body.Position; if (q.X > h.O.X + 52) Place(s.Body, q.AddCopy(-14, 0, 0)); Run(.1); if (i % 100 == 0) yield return .02; } double top = Top();
-            Check("stops under a roof", top < 0.4 && top > -1.5, $"top of the balloon {top:0.00} into it, tilt {Tilt(s.Body):0.0}"); s.Climb = -1; Run(20); Check("and comes down from it", Top() < -2, $"{Top():0.0}"); Clear();
+            Check("stops under a roof", top < 0.4 && top > -1.5, $"top of the balloon {top:0.00} into it, tilt {Tilt(s.Body):0.0}"); s.Climb = -1; Run(20); double soon = Top(); Run(20);
+            // It takes her about 14 seconds to let off the heat that pressed her against the roof. Then she sinks only as fast as her burners can still stop her over the ground.
+            Check("and comes down from it", soon < -.5 && Top() < -4, $"{soon:0.0} after 20 s, {Top():0.0} after 40 s"); Clear();
         }
 
         // too much weight, thin and warm air
