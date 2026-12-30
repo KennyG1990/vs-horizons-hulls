@@ -1,6 +1,6 @@
 # From nothing to a balloon ship: the tutorial
 
-Requested on 2026-12-26, for YouTube. About eight minutes, wide picture, every shot from the running game. **V** is what the voice says, **P** is what you see, **C** is written on the picture.
+For YouTube. About eight minutes, wide picture, every shot from the running game. **V** is what the voice says, **P** is what you see, **C** is written on the picture.
 
 Filmed only after these work in the real game: the balloon that is sewn, rappelling, the rope ladder off a flying ship.
 

@@ -1,6 +1,6 @@
 # Making and placing cloth
 
-Requested on 2026-12-26. A plan, nothing of it is built yet. The physics is in [Atlas Core](https://github.com/KennyG1990/vs-atlas-core/blob/hull-physics/docs/design/cloth.md).
+A plan, nothing of it is built yet. The physics is in [Atlas Core](https://github.com/KennyG1990/vs-atlas-core/blob/hull-physics/docs/design/cloth.md).
 
 **The trouble today:** a balloon for the practice ship takes about 2,200 blocks of cloth, set one by one. Nobody has fun with number 1,400.
 
