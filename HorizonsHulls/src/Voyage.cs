@@ -56,6 +56,8 @@ namespace HorizonsHulls
         /// <summary>How high her keel has been on this voyage while she could not get on, so that climbing counts as getting on.</summary>
         double highest = double.NegativeInfinity; bool anew;
         double bestDist = double.MaxValue;
+        /// <summary>How far down she has come since she last got nearer. Every block of it counts as getting on: with few burners under a large balloon she needs minutes to come down to her place.</summary>
+        double sunk = double.MaxValue;
         /// <summary>The place the helmsman chose. Nothing when another mod sent her.</summary>
         public Goal Goal { get; private set; }
         /// <summary>So close is close enough. At a beacon she need not stop over the very spot.</summary>
@@ -327,7 +329,7 @@ namespace HorizonsHulls
             Goal = null; room = 0;
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
             ship.Body.SetTag(Ship.VoyageTag, null);
             ship.Body.SetTag(KeepChunksTag, null);
         }
@@ -376,7 +378,7 @@ namespace HorizonsHulls
             LastError = null;
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
             about = 0;
             highest = double.NegativeInfinity; anew = false;
             ForgetLand();
@@ -620,7 +622,8 @@ namespace HorizonsHulls
             // (including blocked within CaptureDist or orbiting an obstacle) must eventually trip "stalled" and clear atlas.keepChunks.
             double closing = dist > 1e-4 ? (vel.X * dx + vel.Z * dz) / dist : 0;
             if (ship.Man.Anew && !anew) { anew = true; stallTimer = noProgressTimer = 0; }          // she went round and round, and has stopped to try once more
-            if (dist < bestDist - 1.5 || Gains(keelY))          // climbing over a mountain is getting on too
+            bool nearer = dist < bestDist - 1.5, down = keelY < sunk - 1 && keelY > Keel(); if (nearer || down) sunk = keelY;
+            if (nearer || down || Gains(keelY))          // climbing over a mountain is getting on too
             {
                 bestDist = Math.Min(bestDist, dist);
                 stallTimer = Math.Min(0, stallTimer);
@@ -820,7 +823,7 @@ namespace HorizonsHulls
             if (!ActiveBerth && Running) ship.Body.SetTag(KeepChunksTag, "1");
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
         }
 
         static double FlatDist(Vec3d a, Vec3d b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));

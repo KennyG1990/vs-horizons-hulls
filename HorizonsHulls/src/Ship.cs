@@ -721,7 +721,7 @@ namespace HorizonsHulls
                 if (Climb != 0) { hold = double.NaN; bias = 0; asked = Climb; want = Climb > 0 ? 2 : -2; }          // what she learned while holding is wrong as soon as she moves, and slow burners need minutes to unlearn it
                 else
                 {
-                    if (rise != 0) hold = double.NaN;
+                    if (rise != 0) { hold = double.NaN; bias = 0; }
                     else if (double.IsNaN(hold))
                     {
                         hold = y + vy * GameMath.Clamp(.47 * Math.Sqrt(Math.Abs(vy) / up), 12, 40); easy = true;          // where she comes to rest by herself: further on when the burners are slow for what they carry
@@ -734,9 +734,9 @@ namespace HorizonsHulls
                 }
                 if (want < 0)
                 {
-                    // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose comes down the last four blocks at a walk and touches down softly.
+                    // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose comes down the last four blocks at a walk and touches down softly, but never faster than she could stop: past the edge of a hill the ground is far down again.
                     bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
-                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? .5 : .05, MostSink(room, up, fades, resist / heavy, -want)));
+                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? Math.Min(.5, .7 * up / Math.Max(1e-9, fades)) : .05, MostSink(room, up, fades, resist / heavy, -want)));
                 }
                 double left = Math.Max(.1 * up, up - fades * Math.Max(0, Math.Max(-vy, -want)));          // what the burners add in a second while she sinks
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
