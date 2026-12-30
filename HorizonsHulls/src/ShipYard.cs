@@ -43,6 +43,7 @@ namespace HorizonsHulls
             api.RegisterBlockClass("HorizonsHulls.Rudder", typeof(BlockRudder));
             api.RegisterBlockClass("HorizonsHulls.Hub", typeof(BlockHub));
             api.RegisterBlockEntityClass("HorizonsHulls.Hub", typeof(HubEntity));
+            api.RegisterBlockEntityClass("HorizonsHulls.Capstan", typeof(CapstanEntity));
             api.RegisterBlockClass("HorizonsHulls.SwashHub", typeof(BlockSwashHub));
             api.RegisterBlockClass("HorizonsHulls.TailHub", typeof(BlockTailHub));
             api.RegisterBlockClass("HorizonsHulls.Gearbox", typeof(BlockGearbox));
@@ -131,6 +132,7 @@ namespace HorizonsHulls
             api.ObjectCache["horizonshulls.berth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => BerthShip(id, berthPos));
             api.ObjectCache["horizonshulls.undock"] = (System.Func<Guid, bool>)(id => UndockShip(id));
             api.Event.RegisterGameTickListener(WatchHelms, 150);
+            api.Event.DidBreakBlock += (_, _, at) => { if (CapstanEntity.Holed.Count > 0 && at?.Position != null) CapstanEntity.Broken(at.Position); };
             api.Event.PlayerDisconnect += p => { foreach (var s in ships.Values) if (s.Helmsman == p.PlayerUID) LetGo(s); readers.Remove(p.PlayerUID); };
             BlockEntityPulley.BeltsChanged += OnBeltsChanged;
         }
@@ -442,11 +444,13 @@ namespace HorizonsHulls
 
             var bow = ba.GetBlock(found.Helm).Variant["side"];
             BoardingLadder.StowAshoreOnCells(found.Blocks, atlas);
+            var kept = ba.GetBlockEntity(capstan) as CapstanEntity; var (wear, holes) = kept is { Any: true } ? (kept.Wear, kept.Holes) : (0, null);
             var body = atlas.Assemble("ship", found.Blocks);
             if (body == null) { by?.SendIngameError("horizonshulls-scan", "Nothing to assemble here."); return false; }
             body.SetTag(Ship.BowTag, bow);
             foreach (var b in found.Balloons) if (atlas.TryAssembleFromWorld("balloon", b, Reach, out var bag, out _)) { bag.SetTag(Ship.BalloonTag, body.Id.ToString("N")); bag.SetTag(Ship.OverTag, $"{b.X - capstan.X};{b.Y - capstan.Y};{b.Z - capstan.Z}"); }
             ship = Get(body.Id);
+            if (holes != null) ship.TakeUp(wear, holes);
             ship.Fill();
             ship.DropAnchor(ba, 32);            // the wind takes a free ship at once, so it lies at anchor until the crew is ready
             StepBeacons();
@@ -1291,6 +1295,7 @@ namespace HorizonsHulls
                 aboard.Add((e, new Vec3d(ox + 0.5 + x, oy + l.Y + 0.05, oz + 0.5 + z)));
             }
 
+            var (wear, holes, winch) = (ship.HullWear, ship.HolesFrom(turns), ship.CapstanCell);
             if (ship.Helmsman != null) LetGo(ship);
             ship.Trip.CancelVoyage();
             if (ship.Berthed) ship.Trip.Undock(0);
@@ -1311,6 +1316,7 @@ namespace HorizonsHulls
                 be.FromTreeAttributes(tree, sapi.World);
                 be.MarkDirty(true);
             }
+            if (winch != null && ba.GetBlockEntity(Cell(winch, 0, 0, 0)) is CapstanEntity keeps) keeps.Keep(wear, holes);
             foreach (var (part, dx, dy, dz) in all) atlas.MoveRopesAshore(part.Id, p => Knot(p, dx, dy, dz), p => Cell(p, dx, dy, dz));
             // The stays are drawn tight again. Everything else keeps its length.
             foreach (var r in atlas.Ropes) if (r.Spec.Straight && r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && r.A.At.DistanceTo(r.B.At) is var gap && Math.Abs(gap - r.Length) < 2.5) atlas.SetRopeLength(r.Id, gap, Math.Max(gap, r.Full));
