@@ -34,12 +34,12 @@ namespace HullsRobot
             EntityPlayer IPlayer.Entity => who.Body;
             IPlayerInventoryManager IPlayer.InventoryManager => bag;
             IWorldPlayerData IPlayer.WorldData => world;
-            PlayerGroupMembership[] IPlayer.Groups => Array.Empty<PlayerGroupMembership>();
+            PlayerGroupMembership[] IPlayer.Groups => who.Group == 0 ? Array.Empty<PlayerGroupMembership>() : new[] { new PlayerGroupMembership { GroupUid = who.Group, GroupName = "group " + who.Group } };
             void IServerPlayer.SendIngameError(string code, string message, params object[] with) => who.Told.Add(code);
         }
         sealed class Somebody
         {
-            public IServerPlayer Player; public EntityPlayer Body; public InventoryGeneric Bar; public readonly List<string> Told = new();
+            public IServerPlayer Player; public EntityPlayer Body; public InventoryGeneric Bar; public readonly List<string> Told = new(); public int Group;
             public ItemSlot Slot => Bar[0];
             public double Coil => Bar.Where(s => s.Itemstack?.Collectible is ItemCoil && ItemCoil.RopeOf(s.Itemstack) == null).Sum(s => ItemCoil.LengthOf(s.Itemstack));
         }

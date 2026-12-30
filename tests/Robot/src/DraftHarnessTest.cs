@@ -165,6 +165,7 @@ namespace HullsRobot
                 yield return 0.1;
 
                 // Negative eligibility checks
+                owner.Group = 7; stranger.Group = 9;
                 owner.Slot.Itemstack = new ItemStack(harnessItem, 4);
                 bool eqWild0 = draft.EquipHarness(owner.Player, owner.Slot, wildWolf0);
                 bool eqWild1 = draft.EquipHarness(owner.Player, owner.Slot, wildWolf1);
@@ -183,6 +184,9 @@ namespace HullsRobot
                 var openLoad = MakeBlockLoad("dft-notyours", new Vec3d(tx + 6.5, ty + 1.5, tz + 2.5), (0, 0, 0, "game:planks-oak-ud"));
                 bool theftTrace = draft.HitchTrace(stranger.Player, tamedElk, openLoad, new Vec3d(0.5, 0.5, 0.5)) != null, theft = draft.Unharness(stranger.Player, tamedElk);
                 if (theft) draft.EquipHarness(owner.Player, null, tamedElk);
+                stranger.Group = 7; bool friends = draft.Unharness(stranger.Player, tamedElk); stranger.Group = 9;
+                if (friends) { draft.EquipHarness(owner.Player, null, tamedElk); foreach (var s in stranger.Bar) s.Itemstack = null; }
+                Check("somebody in the owner's group may take a harness off", friends && tamedElk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed), $"taken off by a friend: {friends}");
                 atlas.RemoveBody(openLoad.Id);
                 Check("a harness on open land is taken off and hitched only by whoever put it on", !theft && !theftTrace && tamedElk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed), $"a stranger takes it off: {theft}, hitches it to a cart: {theftTrace}");
 

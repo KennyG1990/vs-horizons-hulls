@@ -38,7 +38,7 @@ namespace HorizonsHulls
             into += dt; lasts += dt;
             if (into >= Apart)
             {
-                into -= Apart;
+                into -= Apart; from -= Apart;
                 for (int i = 0; i < Knots; i++) { steam[i] = steam[i + 1]; rudder[i] = rudder[i + 1]; }
                 steam[Knots] = rudder[Knots] = 0;
             }

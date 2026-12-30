@@ -345,7 +345,7 @@ namespace HullsRobot
                 yield return .1;
             }
 
-            // 4b. Laying her up is no repair: wear and holes are there again when she is cast off, wherever she was turned to, until the plank is broken and put in anew.
+            // 4b. Laying her up is no repair: wear and holes are there again when she is cast off, wherever she was turned to, until the plank is broken and put in anew. Turned round and with two capstans, whichever is used.
             {
                 var old = BuildCompartmentHull(24, -10, "horizonshulls:planking-pine"); Run(1.5); old.AdvanceMarineWear(10800.0);
                 var plank = old.Body.GetBlockPositions().First(p => old.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:planking-pine" && old.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z) && c.Floor - 1 == p.Y));
@@ -363,6 +363,22 @@ namespace HullsRobot
                     Check("a plank broken and put in anew has no hole any more, the wear stays", again && old.TotalLeakArea == 0 && Math.Abs(old.HullWear - wear0) < .01, $"holes {old?.TotalLeakArea:0.000} m2, wear {old?.HullWear:0.00}");
                 }
                 else Check("a plank broken and put in anew has no hole any more, the wear stays", false, $"the capstan kept nothing");
+
+                // Two capstans: cast off with one, laid up a quarter turn round, cast off with the other, and back.
+                List<BlockPos> Winches(Vec3d near) { var all = new List<BlockPos>(); ba.WalkBlocks(near.AsBlockPos.AddCopy(-14, -4, -14), near.AsBlockPos.AddCopy(14, 7, 14), (b, x, y, z) => { if (b.Code?.Path == "capstan") all.Add(new BlockPos(x, y, z, 0)); }); return all.OrderBy(p => p.Y).ToList(); }
+                Clear(); yield return .1; var two = BuildCompartmentHull(24, -10, "horizonshulls:planking-pine"); Run(1.5);
+                var first = two.Body.GetBlockPositions().First(p => two.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan"); two.Body.SetBlock(first.X, first.Y + 1, first.Z, "horizonshulls:capstan"); Run(.5);
+                var strake = two.Body.GetBlockPositions().Where(p => two.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:planking-pine" && two.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z) && c.Floor - 1 == p.Y)).OrderByDescending(p => (p.X - first.X) * 3 + p.Z - first.Z).First();
+                var gash = new Vec3d(strake.X + .5, strake.Y + .05, strake.Z + .5); two.Body.Cavities.First(c => !c.IsTank && c.Borders(strake.X, strake.Y, strake.Z)).AddLeak(gash, .031); double most = 0; string story = "";
+                for (int round = 0; round < 3 && two != null; round++)
+                {
+                    var was = two.Body.Cavities.SelectMany(c => c.Leaks).ToList(); if (was.Count != 1) { story += $" {was.Count} holes before round {round + 1}"; most = 99; break; }
+                    two.Body.SetPose(two.Body.Position, new AtlasQuatD(0, Math.Sin(Math.PI / 4), 0, Math.Cos(Math.PI / 4))); Run(.2); var here = two.Body.LocalToWorld(was[0].LocalPos);
+                    if (!yard.LayUp(null, two)) { story += " not laid up"; most = 99; break; } yield return .1;
+                    var both = Winches(here); if (both.Count != 2 || !yard.CastOff(null, both[round % 2], out two)) { story += $" {both.Count} capstans, not cast off"; most = 99; break; } yield return .1; Run(.2);
+                    var now = two.Body.Cavities.SelectMany(c => c.Leaks).ToList(); double off = now.Count == 1 ? two.Body.LocalToWorld(now[0].LocalPos).DistanceTo(here) : 99; most = Math.Max(most, off); story += $" {off:0.0}";
+                }
+                Check("with two capstans, and turned round, the one hole stays in its plank", most < 1.2, $"blocks from where it was, round by round:{story}");
                 Clear(); yield return .1;
                 void BlockBroken(BlockPos at)
                 {

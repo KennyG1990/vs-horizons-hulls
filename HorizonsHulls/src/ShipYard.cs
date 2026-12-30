@@ -143,6 +143,7 @@ namespace HorizonsHulls
         public override void Dispose()
         {
             BlockEntityPulley.BeltsChanged -= OnBeltsChanged;
+            if (sapi != null) CapstanEntity.Holed.Clear();
             if (sapi?.ObjectCache != null)
                 foreach (string k in new[] { "horizonshulls.ready", "horizonshulls.go", "horizonshulls.goBerth", "horizonshulls.status", "horizonshulls.berth", "horizonshulls.undock" })
                     sapi.ObjectCache.Remove(k);
@@ -444,13 +445,13 @@ namespace HorizonsHulls
 
             var bow = ba.GetBlock(found.Helm).Variant["side"];
             BoardingLadder.StowAshoreOnCells(found.Blocks, atlas);
-            var kept = ba.GetBlockEntity(capstan) as CapstanEntity; var (wear, holes) = kept is { Any: true } ? (kept.Wear, kept.Holes) : (0, null);
+            var kept = found.Blocks.Select(p => ba.GetBlockEntity(p)).OfType<CapstanEntity>().Where(c => c.Any).Select(c => (c.Pos.Copy(), c.Wear, c.Holes)).ToList();          // whichever capstan she is cast off with
             var body = atlas.Assemble("ship", found.Blocks);
             if (body == null) { by?.SendIngameError("horizonshulls-scan", "Nothing to assemble here."); return false; }
             body.SetTag(Ship.BowTag, bow);
             foreach (var b in found.Balloons) if (atlas.TryAssembleFromWorld("balloon", b, Reach, out var bag, out _)) { bag.SetTag(Ship.BalloonTag, body.Id.ToString("N")); bag.SetTag(Ship.OverTag, $"{b.X - capstan.X};{b.Y - capstan.Y};{b.Z - capstan.Z}"); }
             ship = Get(body.Id);
-            if (holes != null) ship.TakeUp(wear, holes);
+            foreach (var (at, wear, holes) in kept) ship.TakeUp(body.WorldToLocal(at.ToVec3d().Add(.5, .5, .5)), wear, holes);
             ship.Fill();
             ship.DropAnchor(ba, 32);            // the wind takes a free ship at once, so it lies at anchor until the crew is ready
             StepBeacons();
@@ -1316,7 +1317,8 @@ namespace HorizonsHulls
                 be.FromTreeAttributes(tree, sapi.World);
                 be.MarkDirty(true);
             }
-            if (winch != null && ba.GetBlockEntity(Cell(winch, 0, 0, 0)) is CapstanEntity keeps) keeps.Keep(wear, holes);
+            // One capstan keeps it. Any other forgets what it still knew from another time.
+            foreach (var (to, _, _) in plan) if (ba.GetBlockEntity(to) is CapstanEntity c) { if (winch != null && to.Equals(Cell(winch, 0, 0, 0))) c.Keep(wear, holes); else if (c.Any) c.Keep(0, new List<(Vec3d, double)>()); }
             foreach (var (part, dx, dy, dz) in all) atlas.MoveRopesAshore(part.Id, p => Knot(p, dx, dy, dz), p => Cell(p, dx, dy, dz));
             // The stays are drawn tight again. Everything else keeps its length.
             foreach (var r in atlas.Ropes) if (r.Spec.Straight && r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && r.A.At.DistanceTo(r.B.At) is var gap && Math.Abs(gap - r.Length) < 2.5) atlas.SetRopeLength(r.Id, gap, Math.Max(gap, r.Full));

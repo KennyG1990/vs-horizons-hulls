@@ -94,7 +94,7 @@ namespace HorizonsHulls
         double anchorDragTime;
         internal double HoldHeight { get => hold; set { hold = heliAltHold = value; easy = false; } }          // a helicopter keeps its own
         internal void EnsureFlying() { if (!Flying) SetFlying(true); }
-        internal void PrepareZeroJoltRelease() { hold = Body.Position.Y - Keel; landing = bias = felt = 0; lastClimb = 0; asked = 0; eased = 0; }
+        internal void PrepareZeroJoltRelease() { hold = Body.Position.Y - Keel; easy = false; landing = bias = felt = 0; lastClimb = 0; asked = 0; eased = 0; }
 
         // ------------------------------------------------------------ what carries it
 
@@ -251,6 +251,7 @@ namespace HorizonsHulls
         void RememberTurns()
         {
             if (shafts.Count == 0 && turnsSaved.Count == 0) return;
+            if (shafts.Count > Drive.All.Count) foreach (string gone in shafts.Keys.Where(k => Drive.All.All(s => s.Key != k)).ToList()) shafts.Remove(gone);          // a shaft that was taken out does not turn on
             bool same = shafts.Count == turnsSaved.Count; if (same) foreach (var (k, s) in shafts) if (!turnsSaved.TryGetValue(k, out double was) || Math.Abs(was - s.Speed) > Fastest / 20 || was != 0 && s.Speed == 0) { same = false; break; }
             if (same) return;
             turnsSaved.Clear(); foreach (var (k, s) in shafts) turnsSaved[k] = s.Speed;
@@ -682,7 +683,7 @@ namespace HorizonsHulls
             if (Flying && Trip.ActiveBerth)
             {
                 // Berthed in the air: maintain exact neutral buoyancy for current ship+cargo+rider mass so release has zero jolt even after restart (#36).
-                hold = Body.Position.Y - Keel;
+                hold = Body.Position.Y - Keel; easy = false;
                 felt = bias = lastClimb = landing = 0;
                 double needLift = Mass - Raised - Winged;
                 degrees = (needLift - Lift) / per;
@@ -692,7 +693,10 @@ namespace HorizonsHulls
                 Body.Wake();
                 double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag;
                 if (Math.Abs(vy) > .3) resist += (Math.Abs(drag) / (vy * vy) - resist) * Math.Min(1, 2 * dt);
-                felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -Mass * G, Mass * G) - felt) * Math.Min(1, dt); lastClimb = vy;
+                double pull = Math.Max(Mass, MostLift) * G;          // a load on the hook may weigh more than she does herself
+                felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -pull, pull) - felt) * Math.Min(1, dt); lastClimb = vy;
+                double heavy = moves + Math.Max(0, -felt / G - .1 * Mass);          // what hangs on her has to be set moving as well
+                double up = Math.Max(1e-4, (BurnerPower * heatedBurners - leaks) / warms * per * G / heavy), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / heavy);
                 if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -2; }
                 else
                 {
@@ -703,12 +707,11 @@ namespace HorizonsHulls
                         if (air < 1.5 && asked > 0) { hold = y + 3 - air; easy = false; }
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
-                    want = rise != 0 ? rise : GameMath.Clamp((hold - y) * (easy ? .08 : .12), -1.2, 1.2);
+                    want = rise != 0 ? rise : GameMath.Clamp((hold - y) * Math.Min(easy ? .08 : .12, (easy ? .7 : 1.05) * Math.Sqrt(up)), -1.2, 1.2);          // burners that are slow for what they carry must not be hurried, or she swings about her altitude
                 }
-                double up = Math.Max(1e-4, (BurnerPower * heatedBurners - leaks) / warms * per * G / moves), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / moves);
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? up : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? up : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -.02, .02);
-                double lift = Mass - Raised - Winged + ((push + bias) * moves + resist * want * Math.Abs(want) - felt) / G;
+                double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt) / G;
                 degrees = (lift - Lift) / per;
                 bool ground = Body.OnGround || Body.SubmergedBlocks > 2;
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;

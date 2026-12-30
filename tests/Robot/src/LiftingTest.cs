@@ -135,10 +135,11 @@ namespace HullsRobot
 
             // ------------------------------------------------------------ 3. 5 t release on airship (unvented vs vented) + Balance Board Gather.Of
             {
+                double heldLoad = 99;
                 double RunRelease(bool ventFirst, out double peakVy, out double riseH, out double boardWithLoad, out double boardAfterDrop)
                 {
                     Clear(); Blow(_ => new Vec3d());
-                    var ship = Flyer(45, h.Surface, 0, grow: 1.35);
+                    var ship = Flyer(45, h.Surface, 0, grow: 1.5);
                     var b = ship.Body;
                     // Bolt a lifting hook onto the underside of the hull near Balance.Under.
                     var bal0 = Gather.Of(atlas, ship);
@@ -163,18 +164,21 @@ namespace HullsRobot
                     for (int k = 0; k < 25; k++)
                         foreach (var g in ship.Bags)
                             g.AddHeat((totalMass * g.Volume / vol - g.LiftKg) / Math.Max(.1, g.LiftPerDegreeKg) * g.JoulesPerDegree);
-                    Run(12, () => Keep(ship));
+                    // The burners need their time for a load like this: up with the key until she is back at her altitude, then let go.
+                    Run(6, () => Keep(ship)); ship.Climb = 1; double climbs = 0; while (climbs < 240 && (climbs < 20 || b.Position.Y - ship.Keel < h.Surface + 45)) { Run(1, () => Keep(ship)); climbs++; }
+                    ship.Climb = 0; if (tell) Log($"L up with the load after {climbs:0} s, keel {b.Position.Y - ship.Keel - h.Surface:0.0} over the water");
+                    for (int t = 0; t < 6; t++) { Run(12, () => Keep(ship)); if (tell) Log($"L {t * 12 + 12} s: {b.Position.Y - ship.Keel - ship.HeldHeight:0.0} from the altitude to hold, {b.LinearVelocity.Y:0.00} a second, lift {ship.Lift:0} of {ship.Mass + cargo.Mass:0}, most {ship.MostLift:0}, flame {ship.Flame:0.00}, cargo {cargo.LinearVelocity.Y:0.0}"); }
                     boardWithLoad = Gather.Of(atlas, ship).Load;
 
                     if (ventFirst)
                     {
-                        // Let hot air out first to shed ~5 t of buoyancy right before releasing the hook!
-                        ship.Climb = -1;
-                        Run(12, () => Keep(ship));
-                        ship.Climb = 0;
+                        // As with any crane: set the load down, go on letting hot air out until the rope no longer carries it, then open the hook.
+                        ship.Climb = -1; double down = 0;
+                        while (down < 120 && ship.Lift > ship.Mass * 1.15) { Run(.5, () => Keep(ship)); down += .5; }
+                        ship.Climb = 0; Log($"set down after {down:0} s, lift {ship.Lift:0} of {ship.Mass:0}");
                     }
 
-                    double y0 = b.Position.Y;
+                    double y0 = b.Position.Y; if (!ventFirst) heldLoad = Math.Abs(b.Position.Y - ship.Keel - ship.HeldHeight);
                     // One-click release of the cargo hook under full 5.4 t load!
                     who.Body.Pos.SetPos(b.Position.X, b.Position.Y + 1.5, b.Position.Z);
                     who.Slot.Itemstack = null;
@@ -190,6 +194,7 @@ namespace HullsRobot
                         Run(0.05, () => Keep(ship));
                         if (b.LinearVelocity.Y > peakVy) peakVy = b.LinearVelocity.Y;
                         if (b.Position.Y > maxY) maxY = b.Position.Y;
+                        if (tell && i % 20 == 0) Log($"D {(ventFirst ? "vented" : "straight")} {i * .05:0} s: {b.Position.Y - y0:0.0} up of {ship.HeldHeight + ship.Keel - y0:0.0}, {b.LinearVelocity.Y:0.00} a second, lift {ship.Lift:0} of {ship.Mass:0}, flame {ship.Flame:0.00} vent {ship.Vent:0.00}, {ship.Celsius:0} C, cargo {cargo.Position.Y - y0:0.0} at {cargo.LinearVelocity.Y:0.0}, keel {ship.Height(ba):0.0} over the ground");
                     }
                     riseH = maxY - y0;
                     boardAfterDrop = Gather.Of(atlas, ship).Load;
@@ -199,7 +204,8 @@ namespace HullsRobot
                 double cargoKg = RunRelease(false, out double vyNoVent, out double dhNoVent, out double balWith, out double balAfter);
                 yield return .05;
                 RunRelease(true, out double vyVent, out double dhVent, out _, out _);
-                Check("releasing 5 t from a ship hook causes rapid climb without venting vs controlled climb when vented, and Balance Board counts the slung load",
+                Check("a balloon holds her altitude with a load on the hook that weighs more than she does", heldLoad < 2, $"{heldLoad:0.0} blocks from the altitude she is to hold");
+                Check("releasing 5 t from a ship hook causes rapid climb in the air vs a gentle one when it was set down first, and Balance Board counts the slung load",
                     balWith >= cargoKg - 50 && balAfter < balWith - 4500 && vyNoVent > 1.0 && dhNoVent > 8.0 && vyVent < vyNoVent * 0.65 && dhVent < dhNoVent * 0.65,
                     $"cargo={cargoKg:0}kg, board={balWith:0}->{balAfter:0}kg, noVent=(peakVy={vyNoVent:0.00} b/s, rise={dhNoVent:0.0} b), vented=(peakVy={vyVent:0.00} b/s, rise={dhVent:0.0} b)");
                 Clear(); yield return .05;

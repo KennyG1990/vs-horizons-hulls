@@ -265,10 +265,12 @@ namespace HullsRobot
                         $"mass={bs.Mass / 1000:0.0} t (iron={ironPlaced}), moves={bs.Moves / 1000:0.0} t, drop={baseDrop}, drift={baseDrift:0.00}, dragged={baseDrag}");
 
                     // Verify NotifyAnchorDrag reaches a player on a large base > 36 blocks from center and rate-limits to 8 s.
-                    Blow(_ => new Vec3d(45, 0, 0));
+                    // At 45 blocks a second the capstan still holds her, as it should. This storm is more than it can hold, and it blows her towards the middle of the loaded land.
+                    Blow(_ => new Vec3d(-80, 0, 0));
                     for (int i = 0; i < 200 && !bs.AnchorDragging; i++)
                     {
                         Run(.1);
+                        if (tell && i % 20 == 0) Log($"A {i * .1:0} s: {baseBody.Position.DistanceTo(bPos0):0.0} from where she lay, moves {baseBody.LinearVelocity.X:0.0} {baseBody.LinearVelocity.Y:0.0} {baseBody.LinearVelocity.Z:0.0}, drag {baseBody.Drag.X / 1000:0} kN, {bs.Moves / 1000:0} t to be moved, keel {bs.Height(ba):0.0} over the ground");
                         if (i % 40 == 39) yield return .02;
                     }
                     var watcher = Person("base-watcher", 990311);
