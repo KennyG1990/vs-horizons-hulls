@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using AtlasCore.Api;
+using AtlasCore.Physics;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -643,6 +644,20 @@ namespace HorizonsHulls
             return result;
         }
 
+        double landLook, land = 200;          // how much air there is under her, looked up twice a second while she sinks
+
+        /// <summary>
+        /// The fastest a balloon may sink and still come to a stand within so much air. The burners add their push only bit by bit (up), sinking takes some of it away again (fades, for each block),
+        /// and the air that holds her up while she sinks no longer does when she is slow (slows).
+        /// </summary>
+        static double MostSink(double room, double up, double fades, double slows, double most)
+        {
+            bool Stops(double v) { double left = up - fades * v; return left > .05 * up && 1.7 * v * Math.Sqrt(v / left) + slows * v * v * v / left <= room; }
+            if (Stops(most)) return most;
+            double low = 0, high = most; for (int i = 0; i < 14; i++) { double v = (low + high) / 2; if (Stops(v)) low = v; else high = v; }
+            return low;
+        }
+
         /// <summary>
         /// The burner's governor. Each burner heats the balloon above it. When a ship has several heated balloons, differential heat keeps her level
         /// under off-center loads while total heat still tracks climb, sink, or held altitude.
@@ -697,6 +712,11 @@ namespace HorizonsHulls
                 felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -pull, pull) - felt) * Math.Min(1, dt); lastClimb = vy;
                 double heavy = moves + Math.Max(0, -felt / G - .1 * Mass);          // what hangs on her has to be set moving as well
                 double up = Math.Max(1e-4, (BurnerPower * heatedBurners - leaks) / warms * per * G / heavy), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / heavy);
+                // Lower down it is warmer, and the same hot air lifts less: that much push is gone with every block she sinks.
+                double cold = 273.15 + Body.OutsideCelsius, fades = Math.Max(0, heated.Sum(m => m.Bag.LiftPerDegreeKg * (m.Bag.Celsius + 273.15) * (m.Bag.Celsius + 273.15)) / (cold * cold) * Air.Cooler - heated.Sum(m => m.Bag.LiftKg) * Air.Metres / 8400) * G / heavy;
+                if (!(fades > 0)) fades = 0;          // also before the air in her bags is known
+                landLook -= dt; land += vy * dt;
+                double Land() { if (landLook <= 0) (landLook, land) = (.5, Clearance(ba)); return land; }
                 if (Climb != 0) { hold = double.NaN; asked = Climb; want = Climb > 0 ? 2 : -2; }
                 else
                 {
@@ -705,14 +725,21 @@ namespace HorizonsHulls
                     {
                         hold = y + vy * GameMath.Clamp(.47 * Math.Sqrt(Math.Abs(vy) / up), 12, 40); easy = true;          // where she comes to rest by herself: further on when the burners are slow for what they carry
                         double air = Height(ba);
-                        if (vy < 0 && air > 3) hold = Math.Max(hold, y - air + 2);          // let go in time, she stops over the ground and not in it
+                        if (vy < 0 && Land() > 3) hold = Math.Max(hold, y - Land() + 2);          // let go while sinking, she stops over the ground and not in it
                         if (air < 1.5 && asked > 0) { hold = y + 3 - air; easy = false; }
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
                     want = rise != 0 ? rise : GameMath.Clamp((hold - y) * Math.Min(easy ? .08 : .12, (easy ? .7 : 1.05) * Math.Sqrt(up)), -1.2, 1.2);          // burners that are slow for what they carry must not be hurried, or she swings about her altitude
                 }
-                double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? up : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? up : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
-                if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -.02, .02);
+                if (want < 0)
+                {
+                    // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose touches down softly.
+                    bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
+                    want = Math.Max(want, -Math.Max(lands ? .5 : .15, MostSink(room, up, fades, resist / heavy, -want)));
+                }
+                double left = Math.Max(.1 * up, up - fades * Math.Max(0, Math.Max(-vy, -want)));          // what the burners add in a second while she sinks
+                double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
+                double small = Math.Min(.02, 3 * up); if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -small, small);          // never more than the burners give in three seconds
                 double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt) / G;
                 degrees = (lift - Lift) / per;
                 bool ground = Body.OnGround || Body.SubmergedBlocks > 2;
@@ -1093,9 +1120,9 @@ namespace HorizonsHulls
                 tetherLook = 1; tied.Clear();
                 foreach (var r in atlas.Ropes)
                 {
-                    // Every point it is fixed to is the land or she herself. Where it ends at another body it carries a load.
+                    // Every point it is fixed to is the land or she herself. A ship that lies fast in her berth is as good as land. Where it ends at another body it carries a load.
                     bool land = false, own = false, other = false;
-                    void Look(RopeEnd e) { if (e.Tie == RopeTie.World) land = true; else if (Ours(e)) own = true; else other = true; }
+                    void Look(RopeEnd e) { if (Fast(e)) land = true; else if (Ours(e)) own = true; else other = true; }
                     Look(r.A); Look(r.B); foreach (var g in r.Guides) Look(g.At);
                     if (land && own && !other) tied.Add(r);
                 }
@@ -1107,13 +1134,14 @@ namespace HorizonsHulls
                 if (r.Guides.Count == 0)
                 {
                     // Which way it leaves the knot: a slack rope hangs down from it first.
-                    bool a = r.A.Tie != RopeTie.World; Pull(r, r.PointAt(a ? 0 : r.Length), r.PointAt(a ? Math.Min(r.Length, .75) : Math.Max(0, r.Length - .75))); continue;
+                    bool a = !Fast(r.A); Pull(r, r.PointAt(a ? 0 : r.Length), r.PointAt(a ? Math.Min(r.Length, .75) : Math.Max(0, r.Length - .75))); continue;
                 }
                 var last = r.A;
-                for (int i = 0; i <= r.Guides.Count; i++) { var next = i < r.Guides.Count ? r.Guides[i].At : r.B; if (last.Tie == RopeTie.World != (next.Tie == RopeTie.World)) { var (own, land) = last.Tie == RopeTie.World ? (next, last) : (last, next); Pull(r, Where(own), land.At); } last = next; }
+                for (int i = 0; i <= r.Guides.Count; i++) { var next = i < r.Guides.Count ? r.Guides[i].At : r.B; if (Fast(last) != Fast(next)) { var (own, land) = Fast(last) ? (next, last) : (last, next); Pull(r, Where(own), land.Tie == RopeTie.World ? land.At : Where(land)); } last = next; }
             }
             tethers += (pulls - tethers) * Math.Min(1, dt); return tethers;
 
+            bool Fast(RopeEnd e) => e.Tie == RopeTie.World || e.Tie == RopeTie.Body && !Mine(e) && atlas.GetBody(e.BodyId)?.IsAnchored == true;
             bool Mine(RopeEnd e) => e.Tie == RopeTie.Body && (e.BodyId == Body.Id || balloons.Any(b => b.Id == e.BodyId));
             bool Ours(RopeEnd e) => Mine(e) || e.Tie == RopeTie.Hook && atlas.Ropes.FirstOrDefault(q => q.Id == e.HookRopeId) is { } hoist && (Mine(hoist.A) || Mine(hoist.B));
             Vec3d Where(RopeEnd e) => e.Tie == RopeTie.Body && e.At != null ? atlas.GetBody(e.BodyId)?.LocalToWorld(e.At) : null;

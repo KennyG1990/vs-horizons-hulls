@@ -190,6 +190,17 @@ namespace HullsRobot
                 atlas.RemoveBody(openLoad.Id);
                 Check("a harness on open land is taken off and hitched only by whoever put it on", !theft && !theftTrace && tamedElk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed), $"a stranger takes it off: {theft}, hitches it to a cart: {theftTrace}");
 
+                // Whose animal it is counts more than who put the harness on, and a forgotten harness is nobody's.
+                double Day() => sapi.World.Calendar.TotalDays; void Mine(string uid) { if (uid == null) tamedElk.WatchedAttributes.RemoveAttribute("ownedby"); else { var tree = new Vintagestory.API.Datastructures.TreeAttribute(); tree.SetString("uid", uid); tree.SetString("name", "?"); tamedElk.WatchedAttributes["ownedby"] = tree; } }
+                draft.Unharness(owner.Player, tamedElk); bool onFree = draft.EquipHarness(stranger.Player, null, tamedElk); bool notYet = draft.Unharness(owner.Player, tamedElk);
+                Mine(owner.Player.PlayerUID); bool ownersWord = draft.Unharness(owner.Player, tamedElk), onOwned = draft.EquipHarness(stranger.Player, null, tamedElk);
+                Mine(null); draft.EquipHarness(owner.Player, null, tamedElk); tamedElk.WatchedAttributes.SetDouble(DraftSystem.AttrUsed, Day() - DraftSystem.ForgottenDays + 1); bool lately = draft.Unharness(stranger.Player, tamedElk);
+                tamedElk.WatchedAttributes.SetDouble(DraftSystem.AttrUsed, Day() - DraftSystem.ForgottenDays - 1); bool forgotten = draft.Unharness(stranger.Player, tamedElk);
+                if (!tamedElk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed)) draft.EquipHarness(owner.Player, null, tamedElk);
+                foreach (var s in stranger.Bar) s.Itemstack = null; foreach (var s in owner.Bar) s.Itemstack = null; owner.Slot.Itemstack = new ItemStack(harnessItem, 2);
+                Check("the owner of an animal takes off a stranger's harness, and a stranger puts none on it", onFree && !notYet && ownersWord && !onOwned, $"on an animal of nobody: put on {onFree}, taken off by another {notYet}. On an owned one: owner takes it off {ownersWord}, stranger puts one on {onOwned}");
+                Check("a harness left alone for a week may be taken off by anybody", !lately && forgotten, $"after six days {lately}, after eight {forgotten}");
+
                 // Land claim guard: stranger cannot unharness or tie inside owner's claim
                 var claim = new LandClaim
                 {

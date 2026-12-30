@@ -219,6 +219,18 @@ namespace HorizonsHulls
                     if (s > 0 && least > keelY && s - wide < tooHigh) tooHigh = Math.Max(0, s - wide);
                 }
             }
+            // Where she drifts, when that is another way than the one she looks along. In still air she comes in by a wide bow, and braking hardly makes it shorter. So she rises above what lies in it.
+            double fast = Math.Sqrt(v.X * v.X + v.Z * v.Z);
+            if (n == null && !ship.IsHelicopter && fast > 1 && Math.Abs(ux * v.Z - uz * v.X) > .3 * fast)
+            {
+                double vx = v.X / fast, vz = v.Z / fast, until = Math.Min(LookMost, Stops(fast) + 16);
+                for (double side = -wide; side <= wide; side += 3)
+                    for (double s = wide; s <= until; s++)
+                    {
+                        int x = (int)Math.Floor(pos.X + vx * s - vz * side), z = (int)Math.Floor(pos.Z + vz * s + vx * side), high = Land(ba, x >> 5, z >> 5)?[(z & 31) * 32 + (x & 31)] ?? 0; if (high <= 0) break;
+                        over = Math.Max(over, high + 1 + LandClear);
+                    }
+            }
             if (under < double.MaxValue) under = Math.Min(under, pass);
             else if (Math.Max(TargetKeelY, over) > pass)
             {

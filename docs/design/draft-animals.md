@@ -18,6 +18,7 @@ What an animal can pull is a few lines of data, so an animal from another mod ca
 ## How it works
 
 - **Harness:** leather, made like the game's own tack, worn like a saddle.
+- **Whose harness:** whoever put it on takes it off and hitches it, and so does their group. The owner of the animal always may, and nobody else puts one on it. Left alone for seven days of the game, a harness may be taken off by anybody.
 - **Traces** are ropes from [RopeWerks](https://github.com/KennyG1990/vs-atlas-core/issues/46), tied from the harness to the vehicle. They pull and never push, go slack, and break when overloaded.
 - **A pole** between two animals pushes back, so that a carriage doesn't run into them downhill.
 - **Strength:** an animal pulls about a tenth of its weight all day and about half of it for a few seconds. A tired one slows down.

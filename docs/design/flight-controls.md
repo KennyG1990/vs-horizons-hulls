@@ -18,6 +18,8 @@ Letting go of the helm changes nothing either.
 
 **Why it felt like falling.** After a climb the burner had let out too much air: the ship ran on 3.5 blocks and then dropped back almost one. And Space let go before the ship was off the water never lifted it at all. Now it levels off without dropping back, and a tap of Space is enough to rise to three blocks. A third cause sat in Atlas Core: every block set down aboard made the ship hop 1.6 blocks.
 
+**Why she sinks slowly near the ground.** Burners add lift bit by bit, and it gets warmer further down, so sinking itself takes lift away. A ship with few burners for her size needs up to 90 blocks to stop from 2 blocks a second. The governor works out how far she still goes before she stands: the time the burners need, the lift she loses on the way down, and the drag that no longer holds her up when she is slow. It never lets her sink faster than fits into the air below any part of her. With the key held she touches down at half a block a second, let go she stops about two blocks up. At the end of a voyage the same counts for the altitude she is bound for. More burners make her come down faster.
+
 ## Holds
 
 | Hold | Works with | Cannot when |

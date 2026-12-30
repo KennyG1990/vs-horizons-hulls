@@ -75,7 +75,7 @@ Buy and install **Vintage Story** from [vintagestory.at](https://www.vintagestor
 
 1. Tap `S` until the speed drops below 2.
 2. Hold `Shift` to sink. Watch **AGL** on the altitude dial: that is how much air is left under the ship, wherever it is closest to the ground.
-3. Let go at about 10. Then press `F` and click **Sink steadily** two or three times.
+3. Near the ground she slows down by herself and touches down softly. Let go earlier, and she stops above the ground.
 4. When you touch down the burner goes out. Right-click the capstan to drop the anchor.
 
 Landed in the water? So did everybody. It floats.

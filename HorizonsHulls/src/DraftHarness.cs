@@ -319,7 +319,9 @@ namespace HorizonsHulls
         public const string AttrMassKg = "atlasMassKg";
         public const string AttrHitchY = "atlasHitchY";
         public const string AttrStamina = "atlasHarnessStamina";
-        public const string AttrOwner = "atlasHarnessOwner", AttrGroups = "atlasHarnessGroups";
+        public const string AttrOwner = "atlasHarnessOwner", AttrGroups = "atlasHarnessGroups", AttrUsed = "atlasHarnessUsed";
+        /// <summary>A harness that its owner has not touched for so many days of the game is anybody's to take off.</summary>
+        public const double ForgottenDays = 7;
         public const string AttrHarnessItem = "atlasHarnessItem";
         public const string TeamOwnerTag = "atlasTeamOwner";
         public const string DraftTag = "horizonshulls.draft";
@@ -434,6 +436,11 @@ namespace HorizonsHulls
             if (sapi == null || target == null || !target.Alive) return false;
             if (by != null && !sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return false;
             if (target.WatchedAttributes.GetBool(AttrHarnessed)) return false;
+            if (by != null && by.WorldData.CurrentGameMode != EnumGameMode.Creative && Master(target) is { Length: > 0 } master && master != by.PlayerUID && !Friends(by, master))
+            {
+                Tell(by, "animal-not-yours", NameOf(master));
+                return false;
+            }
             if (!Registry.Match(target, out var spec, out var failKey))
             {
                 if (by != null && !string.IsNullOrEmpty(failKey)) Tell(by, failKey);
@@ -445,7 +452,7 @@ namespace HorizonsHulls
             target.WatchedAttributes.SetDouble(AttrHitchY, spec.HitchY);
             target.WatchedAttributes.SetDouble(AttrStamina, 1.0);
             target.WatchedAttributes.SetString(AttrHarnessItem, "horizonshulls:harness");
-            if (by != null) { target.WatchedAttributes.SetString(AttrOwner, by.PlayerUID); target.WatchedAttributes.SetString(AttrGroups, string.Join(",", BeaconRegistry.GroupsOf(by))); }
+            if (by != null) { target.WatchedAttributes.SetString(AttrOwner, by.PlayerUID); target.WatchedAttributes.SetString(AttrGroups, string.Join(",", BeaconRegistry.GroupsOf(by))); target.WatchedAttributes.SetDouble(AttrUsed, sapi.World.Calendar.TotalDays); }
             target.WatchedAttributes.MarkPathDirty(AttrHarnessed);
             target.WatchedAttributes.MarkPathDirty(AttrDraftId);
             target.WatchedAttributes.MarkPathDirty(AttrMassKg);
@@ -463,14 +470,30 @@ namespace HorizonsHulls
             return true;
         }
 
-        /// <summary>A harness is handled by whoever put it on, by their group, and by anybody in creative mode. On an animal without an owner, or from before owners counted, by everybody.</summary>
+        /// <summary>Whose animal it is, as the game itself keeps it for elks and other mounts. Nothing for animals that nobody can own.</summary>
+        static string Master(Entity animal) => animal.WatchedAttributes.GetTreeAttribute("ownedby")?.GetString("uid");
+        string NameOf(string uid) => sapi.PlayerData?.GetPlayerDataByUid(uid)?.LastKnownPlayername ?? "?";
+        bool Friends(IServerPlayer by, string uid)
+        {
+            var mine = BeaconRegistry.GroupsOf(by); if (mine.Count == 0) return false;
+            return sapi.World.PlayerByUid(uid) is IServerPlayer { Groups: not null } there ? BeaconRegistry.GroupsOf(there).Any(mine.Contains) : sapi.PlayerData?.GetPlayerDataByUid(uid)?.PlayerGroupMemberships?.Keys.Any(mine.Contains) == true;
+        }
+
+        /// <summary>
+        /// A harness is handled by whoever put it on, by their group, by the owner of the animal, and by anybody in creative mode. By everybody when nobody's name is on it, or when its owner has left it alone for a week.
+        /// </summary>
         bool Handles(IServerPlayer by, Entity animal)
         {
             string owner = animal.WatchedAttributes.GetString(AttrOwner);
-            if (by == null || string.IsNullOrEmpty(owner) || owner == by.PlayerUID || by.WorldData.CurrentGameMode == EnumGameMode.Creative) return true;
-            var groups = BeaconRegistry.GroupsOf(by);
-            if (groups.Count > 0 && (animal.WatchedAttributes.GetString(AttrGroups) ?? "").Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id))) return true;
-            Tell(by, "harness-not-yours", sapi.PlayerData?.GetPlayerDataByUid(owner)?.LastKnownPlayername ?? "?");
+            if (by == null || string.IsNullOrEmpty(owner) || by.WorldData.CurrentGameMode == EnumGameMode.Creative || Master(animal) == by.PlayerUID) return true;
+            var groups = BeaconRegistry.GroupsOf(by); double day = sapi.World.Calendar.TotalDays, used = animal.WatchedAttributes.GetDouble(AttrUsed, day);
+            if (owner == by.PlayerUID || groups.Count > 0 && (animal.WatchedAttributes.GetString(AttrGroups) ?? "").Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id)))
+            {
+                if (day - used > .1 || !animal.WatchedAttributes.HasAttribute(AttrUsed)) animal.WatchedAttributes.SetDouble(AttrUsed, day);
+                return true;
+            }
+            if (day - used > ForgottenDays) return true;
+            Tell(by, "harness-not-yours", NameOf(owner));
             return false;
         }
 
@@ -503,7 +526,7 @@ namespace HorizonsHulls
             target.WatchedAttributes.RemoveAttribute(AttrHitchY);
             target.WatchedAttributes.RemoveAttribute(AttrStamina);
             target.WatchedAttributes.RemoveAttribute(AttrHarnessItem);
-            target.WatchedAttributes.RemoveAttribute(AttrOwner); target.WatchedAttributes.RemoveAttribute(AttrGroups);
+            target.WatchedAttributes.RemoveAttribute(AttrOwner); target.WatchedAttributes.RemoveAttribute(AttrGroups); target.WatchedAttributes.RemoveAttribute(AttrUsed);
             target.WatchedAttributes.MarkAllDirty();
             target.Attributes?.SetDouble("atlasPullFx", 0);
             target.Attributes?.SetDouble("atlasPullFz", 0);

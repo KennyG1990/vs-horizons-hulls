@@ -32,7 +32,7 @@ namespace HorizonsHulls
         {
             for (int i = Holed.Count - 1; i >= 0; i--)
             {
-                var c = Holed[i]; if (c.Pos.dimension != at.dimension || Math.Abs(c.Pos.X - at.X) > 64 || Math.Abs(c.Pos.Z - at.Z) > 64) continue;
+                var c = Holed[i]; if (c.Pos.dimension != at.dimension) continue;          // however far off: another capstan of the same hull may be the one that knows
                 double x = at.X - c.Pos.X + .5, y = at.Y - c.Pos.Y + .5, z = at.Z - c.Pos.Z + .5;
                 if (c.holes.RemoveAll(h => Math.Abs(h.At.X - x) <= InIt && Math.Abs(h.At.Z - z) <= InIt && Math.Abs(h.At.Y - y) <= InIt) > 0) { c.Enlist(); c.MarkDirty(); }
             }

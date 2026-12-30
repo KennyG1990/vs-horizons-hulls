@@ -726,6 +726,7 @@
  "harness-wild": "Only tamed elk or bred (generation 2+) adult wolves will work in harness.",
  "harness-fitted": "Leather draft harness fitted ({0}).",
  "harness-not-yours": "This harness belongs to {0}.",
+ "animal-not-yours": "This animal belongs to {0}.",
  "harness-removed": "Harness removed.",
  "harness-trace-start": "Trace clipped to harness. Right-click a vehicle or block within 10 blocks to hitch.",
  "harness-trace-far": "Too far to hitch the trace (10 blocks at most).",
