@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.dont_write_bytecod
 import server as sv
 from relay import Relay
 T = sv.T; LIVE = T.parents[2] / "vs-live/bin"; GAME = Path(os.environ["APPDATA"]) / "Vintagestory"; web = build_opener(ProxyHandler({}))
+WHOSE = "whose" in sys.argv          # not the flight, but what belongs to one of them: a team, a boat, a real group, and a large balloon that comes to rest: two.py whose good
 CLOTH = "cloth" in sys.argv          # not the flight, but a balloon that one sews and both see: two.py cloth good
 LINES = dict(near=dict(delay=0, wobble=0), good=dict(delay=.045, wobble=.01), rough=dict(delay=.05, wobble=.03, stall_every=6, loss=.01))
 class Mem(ctypes.Structure): _fields_ = [("l", ctypes.c_ulong), ("p", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in "abcdefg"]
@@ -21,7 +22,7 @@ def look():
     if STOP.exists(): STOP.unlink(); raise RuntimeError("stopped by hand")
 class Player:
     def __init__(self, run, n, port, engine):
-        self.name = ("robot-one", "robot-two")[n]; self.data = run / self.name; self.api_port = 47830 + 10 * n; self.secret = secrets.token_hex(16); self.seen = 0; self.done = False; self.part = (("sewer", "onlooker") if CLOTH else ("captain", "mate"))[n]; self.shots = run / "shots"
+        self.name = ("robot-one", "robot-two")[n]; self.data = run / self.name; self.api_port = 47830 + 10 * n; self.secret = secrets.token_hex(16); self.seen = 0; self.done = False; self.part = (("owner", "stranger") if WHOSE else ("sewer", "onlooker") if CLOTH else ("captain", "mate"))[n]; self.shots = run / "shots"
         self.data.mkdir(parents=True); shutil.copytree(T / "mods-robot", self.data / "Mods")
         (self.data / "clientsettings.json").write_text(json.dumps(dict(stringSettings={}, intSettings=dict(viewDistance=128, maxFps=60, vsyncMode=0, screenWidth=960, screenHeight=600), boolSettings={}, floatSettings={}, stringListSettings={})))
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("VSLIVE_")}
@@ -66,8 +67,9 @@ def fly(kind):
         for q in crew: q.api("viewport", {"mode": "free", "cameraMode": "firstperson"})
         time.sleep(4)
         if CLOTH: cmd("/robot fill"); time.sleep(7)
+        if WHOSE: cmd("/robot whose"); time.sleep(2)
         for q in crew: q.api("command", {"text": ".hands " + q.part})
-        end = time.time() + 480; again = 0
+        end = time.time() + (1200 if WHOSE else 480); again = 0
         while time.time() < end and not all(q.done for q in crew):
             for q in crew:
                 mine = [l for l in q.log() if "[hands]" in l]
@@ -81,7 +83,10 @@ def fly(kind):
             time.sleep(.1)
         for q in crew:
             if not q.done: say("FAIL timeout", q.part)
-        if CLOTH: say("line", [dict(stalls=l.stalls, to_server=l.bytes[0], to_player=l.bytes[1]) for l in lines]); return True
+        if WHOSE:
+            for l in slog().splitlines():
+                if "[robot] " in l and re.search(r"\] (PASS|FAIL|DONE)", l): say("server  ", l.split("[robot] ", 1)[1][:420])
+        if CLOTH or WHOSE: say("line", [dict(stalls=l.stalls, to_server=l.bytes[0], to_player=l.bytes[1]) for l in lines]); return True
         counts = [l.split("COUNT ", 1)[1] for l in slog().splitlines() if "COUNT " in l]; cargo = counts[[i for i, c in enumerate(counts) if c.startswith("6 ")][0]:] if any(c.startswith("6 ") for c in counts) else []
         say("PASS" if cargo and all(c.startswith("6 ") for c in cargo) and any(" 3 aboard" in c for c in cargo) and any("3 in chests ashore" in c for c in cargo) else "FAIL", "the server counts the cargo all along:", " | ".join(cargo or counts))
         say("line", [dict(stalls=l.stalls, to_server=l.bytes[0], to_player=l.bytes[1]) for l in lines])
