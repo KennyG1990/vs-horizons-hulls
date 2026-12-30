@@ -601,8 +601,10 @@ namespace HullsRobot
             wBlk.tryConnect(sapi.World, builder.Player, winchPos, WinchPower.End(wBlk).Opposite);
             var rotor = ba.GetBlockEntity(winchPos.AddCopy(0, 0, -6))?.GetBehavior<Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor>();
             var sailField = typeof(Vintagestory.GameContent.Mechanics.BEBehaviorWindmillRotor).GetField("sailLength", (BindingFlags)62);
-            if (rotor != null) sailField?.SetValue(rotor, 4);
-            yield return .8;
+            // The mill turns before the order, as it does for a player. One that starts from rest is checked by RopeWerks itself (vs-ropewerks#27).
+            IEnumerable<double> Mill(double sec) { for (double w = 0; w < sec; w += .5) { if (rotor != null) sailField?.SetValue(rotor, 4); yield return .5; } }
+            double TurnsNow() => (ba.GetBlockEntity(winchPos) as WinchEntity)?.Power?.Turns ?? 0;
+            foreach (var w in Mill(2)) yield return w; foreach (var w in Steady(TurnsNow, Mill)) yield return w; double turned = TurnsNow();
             string shutMill = shutFn(winchPos);
             t = 0;
             while (stateFn(winchPos)[0] == "moving" && t < 90) { if (rotor != null) sailField?.SetValue(rotor, 4); yield return .25; t += .25; }
@@ -614,8 +616,8 @@ namespace HullsRobot
             gale = double.NaN;
             for (int z = -6; z < 0; z++) ba.SetBlock(0, winchPos.AddCopy(0, 0, z));
             Check("API shut & open work on a windmill-driven air bridge via winch position",
-                shutMill == null && stMillUp[0] == "up" && openMill == null && stMillDown[0] == "down",
-                $"shut='{shutMill}', up={stMillUp[0]}/{stMillUp[1]} in {t:0.0} s, open='{openMill}', down={stMillDown[0]}/{stMillDown[1]} in {tDown:0.0} s");
+                turned > 5 && shutMill == null && stMillUp[0] == "up" && openMill == null && stMillDown[0] == "down",
+                $"{turned:0.0} turns a minute before the order, shut='{shutMill}', up={stMillUp[0]}/{stMillUp[1]} in {t:0.0} s, open='{openMill}', down={stMillDown[0]}/{stMillDown[1]} in {tDown:0.0} s");
 
             // Clean up.
             ba.SetBlock(0, winchPos);

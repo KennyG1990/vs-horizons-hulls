@@ -390,7 +390,7 @@ namespace HullsRobot
             var s = Flyer(45, h.Surface, 0, cold: true); Steps(40); var bag = s.Body.Bags[0]; double cold = bag.Outside;
             // the weather may cool the air a little within these seconds, and the bag follows more slowly: that much lift is real
             double lag = Math.Abs(bag.Celsius - bag.Outside);
-            Check("a cold balloon lifts next to nothing", lag < .5 && bag.LiftKg < 1 + 45 * lag && s.Body.SubmergedBlocks * 1000 > s.Body.Mass * .98, $"{bag.Volume:0} blocks of air at {bag.Celsius:0.00} degrees, {bag.Outside:0.00} outside, lift {bag.LiftKg:0} of the ship's {s.Body.Mass:0} kg");
+            Check("a cold balloon lifts next to nothing", lag < .5 && bag.LiftKg < 1 + 1.1 * bag.LiftPerDegreeKg * lag && s.Body.SubmergedBlocks * 1000 > s.Body.Mass * .98, $"{bag.Volume:0} blocks of air at {bag.Celsius:0.00} degrees, {bag.Outside:0.00} outside, lift {bag.LiftKg:0} of the ship's {s.Body.Mass:0} kg");
             s.Climb = 1; double time = 0; while (!(s.Flying && s.Height(ba) > 3) && time < 400) { Steps(.1); time += .1; }
             double heat = bag.Celsius - cold, dens = 101325 * Math.Exp(-(s.Body.Position.Y - sapi.World.SeaLevel) * 25 / 8400) / 287.05, book = bag.Volume * (dens / (bag.Outside + 273.15) - dens / (bag.Celsius + 273.15));
             Check("lift is that of hot air", Math.Abs(book - bag.LiftKg) < book * .01 && bag.LiftKg > s.Body.Mass * .95, $"three blocks up after {time:0.0}s with {bag.Celsius:0} degrees: lift {bag.LiftKg:0} kg, by hand {book:0} kg, ship {s.Body.Mass:0} kg");
