@@ -18,12 +18,23 @@ namespace HullsRobot
         void Hits(bool press) => mouse.Invoke(game, new object[] { EnumMouseButton.Left, press });
         Ship Afloat(ShipYard yard) => atlas.GetAllBodies().Select(q => yard.Get(q.Id)).FirstOrDefault(q => q != null);
 
-        /// <summary>Stands before the capstan and clicks it. Sneaking lays her up, otherwise she is cast off.</summary>
+        /// <summary>The block nearest to a place. The boat in this harbour has a capstan too, so any one will not do.</summary>
+        BlockPos Nearest(string start, BlockPos to, int r = 24)
+        {
+            BlockPos f = null; int best = int.MaxValue;
+            capi.World.BlockAccessor.WalkBlocks(to.AddCopy(-r, -6, -r), to.AddCopy(r, 6, r), (b, x, y, z) => { if (b.Code == null || !b.Code.ToString().StartsWith(start)) return; int d = (x - to.X) * (x - to.X) + (y - to.Y) * (y - to.Y) + (z - to.Z) * (z - to.Z); if (d < best) { best = d; f = new BlockPos(x, y, z, 0); } });
+            return f;
+        }
+        /// <summary>Everything that moves in this world, and what other mods call it.</summary>
+        string Moving(ShipYard yard) => atlas.GetAllBodies().Count == 0 ? "nothing moves" : string.Join(" and ", atlas.GetAllBodies().Select(b => $"{b.BlockCount} blocks that are {(yard.Get(b.Id) == null ? "no ship" : "a ship")} ({string.Join(" ", b.Tags.Keys)})"));
+
+        /// <summary>Stands before the capstan and clicks it. Sneaking lays her up, otherwise she is cast off. A busy computer may take its time for it.</summary>
         IEnumerable<double> Capstan(bool up)
         {
-            var at = up && Afloat(Robot.Server.ModLoader.GetModSystem<ShipYard>()) is { } s ? World(s.Body, Part(s.Body, "capstan"), 0, .6, 0) : FindBlock("horizonshulls:capstan", 24).ToVec3d().Add(.5, .6, .5);
+            var yard = Robot.Server.ModLoader.GetModSystem<ShipYard>(); var at = up && Afloat(yard) is { } s ? World(s.Body, Part(s.Body, "capstan"), 0, .6, 0) : Nearest("horizonshulls:capstan", Me.Pos.AsBlockPos).ToVec3d().Add(.5, .6, .5);
             if (up) { Key("sneak", true); yield return .3; }
-            Look(at); yield return .3; foreach (var w in Click()) yield return w; if (up) Key("sneak", false); yield return 1.5;
+            Look(at); yield return .3; foreach (var w in Click()) yield return w; if (up) Key("sneak", false);
+            for (double t = 0; t < 10 && (Afloat(yard) != null) == up; t += .5) yield return .5; yield return 1.5;
         }
 
         IEnumerable<double> Keeps()
@@ -39,7 +50,7 @@ namespace HullsRobot
             foreach (var (code, x, z) in new[] { ("alarmbell", 5, 1), ("receiver", 5, -1) })
             {
                 HotbarGets($"horizonshulls:{code}-north"); yield return .6; Look(Cell(x, 1, z).ToVec3d().Add(.5, .02, .5)); yield return .3; foreach (var w in Click()) yield return w; yield return .5;
-                Check($"the {code} is put on the deck by hand", FindBlock("horizonshulls:" + code, 12) != null, $"at {FindBlock("horizonshulls:" + code, 12)}, looking at {Me.BlockSelection?.Block?.Code}");
+                var there = sba.GetBlock(Cell(x, 1, z), BlockLayersAccess.Solid).Code; Check($"the {code} is put on the deck by hand", there?.ToString().StartsWith("horizonshulls:" + code) == true, $"on the server {there} stands there, looking at {Me.BlockSelection?.Block?.Code}, {Moving(yard)}");
             }
             HotbarGets(null); yield return .5;
 
@@ -48,7 +59,7 @@ namespace HullsRobot
             Robot.Server.Event.EnqueueMainThreadTask(() => { hen = Robot.Server.World.ClassRegistry.CreateEntity(Robot.Server.World.GetEntityType(new AssetLocation("game:chicken-hen"))); hen.Pos.SetPos(perch); Robot.Server.World.SpawnEntity(hen); }, "hullsrobot-hen"); yield return 1.5;
 
             // a hole, as a rock makes it, in the side towards the jetty
-            foreach (var w in Capstan(false)) yield return w; var s = Afloat(yard); if (s == null) { Check("she is launched", false, $"no ship"); yield break; }
+            foreach (var w in Capstan(false)) yield return w; var s = Afloat(yard); if (s == null) { Check("she is launched", false, $"{Moving(yard)}, looking at {Me.BlockSelection?.Block?.Code}"); yield break; }
             var plank = s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:plywood-pine" && s.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z))).OrderByDescending(p => p.Z).ThenBy(p => Math.Abs(World(s.Body, p, 0, 0, 0).X - Rel(1, 0).X)).First();
             s.Body.Cavities.First(c => !c.IsTank && c.Borders(plank.X, plank.Y, plank.Z)).AddLeak(new Vec3d(plank.X + .5, plank.Y + .1, plank.Z + .5), .02); yield return 3; double was = s.TotalLeakArea;
             foreach (var w in Shot("k0-with-a-hole", true)) yield return w;
@@ -62,15 +73,16 @@ namespace HullsRobot
             // the plank out and a new one in, from the jetty
             foreach (var w in Walk(() => Rel(1, .8))) yield return w; foreach (var w in Walk(() => Rel(1, 4.7), true)) yield return w;
             BlockPos hole = null;
-            if (sba.GetBlockEntity(FindBlock("horizonshulls:capstan", 24)) is CapstanEntity keeper)
+            if (sba.GetBlockEntity(Nearest("horizonshulls:capstan", Cell(6, 1, 0))) is CapstanEntity keeper)
             {
                 var t = new TreeAttribute(); keeper.ToTreeAttributes(t); var n = (t.GetString("holes") ?? "").Split(',');
                 double Of(int i) => double.Parse(n[i], CultureInfo.InvariantCulture); if (n.Length > 3) hole = new Vec3d(keeper.Pos.X + Of(0), keeper.Pos.Y + Of(1), keeper.Pos.Z + Of(2)).AsBlockPos;
             }
             if (hole == null) { Check("the capstan knows the hole", false, $"nothing kept"); yield break; }
             foreach (var w in Walk(() => new Vec3d(hole.X + .5, 0, Rel(0, 4.4).Z))) yield return w; HotbarGets("game:axe-felling-iron"); yield return .6; Look(hole.ToVec3d().Add(.5, .6, .9)); yield return .3; foreach (var w in Shot("k1-the-plank-with-the-hole", true)) yield return w;
-            var had = sba.GetBlock(hole).Code; Hits(true); double hit = 0; while (sba.GetBlock(hole).Id != 0 && hit < 20) { yield return .1; hit += .1; } Hits(false); yield return .5; bool gone = sba.GetBlock(hole).Id == 0; foreach (var w in Shot("k2-plank-out")) yield return w;
-            HotbarGets(had.ToString()); yield return .6; Look(hole.ToVec3d().Add(.5, .02, .8)); yield return .3; foreach (var w in Click()) yield return w; yield return .5; Check("the plank comes out and a new one goes in", gone && sba.GetBlock(hole).Code.Equals(had), $"{had} out after {hit:0.0} s, now {sba.GetBlock(hole).Code}"); HotbarGets(null); yield return .3;
+            Block Wall() => sba.GetBlock(hole, BlockLayersAccess.Solid);          // not the water that comes in where it was
+            var had = Wall().Code; Hits(true); double hit = 0; while (Wall().Id != 0 && hit < 20) { yield return .1; hit += .1; } Hits(false); yield return .5; bool gone = Wall().Id == 0; foreach (var w in Shot("k2-plank-out")) yield return w;
+            HotbarGets(had.ToString()); yield return .6; Look(hole.ToVec3d().Add(.5, .02, .8)); yield return .3; foreach (var w in Click()) yield return w; yield return .5; Check("the plank comes out and a new one goes in", gone && had.Equals(Wall().Code), $"{had} out after {hit:0.0} s, now {Wall().Code}"); HotbarGets(null); yield return .3;
 
             // up, and hold a place in still air
             foreach (var w in TakeOff(12)) yield return w; s = yard.Get(flown.Id); Check("mended, she has no hole", s != null && s.TotalLeakArea == 0, $"{s?.TotalLeakArea:0.000} m2");

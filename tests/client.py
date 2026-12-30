@@ -41,7 +41,14 @@ env.update(VSLIVE_DATA_PATH=str(run / "data"), VSLIVE_PREFS_PATH=str(run / "pref
 for k in ("VSLIVE_TEST_WORLD", "VSLIVE_MCP_TOKEN"): env.pop(k, None)
 for k in ("VSLIVE_DATA_PATH", "VSLIVE_PREFS_PATH", "VSLIVE_MCP_AGENTS_PATH"): os.environ[k] = env[k]
 world = os.environ.get("WORLD", "atlas-ship-test") + "-" + tag; log = run / "data/Logs/client-main.log"; t0 = time.time()
-say = lambda *a: print(f"[{time.time() - t0:4.0f}s]", *a, flush=True)
+good = bad = 0
+def say(*a):
+    """What counts as a failure is counted here, wherever it is said."""
+    global good, bad
+    text = " ".join(str(x) for x in a); good += text.startswith("PASS"); bad += text.startswith(("FAIL", "TIMEOUT")); print(f"[{time.time() - t0:4.0f}s]", text, flush=True)
+if "keeps" in sys.argv[1:]:
+    # Heavy World takes a ship that lies in the water for a house without ground as soon as somebody puts a block on her. That is its own finding; here the ship is played.
+    (run / "data/ModConfig").mkdir(exist_ok=True); (run / "data/ModConfig/heavyworld.json").write_text(json.dumps(dict(Buildings=False))); say("Heavy World's rule for buildings is off in this world")
 if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLAYSTYLE="surviveandbuild")          # a survival world; the robot mod sets its seed
 ed = None
 try:
@@ -72,11 +79,12 @@ try:
                 t = l.split("[hands] ", 1)[1]
                 if t.startswith("SHOT "): shot(shots / (t[5:].strip() + ".png"))
                 else: say(t[:300])
+                if t.startswith("FAIL"): shot(shots / f"fail-{bad}.png")          # as it looks at that moment
                 done |= t.startswith("DONE")
             seen = len(lines); time.sleep(.1)
             if (run / "data/Logs/client-crash.log").exists(): say("FAIL the game crashed"); break
         if not done: say("TIMEOUT")
-    say("failures", str(h.api("failures").get("last"))[:300])
+    say("what the game itself calls failures:", str(h.api("failures").get("last"))[:300])
 finally:
     try: cb1.stop_and_close_editor(ed.pid); say("closed", h.repo_processes("VsLive.Editor", "VsLive.Engine"))
     except Exception as e:
@@ -85,4 +93,5 @@ finally:
         end_all(ed, run.name)
     forget_signin(run / "data")
     errs = {l[20:260] for f in ("client-main.log", "server-main.log") for l in (run / "data/Logs" / f).read_text("utf-8", "replace").splitlines() if re.search(r"\[(Error|Fatal)\]|horizonshulls.*(missing|not found|could not)", l, re.I)}
-    print("\n".join(sorted(errs)[:12])); print(shots)
+    print("\n".join(sorted(errs)[:12])); print(shots); print(f"{good} PASS, {bad} FAIL", flush=True)
+sys.exit(1 if bad else 0)
