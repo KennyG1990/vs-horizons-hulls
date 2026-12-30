@@ -96,10 +96,10 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 
 | File | What it is |
 |---|---|
-| [Atlas Core 0.3.0-rc.11](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.11) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.10](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.10) | This mod |
-| [Harbour 0.1.0-rc.10](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.10) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
-| [RopeWerks 0.1.0-rc.10](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.10) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
+| [Atlas Core 0.3.0-rc.12](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.12) | The physics. **Required.** |
+| [Horizons & Hulls 0.1.0-rc.11](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.11) | This mod |
+| [Harbour 0.1.0-rc.11](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.11) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [RopeWerks 0.1.0-rc.11](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.11) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
 
@@ -208,6 +208,8 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 **Reading the altitude dial.** MSL is how high you are above the sea. AGL is how much air is left between the ship and whatever is below it: land, treetops or water, measured under the whole ship and not only its middle. Next to a mountain MSL can say 80 while AGL says 2. Believe AGL. Click the dial to swap which one the needle shows.
 
+**Whose ship is she?** Whoever casts her off first. The owner and everybody in a group with them handle her. A stranger gets neither helm nor capstan. The ship overview has a button that opens her to everybody. To share a ship with friends, make a group: `/group create NAME`, then `/group invite NAME PLAYER`.
+
 ---
 
 ## Something is wrong
@@ -222,21 +224,21 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 **It climbs so far and no further.** The air gets thinner. The helm tells you how high this ship can go.
 
+**She sinks although the burners are at full.** The helm says so, and an alarm bell rings for it. The air around her has become warmer or thinner than her balloon can carry her in. Drop cargo, or land while you can still choose where. Give her one more burner than she needs in fair weather.
+
+**It says the ship is somebody else's.** She is. Ask her owner for the group, or for the button in the ship overview.
+
+**A light hull jumps on the water.** Known, and not yet mended: a flat hull of plywood is too light for the water. Build the floor of planks.
+
 **No harbour in my world.** The playstyle has to be *Creative Building*, the name has to begin with *Harbour*, and it has to be a new world.
 
 **Something else.** [Tell us here](https://github.com/KennyG1990/vs-horizons-hulls/issues). Say what you did, and add the file `client-main.log` from the game's `Logs` folder.
 
 ---
 
-## What comes next
-
-**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/design/blades-you-shape.md)
-
----
-
 ## For the curious
 
-[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.11/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/NORTH-STAR.md)
+[How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.11/docs/design/blades-you-shape.md) · [How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.11/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.12/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.11/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.11/docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 
