@@ -283,10 +283,11 @@ namespace HorizonsHulls
             if (HasPump && !Flying && !Trip.ActiveBerth && bilge > 0.02)
             {
                 pumpDemand = Math.Max(Math.Abs(pumpDemand), Math.Clamp(bilge / 2.0, 0.25, 1.0));
-                double rateKgS = PoweredPumpRate(floodIn: false);
+                double head = Math.Max(0, Body.WaterSurfaceY - Body.LocalToWorld(Body.LocalCenterOfMass).Y + 1); if (!double.IsFinite(head)) head = 1;          // from the bottom of the bilge over the side
+                double rateKgS = PoweredPumpRate(false, head);
                 if (rateKgS > 1.0)
                 {
-                    double pumped = PumpBilge((rateKgS / Air.Water) * dt);
+                    double pumped = PumpBilge((rateKgS / Air.Water) * dt); PumpsWork(pumped * Air.Water, rateKgS * dt, head);
                     if (pumped > 1e-4)
                     {
                         pumpWheelAngle = (pumpWheelAngle + 4.0 * dt) % (GameMath.TWOPI * 100);

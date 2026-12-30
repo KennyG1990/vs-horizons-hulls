@@ -944,6 +944,7 @@ namespace HorizonsHulls
                 double w = s.Speed, load = 0, swung = 0;
                 foreach (var (at, side, hand) in shaft.Propellers) Propel(at, side, hand, w, ba, wash, ref load, ref swung);
                 foreach (var r in shaft.Rotors) Turn(r.At, r.Side, r.Hand, w, s.Angle, dt, ba, wash, ref load, ref swung);
+                load += PumpLoad(shaft, w);
                 double engines = 0, valve = shaft.Lifts && !shaft.HasSwash ? Raise : shaft.PumpsOnly ? Math.Abs(pumpDemand) : steam;
                 foreach (double pace in shaft.Paces) engines += valve * pace * Math.Min(EngineTorque, EnginePower / Math.Max(1, Math.Abs(w) * pace));
                 double rub = (valve == 0 ? 60 : 12) + 6 * shaft.Gears, inertia = Flywheel * shaft.Engines.Count + swung;

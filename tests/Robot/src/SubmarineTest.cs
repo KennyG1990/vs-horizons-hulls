@@ -365,16 +365,27 @@ namespace HullsRobot
                 bool cast1 = yard.CastOff(null, cap1, out var sub1);
                 sub1?.RaiseAnchor();
                 Run(1.0);
-                double poweredRateOut = 0, poweredRateIn = 0;
+                double poweredRateOut = 0, poweredRateIn = 0, handRatePerSec = 600; double lifted = 0, drags = 0, deep = 0, slows = 999;
                 if (sub1 != null)
                 {
                     sub1.Climb = -1;
                     Run(2.5);
                     poweredRateIn = sub1.PoweredPumpRate(floodIn: true);
                     poweredRateOut = sub1.PoweredPumpRate(floodIn: false);
+                    handRatePerSec = Math.Min(600.0, 1200.0 / (1.0 + sub1.Depth)); // one turn of the crank a second, against the same water
+
+                    // Down to ten blocks and up again. What the pump lifts out of the depth is work, and the engine has to give it.
+                    for (int i = 0; i < 60 && sub1.Depth < 9.5; i++) Run(1);
+                    sub1.Climb = 0; Run(10); yield return .05; deep = sub1.Depth;
+                    var turning = sub1.Drive.All.First(q => q.Pumps.Count > 0); sub1.Climb = 1;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        double had = sub1.BallastKg, head = sub1.Depth + 1; Run(1); double kg = had - sub1.BallastKg, kilowatts = kg * 9.81 * (head + sub1.Depth + 1) / 2 / .7 / 1000;
+                        if (kilowatts > lifted) (lifted, drags, slows) = (kilowatts, kg, sub1.ShaftSpeedAt(turning.Pumps[0].At.X, turning.Pumps[0].At.Y, turning.Pumps[0].At.Z, turning.Pumps[0].Side));
+                    }
                     sub1.Climb = 0;
                 }
-                double handRatePerSec = Math.Abs(handMovedOut); // 1 hand crank/s = ~600 kg/s
+                Check("what a pump lifts out of the depth is no more than its engine gives", deep > 6 && lifted > 15 && lifted < 150, $"{drags:0} kg in the best second from {deep:0.0} blocks down: {lifted:0} kW with the losses, one engine gives 112 and its flywheel some more for a moment, the shaft turns {slows:0} radians a second");
                 bool axleFaster = poweredRateOut > handRatePerSec * 3.0 && poweredRateIn > handRatePerSec * 3.0;
                 bool handWorks = handMovedIn >= 500 && kgAfterHandIn >= 500 && handMovedOut <= -400 && kgAfterHandOut < kgAfterHandIn - 350;
                 bool noEngZeroPowered = noEngRateIn == 0 && noEngRateOut == 0;

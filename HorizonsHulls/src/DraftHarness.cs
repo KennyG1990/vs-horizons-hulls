@@ -339,7 +339,8 @@ namespace HorizonsHulls
             public long EntityId;
             public bool EntityIsA;
             public DraftAnimalSpec Spec;
-            public double LastSyncedStamina = 1.0;
+            /// <summary>How fresh the animal is, exactly, and what was last written on it. Every write goes out to all players near.</summary>
+            public double Stamina = 1.0, LastSyncedStamina = 1.0;
         }
 
         public sealed class DraftTeam
@@ -1030,6 +1031,7 @@ namespace HorizonsHulls
 
             rebuildBuf.Clear();
             hitchedEntities.Clear();
+            var before = teams.Values.SelectMany(t => t.Traces).GroupBy(l => l.EntityId).ToDictionary(g => g.Key, g => g.First());
             foreach (var r in ropes)
             {
                 bool aEnt = r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body;
@@ -1048,7 +1050,7 @@ namespace HorizonsHulls
                 if (!hitchedEntities.Add(eid)) continue;
                 if (!rebuildBuf.TryGetValue(bid, out var list)) rebuildBuf[bid] = list = new List<TraceLink>(2);
                 double synced = ent.WatchedAttributes.GetDouble(AttrStamina, 1.0);
-                list.Add(new TraceLink { RopeId = r.Id, EntityId = eid, EntityIsA = aEnt, Spec = spec, LastSyncedStamina = synced });
+                list.Add(new TraceLink { RopeId = r.Id, EntityId = eid, EntityIsA = aEnt, Spec = spec, Stamina = before.TryGetValue(eid, out var had) && had.LastSyncedStamina == synced ? had.Stamina : synced, LastSyncedStamina = synced });
             }
 
             // Update existing teams & prune dead bodies without active traces or seats.
@@ -1115,7 +1117,7 @@ namespace HorizonsHulls
                             agent.Controls.Left = false;
                             agent.Controls.Right = false;
                         }
-                        double s = ent.WatchedAttributes.GetDouble(AttrStamina, 1.0);
+                        double s = StaminaOf(ent, link);
                         if (s < 0.999)
                         {
                             s = Math.Min(1.0, s + dt / Math.Max(5.0, link.Spec.RecoverySec));
@@ -1327,7 +1329,7 @@ namespace HorizonsHulls
                     }
                 }
 
-                double stam = ent.WatchedAttributes.GetDouble(AttrStamina, 1.0);
+                double stam = StaminaOf(ent, link);
                 double ropeN = Math.Max(r.Tension, ent.WatchedAttributes.GetDouble("atlasTetherN", 0.0));
                 totalPullN += ropeN;
 
@@ -1503,14 +1505,21 @@ namespace HorizonsHulls
             team.NeedsRecovery = anyRecover;
         }
 
+        /// <summary>What is written on the animal counts when somebody else has changed it since.</summary>
+        static double StaminaOf(Entity ent, TraceLink link)
+        {
+            double told = ent.WatchedAttributes.GetDouble(AttrStamina, 1.0);
+            if (told != link.LastSyncedStamina) link.Stamina = link.LastSyncedStamina = told;
+            return link.Stamina;
+        }
+
+        /// <summary>Written on the animal only when it has changed by a fiftieth, because the game sends it out with every write.</summary>
         static void WriteStamina(Entity ent, TraceLink link, double stam)
         {
+            link.Stamina = stam;
+            if (Math.Abs(stam - link.LastSyncedStamina) < 0.02 && (stam > 0.001 && stam < 0.999 || stam == link.LastSyncedStamina)) return;
+            link.LastSyncedStamina = stam;
             ent.WatchedAttributes.SetDouble(AttrStamina, stam);
-            if (Math.Abs(stam - link.LastSyncedStamina) >= 0.02 || stam <= 0.001 || stam >= 0.999)
-            {
-                link.LastSyncedStamina = stam;
-                ent.WatchedAttributes.MarkPathDirty(AttrStamina);
-            }
         }
 
         readonly BlockPos gapProbe = new(0);
