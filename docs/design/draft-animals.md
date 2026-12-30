@@ -1,6 +1,6 @@
 # Harness: animals that pull
 
-Requested on 2026-12-25, for later: carriages behind horses, sleds behind wolves or dogs. This is the part both need. A plan, nothing here is built yet. All numbers are first guesses.
+For later: carriages behind horses, sleds behind wolves or dogs. This is the part both need. A plan, nothing here is built yet. All numbers are first guesses.
 
 **Goal:** an animal in harness pulls with a real force through a real rope, and feels the load.
 

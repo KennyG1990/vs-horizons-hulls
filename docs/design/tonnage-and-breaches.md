@@ -1,6 +1,6 @@
 # Tonnage Displacement, Reef Breaches, Bilge Pumping & Hull Upkeep
 
-Requested & tracked in [issue #8](https://github.com/KennyG1990/vs-horizons-hulls/issues/8).
+Tracked in [issue #8](https://github.com/KennyG1990/vs-horizons-hulls/issues/8).
 
 ## 1. Tonnage Displacement & Freeboard Calibration
 
