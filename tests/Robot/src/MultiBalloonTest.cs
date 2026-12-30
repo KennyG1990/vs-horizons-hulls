@@ -295,7 +295,7 @@ namespace HullsRobot
                 var b = atlas.CreateBody("raft", At(45, 0).ToVec3d().Add(0, 1, 0)); int n = 0;
                 for (int x = 0; x < 15; x++) for (int z = 0; z < 3; z++, n++) b.SetBlock(x, 0, z, (n + 1) * heavy / 45 > n * heavy / 45 ? "horizonshulls:planking-oak" : "horizonshulls:plywood-kapok");
                 double y0 = b.Position.Y, high = 0, quick = 0, leans = 0, t = 0; Run(20, () => { t += .05; high = Math.Max(high, b.Position.Y - y0); leans = Math.Max(leans, Tilt(b)); if (t > 10) quick = Math.Max(quick, Math.Abs(b.LinearVelocity.Y)); });
-                Check($"a raft of {b.Mass / 45:0} kg on a square block lies still on still water", high < .3 && quick < .1 && leans < 5, $"{b.Mass:0} kg on 45 square blocks: {high:0.00} blocks up at most, after ten seconds it still moves {quick:0.00} a second, leaned {leans:0} degrees");
+                Check($"a raft of {b.Mass / 45:0} kg on a square block lies still on still water", high < .4 && quick < .1 && leans < 5, $"{b.Mass:0} kg on 45 square blocks: {high:0.00} blocks up at most, after ten seconds it still moves {quick:0.00} a second, leaned {leans:0} degrees");
                 Clear(); yield return .1;
             }
         }

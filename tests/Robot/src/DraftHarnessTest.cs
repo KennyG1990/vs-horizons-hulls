@@ -406,8 +406,8 @@ namespace HullsRobot
                 yield return 0.2;
 
                 // Phase A: Both elk pulling (accelerate 1.25 s, then measure 2.0 s steady 2-elk window)
-                int sent = 0, same = 0; double toldLast = elkA.WatchedAttributes.GetDouble(DraftSystem.AttrStamina, 1.0); string sameBy = "";          // the game calls a listener also when it marks everything on an animal: only a new value was written by the harness
-                elkA.WatchedAttributes.RegisterModifiedListener(DraftSystem.AttrStamina, () => { double v = elkA.WatchedAttributes.GetDouble(DraftSystem.AttrStamina, 1.0); if (v != toldLast) { sent++; toldLast = v; } else if (same++ == 0) sameBy = string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4).Select(q => q.GetMethod()?.DeclaringType?.Name + "." + q.GetMethod()?.Name)); });
+                int sent = 0, same = 0; double toldLast = elkA.WatchedAttributes.GetDouble(DraftSystem.AttrStamina, 1.0); string sameBy = ""; var steps = new List<string>();          // the game calls a listener also when it marks everything on an animal: only a new value was written by the harness
+                elkA.WatchedAttributes.RegisterModifiedListener(DraftSystem.AttrStamina, () => { double v = elkA.WatchedAttributes.GetDouble(DraftSystem.AttrStamina, 1.0); if (v != toldLast) { sent++; steps.Add($"{v:0.0000}"); toldLast = v; } else if (same++ == 0) sameBy = string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4).Select(q => q.GetMethod()?.DeclaringType?.Name + "." + q.GetMethod()?.Name)); });
                 draft.CommandTeam(teamBody.Id, pace: 2, headingRad: 0.0);
                 for (int step = 0; step < 25; step++) yield return 0.05; // accelerate
                 double x2Start = teamBody.Position.X;
@@ -440,7 +440,7 @@ namespace HullsRobot
                 DespawnEntities(spawned); spawned.Clear();
                 yield return 0.1;
 
-                Check("how fresh an animal is goes out to the players only when it changes by a fiftieth", stamAfterBurst < 1 && sentInBurst > 0 && sentInBurst <= (1 - stamAfterBurst) / .02 + 2 && !sameBy.Contains("WriteStamina"), $"sent {sentInBurst} times in 3.3 s, down to {stamAfterBurst:0.000}; {sameInBurst} times the same value again{(sameBy == "" ? "" : " by " + sameBy)}");
+                Check("how fresh an animal is goes out to the players only when it changes by a fiftieth", stamAfterBurst < 1 && sentInBurst > 0 && sentInBurst <= (1 - stamAfterBurst) / .02 + 2 && !sameBy.Contains("WriteStamina"), $"sent {sentInBurst} times in 3.3 s, down to {stamAfterBurst:0.000}: {string.Join(" ", steps.Take(sentInBurst))}; {sameInBurst} times the same value again{(sameBy == "" ? "" : " by " + sameBy)}");
                 Check("2-elk team shares load, cutting 1 trace continues slower, burst drains stamina & rest recovers",
                     v2 > 0.75 && d1 > 0.40 && v1 < v2 * 0.85 && stamAfterBurst < 0.95 && vTired < v1 * 0.70 && stamAfterRest > stamBeforeRest + 0.05,
                     $"mass={teamBody.Mass:0}kg, v2={v2:0.00}b/s, v1={v1:0.00}b/s (d1={d1:0.00}b), vTired={vTired:0.00}b/s, stamBurst={stamAfterBurst:0.00}, rest={stamBeforeRest:0.00}->{stamAfterRest:0.00}");

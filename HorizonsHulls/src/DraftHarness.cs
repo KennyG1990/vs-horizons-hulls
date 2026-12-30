@@ -1624,11 +1624,12 @@ namespace HorizonsHulls
             return link.Stamina;
         }
 
-        /// <summary>Written on the animal only when it has changed by a fiftieth, because the game sends it out with every write.</summary>
+        /// <summary>Written on the animal only when it has changed by a fiftieth, or is quite fresh or quite tired now, because the game sends it out with every write. An animal that pulls a moment and rests a moment stays between the two.</summary>
         static void WriteStamina(Entity ent, TraceLink link, double stam)
         {
+            if (stam >= 0.999 && stam > link.Stamina) stam = 1;          // rested as good as fully
             link.Stamina = stam;
-            if (Math.Abs(stam - link.LastSyncedStamina) < 0.02 && (stam > 0.001 && stam < 0.999 || stam == link.LastSyncedStamina)) return;
+            if (stam == link.LastSyncedStamina || Math.Abs(stam - link.LastSyncedStamina) < 0.02 && stam > 0 && stam < 1) return;
             link.LastSyncedStamina = stam;
             ent.WatchedAttributes.SetDouble(AttrStamina, stam);
         }

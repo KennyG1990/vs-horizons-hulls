@@ -762,8 +762,8 @@ namespace HullsRobot
                 // 10c (MODERATE #6c / AC #7): ClipToHook & 1-click UnclipHook succeed while player is climbing a rope ladder!
                 var ladderRope = atlas.AddRope(CoilItem("flax").SpecOf(CoilItem("flax").Roll(10)), RopeEnd.ToWorld(beamAt10.AddCopy(1, 0, 0), beam10), RopeEnd.Loose(), 8.0, 8.0);
                 var ropeHandsType = atlas.GetType().Assembly.GetType("AtlasCore.Runtime.RopeHands");
-                var serverDict = (System.Collections.Concurrent.ConcurrentDictionary<long, byte>)ropeHandsType.GetField("Server", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null);
-                serverDict[who.Body.EntityId] = 1;
+                var serverDict = (System.Collections.IDictionary)ropeHandsType.GetField("Server", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null);
+                serverDict[who.Body.EntityId] = serverDict.GetType().GetGenericArguments()[1] == typeof(Guid) ? ladderRope.Id : (object)(byte)1;          // from Atlas Core 0.3.0-rc.13 on it names the rope
                 bool ladderClip, ladderUnclip;
                 try
                 {
@@ -777,7 +777,7 @@ namespace HullsRobot
                     SendDeed(who.Player, new RopeDeed { Rope = ladSling.Id.ToString("N"), What = RopeAct.UnclipHook, EndB = true });
                     ladderUnclip = ladSling.B.Tie == RopeTie.Loose;
                 }
-                finally { serverDict.TryRemove(who.Body.EntityId, out _); }
+                finally { serverDict.Remove(who.Body.EntityId); }
 
                 Check("UnclipHook honors child claims, ClipToHook rejects 2-rope cycles, and clipping/unclipping works from a rope ladder",
                     childUnclipBlocked && parentUnclipBlocked && cycleRejected && ladderClip && ladderUnclip,

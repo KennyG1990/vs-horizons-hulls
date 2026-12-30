@@ -8,6 +8,37 @@ namespace HullsRobot
     public sealed partial class Robot
     {
         /// <summary>
+        /// vsl: the longest of the voyages below, the largest balloon with one burner to a place 80 blocks away and 42 lower, six times over. It came out differently from one run to the next: once she rested nine blocks
+        /// over the ground, once she came down. By turns with the reserve she had then, three tenths, and with the one she has now. Every ten seconds, and every two once she sinks too fast, it says what the governor goes by.
+        /// </summary>
+        IEnumerable<double> SlowVoyage()
+        {
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public; var type = typeof(HorizonsHulls.Ship);
+            var held = type.GetProperty("HoldHeight", any); var keeps = type.GetField("PushedKeeps", any); double now = (double)keeps.GetValue(null); var usual = celsius; celsius = -10; var ba = sapi.World.BlockAccessor;
+            Clear(); Calm(); Blow(_ => new Vec3d()); yield return .2; var s = Flyer(45, h.Surface, 0, 1.7); s.Climb = 1; Run(2); Up(s, 56);
+            foreach (var p in s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:burner").Skip(1).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "horizonshulls:planking-ebony");
+            double D(string name) => (double)(type.GetField(name, any)?.GetValue(s) ?? type.GetProperty(name, any).GetValue(s));
+            for (int turn = 0; turn < 6; turn++)
+            {
+                double share = turn % 2 == 0 ? .3 : now; keeps.SetValue(null, share); s.Climb = 0; held.SetValue(s, s.Body.Position.Y - s.Keel + 56 - s.Clearance(ba));
+                for (int i = 0; i < 60 && (i < 10 || Math.Abs(s.Clearance(ba) - 56) > 1.5 || Math.Abs(s.Body.LinearVelocity.Y) > .1); i++) { Run(10, () => Keep(s)); yield return .02; }
+                s.Body.SetPose(new Vec3d(h.O.X, s.Body.Position.Y, h.O.Z), s.Trip.UprightQuat(0)); s.Body.LinearVelocity = new Vec3d(); Run(2); double goal = s.Body.Position.Y - s.Keel - 42, sec = 0, quick = 0, vented = 0, burned = 0, most = 0, least = 0, atMost = 0; int n = 0;
+                var go = yard.GoThere(s.Body.Id, new Vec3d(h.O.X + 80, goal, h.O.Z), 0);
+                void Watch() { quick = Math.Min(quick, s.Body.LinearVelocity.Y); vented += s.Vent * .05; burned += s.Flame * .05; double f = D("felt"); most = Math.Max(most, f); least = Math.Min(least, f); }
+                void Says(string when)
+                {
+                    var g = ((double Up, double Fades, double Want))type.GetField("governs", any).GetValue(s); var drag = (Vec3d)type.GetProperty("AllDrag", any).GetValue(s); var v = s.Body.LinearVelocity; double nets = (s.Lift - s.Mass) * G;
+                    Log($"V{turn} {share:0.0} {when} {sec:0} s: {s.Body.Position.Y - s.Keel - goal:0.0} above it, {s.Clearance(ba):0.0} over the ground, sinks {-v.Y:0.000} wants {-g.Want:0.000}, no return at {g.Up / Math.Max(1e-9, g.Fades):0.000}, along {v.X:0.00} {v.Z:0.00} at {s.Body.Position.X - h.O.X:0} {s.Body.Position.Z - h.O.Z:0}, tilt {Tilt(s.Body):0.0}, throttle {s.Throttle:0.00}, newtons: lift {nets:0} air {drag.Y:0} engine {D("PushedUp"):0} felt {D("felt"):0} (from {least:0} to {most:0}), gives {g.Up * s.Moves:0} a second, resist {D("resist"):0}, bias {D("bias") * 1000:0.0}, holds {s.HeldHeight - goal:0.0}, {s.Celsius:0.00} inside {s.Body.OutsideCelsius:0.00} outside, burned {burned:0.0} s vented {vented:0.0} s, wind {s.Body.Wind.Length():0.0}, {s.Trip.State}"); most = least = burned = vented = 0;
+                }
+                Says("sets out"); while (s.Trip.Running && sec < 500) { Run(1, Watch); ++sec; if (++n % 10 == 0 || s.Body.LinearVelocity.Y < -.24 && n % 2 == 0) Says("flies"); if (n % 10 == 0) yield return .02; }
+                bool arrived = s.Trip.State == HorizonsHulls.VoyageState.Arrived; double took = sec, over = 99; for (int i = 0; i < 150 && over > .3; i++) { Run(1, Watch); ++sec; over = Math.Min(over, s.Clearance(ba)); if (++n % 10 == 0 || s.Body.LinearVelocity.Y < -.24 && n % 2 == 0) Says("arrived"); if (n % 10 == 0) yield return .02; }
+                Check($"voyage {turn + 1} of six, {share:0.0} in reserve: she arrives and comes to rest up there", go[0] == "underway" && arrived && over > 7, $"arrived {arrived} after {took:0} s, sank {-quick:0.00} at most, afterwards never lower than {over:0.0} over the ground");
+                s.Trip.CancelVoyage(); s.Man.Release(HorizonsHulls.Holds.Heading | HorizonsHulls.Holds.Speed | HorizonsHulls.Holds.Place); s.Body.LinearVelocity = new Vec3d(); s.Throttle = 0; s.Steer = 0;
+            }
+            keeps.SetValue(null, now); celsius = usual; Blow(null); Clear();
+        }
+
+        /// <summary>
         /// snk: a balloon stops only as fast as her burners add heat. Let go while sinking, landing with the key held, and coming down at the end of a voyage: with three burners, with one, and with one in a
         /// balloon three times as large. snc: the same at ten degrees below zero with a balloon five times as large. There a ship that keeps
         /// her altitude correction while the key is held cannot stop from eight blocks up.

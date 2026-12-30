@@ -660,14 +660,17 @@ namespace HorizonsHulls
 
         double landLook, land = 200;          // how much air there is under her, looked up twice a second while she sinks
 
+        static double PushedKeeps = .5;          // while her engine pushes, or on a voyage: what lifts her a little then can be gone in the next moment
+        (double Up, double Fades, double Want) governs;          // what the governor went by in the last moment, for whoever looks into it
+
         /// <summary>
         /// The fastest a balloon may sink and still come to a stand within so much air. The burners add their push only bit by bit (up), sinking takes some of it away again (fades, for each block),
-        /// and the air that holds her up while she sinks no longer does when she is slow (slows). Three tenths of what the burners give stay in reserve: past the point where sinking takes away
+        /// and the air that holds her up while she sinks no longer does when she is slow (slows). A share of what the burners give stays in reserve (keeps): past the point where sinking takes away
         /// more than they add, nothing stops her any more.
         /// </summary>
-        static double MostSink(double room, double up, double fades, double slows, double most)
+        static double MostSink(double room, double up, double fades, double slows, double most, double keeps)
         {
-            bool Stops(double v) { double left = up - fades * v; return left > .3 * up && 1.7 * v * Math.Sqrt(v / left) + slows * v * v * v / left <= room; }
+            bool Stops(double v) { double left = up - fades * v; return left > keeps * up && 1.7 * v * Math.Sqrt(v / left) + slows * v * v * v / left <= room; }
             if (Stops(most)) return most;
             double low = 0, high = most; for (int i = 0; i < 14; i++) { double v = (low + high) / 2; if (Stops(v)) low = v; else high = v; }
             return low;
@@ -751,8 +754,9 @@ namespace HorizonsHulls
                 {
                     // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose comes down the last four blocks at a walk and touches down softly, but never faster than she could stop: past the edge of a hill the ground is far down again.
                     bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
-                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp(.7 * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want)));
+                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp(.7 * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want, Trip.Running || Math.Abs(Throttle) > .05 ? PushedKeeps : .3)));
                 }
+                governs = (up, fades, want);
                 double borrowed = Math.Max(0, PushedUp - MadeGood * up * heavy); gives = up * heavy / G;
                 if (Trip.Running || Math.Abs(Throttle) < .1) Eased = 1;
                 else if (Climb == 0 && rise == 0) Eased = GameMath.Clamp(Eased + (borrowed > 0 && y > hold + 3 ? -.02 : borrowed <= 0 && y < hold + 1 ? .002 : 0) * dt, .3, 1);
