@@ -622,6 +622,8 @@ namespace HullsRobot
                 // =========================================================================
                 // STEP 2B: Canal lock lifts real floating ship + C3 fluid-layer integrity check!
                 // =========================================================================
+                // The lock and its reservoir hang in the air as one slab of rock. Heavy World would rightly let that fall.
+                bool falls = sapi.World.Config.GetBool("heavyWorldBuildings"); sapi.World.Config.SetBool("heavyWorldBuildings", false);
                 ClearWaterPad(site, 24, 16, 16);
                 var bulkLock = sapi.World.GetBlockAccessorBulkUpdate(false, false);
                 for (int x = -23; x <= 9; x++)
@@ -684,6 +686,7 @@ namespace HullsRobot
                         $"waterRise={waterRise:0.00} b, shipRise={shipRise:0.00} b, tilt={shipTilt:0.0} deg, litresDiff={lockSystemAfter - lockSystemTotal} L, buriedPartials={buriedPartials}");
                 }
                 ClearWaterPad(site, 24, 16, 16);
+                sapi.World.Config.SetBool("heavyWorldBuildings", falls);
 
                 // =========================================================================
                 // C5/R8: Liquid barrier (door/trapdoor via GetLiquidBarrierHeightOnSide) stops cell & lake outlet!
