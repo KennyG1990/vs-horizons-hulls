@@ -29,16 +29,15 @@ namespace HorizonsHulls
         public static string NameOf(ICoreServerAPI api, string uid) => api.PlayerData?.GetPlayerDataByUid(uid)?.LastKnownPlayername ?? "?";
 
         /// <summary>
-        /// Whether somebody shares a group with the owner of a ship or a harness. A group counts as it is now: whoever joins later is a friend, whoever has left is none. One that anybody can join by themselves makes no friends, or a stranger would join and sail away.
+        /// Whether somebody shares a group with the owner of a ship or a harness. A group counts as it is now: whoever joins later is a friend, whoever has left is none.
         /// The groups that were written down with the thing only speak for an owner this server knows nothing about. SledWerks and RopeWerks go by the same rule.
         /// </summary>
         public static bool Friends(ICoreServerAPI api, IServerPlayer by, string uid, IEnumerable<int> written = null)
         {
-            var mine = BeaconRegistry.GroupsOf(by); mine.RemoveAll(g => Anybodys(api, g)); if (mine.Count == 0) return false;
+            var mine = BeaconRegistry.GroupsOf(by); if (mine.Count == 0) return false;
             IEnumerable<int> theirs = api.World.PlayerByUid(uid) is IServerPlayer { Groups: not null } there ? BeaconRegistry.GroupsOf(there) : api.PlayerData?.GetPlayerDataByUid(uid)?.PlayerGroupMemberships?.Keys;
             return (theirs ?? written)?.Any(mine.Contains) == true;
         }
-        static bool Anybodys(ICoreServerAPI api, int group) => api.Groups?.PlayerGroupsById is { } all && all.TryGetValue(group, out var g) && string.Equals(g?.JoinPolicy, "everyone", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The game writes down when somebody joins, by the real calendar. Of somebody it knows nothing about, nobody can say that they are gone.</summary>
         public static bool LongAway(ICoreServerAPI api, string uid) => !api.World.AllOnlinePlayers.Any(p => p.PlayerUID == uid)
@@ -94,7 +93,7 @@ namespace HorizonsHulls
         bool WorksCapstan(IServerPlayer by, Ship ship, bool layUp = false) => by != null && (!layUp || ship.Wrecked) && (Owns(by, ship.Hawse) || Owns(by, ship.AnchorAt)) || Handles(by, ship);
         bool Owns(IServerPlayer by, Vec3d at) => at != null && Owns(by, new BlockPos((int)Math.Floor(at.X), (int)Math.Floor(at.Y), (int)Math.Floor(at.Z), 0));
         bool Owns(IServerPlayer by, BlockPos land) =>
-            sapi.World.Claims?.Get(land)?.Any(c => c.OwnedByPlayerUid == by.PlayerUID || c.OwnedByPlayerGroupUid != 0 && BeaconRegistry.GroupsOf(by).Contains((int)c.OwnedByPlayerGroupUid)) == true;
+            sapi.World.Claims?.Get(land)?.Any(c => c.OwnedByPlayerUid == by.PlayerUID || c.OwnedByPlayerGroupUid != 0 && by.Groups?.Any(g => g.GroupUid == c.OwnedByPlayerGroupUid) == true) == true;
 
         /// <summary>
         /// Every capstan in the hull and in the balloons on its ropes is asked, or a second one would be the way round the first. Returns whose ship she is from now on: of whoever casts her off when there is no name.

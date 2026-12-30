@@ -49,7 +49,7 @@
  "block-beacon": "Navigation beacon",
  "blockdesc-beacon": "Sends a directional homing signal as long as a mechanical axle turns it from underneath (windmill, water wheel, or ship shaft). Right-click to name it or open it to all players. Private to you and your group by default.",
  "hb-beacon-use-title": "Navigation beacon",
- "hb-beacon-use-text": "Place the <a href=\"handbook://block-horizonshulls:beacon\">navigation beacon</a> on top of a turning vertical wooden axle. At sea level it reaches 2,000 blocks. The higher its altitude and that of the ship, the further it reaches. It keeps sending even after its chunk unloads, holding the powered state it had when last loaded.<br>• <strong>Private by default:</strong> Only you and your group can hear it until you right-click to open it to everyone.<br>• Works aboard a moving ship too, on a turning shaft.",
+ "hb-beacon-use-text": "Place the <a href=\"handbook://block-horizonshulls:beacon\">navigation beacon</a> on top of a turning vertical wooden axle. At sea level it reaches 2,000 blocks. The higher its altitude and that of the ship, the further it reaches. It keeps sending even after its chunk unloads, holding the powered state it had when last loaded.<br>• <strong>Private by default:</strong> Only you and your group can hear it until you right-click to open it to everyone. A group that anybody can join does not count.<br>• Works aboard a moving ship too, on a turning shaft.",
  "block-receiver-*": "Beacon receiver",
  "blockdesc-receiver-*": "Tunes into navigation beacons and puts a homing marker (or full VOR course needle with TO/FROM flag) on the heading dial. Right-click aboard a ship to pick a beacon.",
  "hb-receiver-use-title": "Beacon receiver & VOR needle",

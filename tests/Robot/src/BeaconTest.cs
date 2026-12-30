@@ -6,6 +6,7 @@ using AtlasCore.Api;
 using HorizonsHulls;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 
 namespace HullsRobot
 {
@@ -252,6 +253,11 @@ namespace HullsRobot
                 yard.Beacons.UpsertStatic(bid, bPos, "Secret Base", "owner-uid-1", new[] { 42 }, isPublic: false, powered: true);
                 yard.HandleTuneReceiver(strangerP.Player, new TuneReceiver { ShipId = ship.Body.Id.ToString(), TunedId = bid.ToString("N") });
                 bool rejectPrivate = ship.NavBeaconId == Guid.Empty;
+                // The same stranger is in the group of the beacon now. While anybody can join that group, it opens nothing.
+                var every = sapi.Groups.PlayerGroupsById; every.TryGetValue(42, out var was42); strangerP.Group = 42;
+                bool Tunes(string policy) { every[42] = new PlayerGroup { Uid = 42, Name = "market", JoinPolicy = policy }; ship.SetNav(Guid.Empty, false, 0, ""); yard.HandleTuneReceiver(strangerP.Player, new TuneReceiver { ShipId = ship.Body.Id.ToString(), TunedId = bid.ToString("N") }); bool got = ship.NavBeaconId == bid; ship.SetNav(Guid.Empty, false, 0, ""); return got; }
+                bool market = Tunes("everyone"), crew = Tunes("inviteonly"); if (was42 == null) every.Remove(42); else every[42] = was42; strangerP.Group = 0;
+                Check("a group that anybody can join opens no private beacon, the same group by invitation does", !market && crew, $"open to all {market}, by invitation {crew}");
                 // Valid tune by owner works and stores private metadata
                 yard.HandleTuneReceiver(ownerP.Player, new TuneReceiver { ShipId = ship.Body.Id.ToString(), TunedId = bid.ToString("N") });
                 bool acceptOwnerTune = ship.NavBeaconId == bid;

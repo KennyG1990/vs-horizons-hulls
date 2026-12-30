@@ -226,15 +226,20 @@ namespace HorizonsHulls
         public int Count => list.Count;
         public IReadOnlyList<BeaconRecord> All => list;
 
+        /// <summary>
+        /// The groups of a player that make friends: for private beacons and berths, ships, carts and harnesses alike. Only the server knows them.
+        /// One that anybody can join by themselves is none of them, or a stranger would join it and have all that is only for its members.
+        /// </summary>
         public static List<int> GroupsOf(IPlayer player)
         {
-            var res = new List<int>();
+            var res = new List<int>(); var all = (player?.Entity?.World?.Api as ICoreServerAPI)?.Groups?.PlayerGroupsById;
+            bool Anybodys(int id) => all != null && all.TryGetValue(id, out var g) && string.Equals(g?.JoinPolicy, "everyone", StringComparison.OrdinalIgnoreCase);
             if (player is IServerPlayer sp && sp.Groups != null)
             {
                 for (int i = 0; i < sp.Groups.Length; i++)
                 {
                     int gid = sp.Groups[i].GroupUid;
-                    if (gid != 0 && !res.Contains(gid)) res.Add(gid);
+                    if (gid != 0 && !res.Contains(gid) && !Anybodys(gid)) res.Add(gid);
                 }
             }
             return res;
