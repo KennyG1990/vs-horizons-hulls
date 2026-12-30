@@ -23,7 +23,7 @@ namespace HullsRobot
                 // Up again, and quiet: every case begins the same way.
                 IEnumerable<double> Settle(double above) { s.Climb = 0; held.SetValue(s, s.Body.Position.Y - s.Keel + above - s.Clearance(ba)); for (int i = 0; i < 60 && (i < 10 || Math.Abs(s.Clearance(ba) - above) > 1.5 || Math.Abs(s.Body.LinearVelocity.Y) > .1); i++) { Run(10, () => Keep(s)); yield return .02; } }
 
-                foreach (int at in new[] { 40, 20 })
+                foreach (int at in new[] { 40, 20, 8 })
                 {
                     foreach (var w in Settle(at + 30)) yield return w;
                     s.Climb = -1; double t = 0; while (s.Clearance(ba) > at && t < 300) { Run(.25, () => Keep(s)); t += .25; }

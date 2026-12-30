@@ -648,11 +648,12 @@ namespace HorizonsHulls
 
         /// <summary>
         /// The fastest a balloon may sink and still come to a stand within so much air. The burners add their push only bit by bit (up), sinking takes some of it away again (fades, for each block),
-        /// and the air that holds her up while she sinks no longer does when she is slow (slows).
+        /// and the air that holds her up while she sinks no longer does when she is slow (slows). Three tenths of what the burners give stay in reserve: past the point where sinking takes away
+        /// more than they add, nothing stops her any more.
         /// </summary>
         static double MostSink(double room, double up, double fades, double slows, double most)
         {
-            bool Stops(double v) { double left = up - fades * v; return left > .05 * up && 1.7 * v * Math.Sqrt(v / left) + slows * v * v * v / left <= room; }
+            bool Stops(double v) { double left = up - fades * v; return left > .3 * up && 1.7 * v * Math.Sqrt(v / left) + slows * v * v * v / left <= room; }
             if (Stops(most)) return most;
             double low = 0, high = most; for (int i = 0; i < 14; i++) { double v = (low + high) / 2; if (Stops(v)) low = v; else high = v; }
             return low;
@@ -733,16 +734,16 @@ namespace HorizonsHulls
                 }
                 if (want < 0)
                 {
-                    // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose touches down softly.
+                    // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose comes down the last four blocks at a walk and touches down softly.
                     bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
-                    want = Math.Max(want, -Math.Max(lands ? .5 : .15, MostSink(room, up, fades, resist / heavy, -want)));
+                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? .5 : .05, MostSink(room, up, fades, resist / heavy, -want)));
                 }
                 double left = Math.Max(.1 * up, up - fades * Math.Max(0, Math.Max(-vy, -want)));          // what the burners add in a second while she sinks
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 double small = Math.Min(.02, 3 * up); if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -small, small);          // never more than the burners give in three seconds
                 double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt) / G;
                 degrees = (lift - Lift) / per;
-                bool ground = Body.OnGround || Body.SubmergedBlocks > 2;
+                bool ground = Body.OnGround || Body.SubmergedBlocks > Math.Min(2, Mass / 2000);          // on water when it carries half of her: a light ship never sinks in two blocks deep
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;
                 if (landing > .6) { SetFlying(false); Trim = 0; }
             }
