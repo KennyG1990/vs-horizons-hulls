@@ -3,6 +3,8 @@ import importlib.util, json, os, re, subprocess, sys, time, uuid, shutil
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]; T = REPO / "run/test"; MODS = REPO.parent; ROOT = MODS / "vs-live"
 os.environ["VSLIVE_API_PORT"] = os.environ.get("CLIENT_PORT", "47810"); sys.dont_write_bytecode = True
+# The editor listens one port above the game. With an odd one it asks with the wrong key and waits until its time is up.
+if int(os.environ["VSLIVE_API_PORT"]) % 2: sys.exit("CLIENT_PORT has to be even, the editor takes the one above it")
 sys.path.insert(0, str(ROOT / "scripts/harness/hotload8"))
 import test as h
 spec = importlib.util.spec_from_file_location("cb1", ROOT / "scripts/harness/crossbow1/test.py"); cb1 = importlib.util.module_from_spec(spec); spec.loader.exec_module(cb1)
@@ -13,6 +15,21 @@ def shot(to):
         try: return cb1.save_shot_fast(to)
         except Exception as e: why = e; time.sleep(2)
     print(f"NO PICTURE {to.name}: {why}", flush=True)
+
+
+def end_all(editor, name):
+    """Ends the editor started here and the game under it: an ended editor leaves its game behind, and that blocks the next run."""
+    if editor and editor.poll() is None: subprocess.run(["taskkill", "/T", "/F", "/PID", str(editor.pid)], capture_output=True)
+    mine = f"$_.CommandLine -like '*{name}*'" + (f" -or $_.ParentProcessId -eq {editor.pid}" if editor else "")
+    ask = "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'VsLive.E*' -and (" + mine + ") } | ForEach-Object { taskkill /T /F /PID $_.ProcessId }"
+    print(subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True).stdout, flush=True)
+def forget_signin(data):
+    """The copies in a run's folder hold sign-in data."""
+    for n in ("clientsettings.json", "clientsettings.json.bkp", "clientsettings.bkp"):
+        for i in range(10):
+            try: (data / n).unlink(missing_ok=True); break
+            except PermissionError: time.sleep(.5)          # a game that was just ended may hold it for a moment
+        else: print("FAIL sign-in data left in", data / n, flush=True)
 
 
 part = sys.argv[1]; tag = uuid.uuid4().hex[:6]; run = T / f"client-{part}-{tag}"; (run / "data").mkdir(parents=True); shots = run / "shots"; shots.mkdir()
@@ -26,13 +43,16 @@ for k in ("VSLIVE_DATA_PATH", "VSLIVE_PREFS_PATH", "VSLIVE_MCP_AGENTS_PATH"): os
 world = os.environ.get("WORLD", "atlas-ship-test") + "-" + tag; log = run / "data/Logs/client-main.log"; t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:4.0f}s]", *a, flush=True)
 if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLAYSTYLE="surviveandbuild")          # a survival world; the robot mod sets its seed
-if os.environ.get("SIZE"):
-    # a larger window, for pictures and film
-    wide, high = os.environ["SIZE"].split("x"); start = subprocess.STARTUPINFO(); start.dwFlags |= subprocess.STARTF_USESHOWWINDOW; start.wShowWindow = 4
-    ed = subprocess.Popen([str(ROOT / "bin/VsLive.Editor.exe"), "--headless", "--play", "--width", wide, "--height", high, "--api-port", str(h.G), "--world", world, "--mod", str(blank)], cwd=ROOT, env=env, startupinfo=start)
-    try: h.wait(lambda: h.editor("state").get("pid") == ed.pid, 300)          # a busy computer needs its time
-    except BaseException: print("the editor did not answer, its exit code:", ed.poll()); ed.kill(); raise
-else: ed = cb1.launch_editor(world, blank, env, play=True)
+ed = None
+try:
+    if os.environ.get("SIZE"):
+        # a larger window, for pictures and film
+        wide, high = os.environ["SIZE"].split("x"); start = subprocess.STARTUPINFO(); start.dwFlags |= subprocess.STARTF_USESHOWWINDOW; start.wShowWindow = 4
+        ed = subprocess.Popen([str(ROOT / "bin/VsLive.Editor.exe"), "--headless", "--play", "--width", wide, "--height", high, "--api-port", str(h.G), "--world", world, "--mod", str(blank)], cwd=ROOT, env=env, startupinfo=start)
+        h.wait(lambda: h.editor("state").get("pid") == ed.pid, 300)          # a busy computer needs its time
+    else: ed = cb1.launch_editor(world, blank, env, play=True)
+except BaseException:
+    print("FAIL the editor did not answer, its exit code:", ed.poll() if ed else "not known", flush=True); end_all(ed, run.name); forget_signin(run / "data"); raise
 try:
     h.ready(world); say("in world")
     for c in ("/gamemode creative", "/time set 11:00", "/weather setprecip -1", "/weather acp 0", "/weather setw lightbreeze"): h.api("command", {"text": c})
@@ -62,8 +82,7 @@ finally:
     except Exception as e:
         # A game that hangs while it closes is a finding, and it must not stay behind and block the next run. Only the one started here is ended.
         say("FAIL the game did not close by itself:", e)
-        ask = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*" + run.name + "*' -and $_.Name -like 'VsLive.E*' } | ForEach-Object { taskkill /F /PID $_.ProcessId }"
-        print(subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True).stdout)
-    for n in ("clientsettings.json", "clientsettings.json.bkp", "clientsettings.bkp"): (run / "data" / n).unlink(missing_ok=True)   # my copies hold sign-in data
+        end_all(ed, run.name)
+    forget_signin(run / "data")
     errs = {l[20:260] for f in ("client-main.log", "server-main.log") for l in (run / "data/Logs" / f).read_text("utf-8", "replace").splitlines() if re.search(r"\[(Error|Fatal)\]|horizonshulls.*(missing|not found|could not)", l, re.I)}
     print("\n".join(sorted(errs)[:12])); print(shots)
