@@ -551,6 +551,19 @@ namespace HullsRobot
                 foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, owner.Player.PlayerUID); stranger.Group = 7; bool mate = Hitches(stranger, theirs, 2.5); stranger.Group = 9; sapi.World.Claims.Remove(claim);
                 Check("on somebody else's land they unhitch and hitch their own animal, at a cart of their own or of their group alone, and sitting down does not make it theirs", !wild && off && ownCart && sits && !townCart && mate, $"takes a stranger's harness off {wild}, their own {off}; hitches to the cart they drove last {ownCart}, sat on one of the town {sits}, hitches to it {townCart}, to one that somebody of their group drove last {mate}");
 
+                // Whoever has the reins of an empty cart already would drive off with what somebody hitches in front of them, by a harness rope or by a coil.
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
+                Joins(7); stranger.Group = 9; yield return .3;
+                Guid Coil(EntityAgent e, double z) => atlas.AddRope(flaxCoil.Spec, RopeEnd.ToEntity(e.EntityId, new Vec3d(0, .9, 0), 0), RopeEnd.ToBody(cart.Id, new Vec3d(3.0, .5, z), new BlockPos(2, 0, z < 1 ? 0 : 2, 0)), 4, 5).Id;
+                bool Hangs(Guid rope) => atlas.GetRope(rope) is { } r && r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body;
+                int Pulling() => draft.GetTeam(cart.Id)?.Traces.Count ?? 0;
+                bool sat = Sits(stranger); owner.Told.Clear(); bool hitchedFor = Hitches(owner, mine, .5), toldDriver = owner.Told.Contains("horizonshulls-harness-driver");
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .3; bool still = draft.GetTeam(cart.Id)?.DriverUid == stranger.Player.PlayerUID;
+                var byCoil = Coil(mine, .5); yield return .5; bool coilHangs = Hangs(byCoil); int pulls = Pulling(); if (atlas.GetRope(byCoil) != null) atlas.RemoveRope(byCoil);
+                if (still) Sits(stranger); yield return .3; bool takes = Sits(owner); var ownCoil = Coil(mine, .5); yield return .5; bool ownHangs = Hangs(ownCoil); int ownPulls = Pulling(); var strangeCoil = Coil(theirs, 2.5); yield return .5; bool strangeHangs = Hangs(strangeCoil), ownStays = Hangs(ownCoil) && Pulling() == 1; if (takes) Sits(owner);
+                Check("whoever has the reins drives off with nobody else's animal, hitched by a harness rope or by a coil, and keeps their own", sat && still && !hitchedFor && toldDriver && !coilHangs && pulls == 0 && takes && ownHangs && ownPulls == 1 && !strangeHangs && ownStays,
+                    $"a stranger on the empty cart {sat}, still there {still}; the owner hitches their elk {hitchedFor}, told why {toldDriver}; with a coil it hangs {coilHangs}, pulling {pulls}. The owner takes the reins {takes}: their elk on a coil hangs {ownHangs}, pulling {ownPulls}; a stranger's elk hangs {strangeHangs}, their own still pulls {ownStays}");
+
                 foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
                 atlas.RemoveBody(cart.Id);
                 DespawnEntities(spawned); spawned.Clear();
@@ -658,12 +671,24 @@ namespace HullsRobot
                 cart.LinearVelocity = new Vec3d();
                 cart.AngularVelocity = new Vec3d();
                 bool parked = draft.ParkVehicle(owner.Player, cart);
-                bool foundSouthSeat = false;
+                bool foundSouthSeat = false; BlockPos south = null;
                 for (int px = tx + 6; px <= tx + 18 && !foundSouthSeat; px++)
                     for (int py = ty; py <= ty + 6 && !foundSouthSeat; py++)
                         for (int pz = tz - 6; pz <= tz + 6 && !foundSouthSeat; pz++)
                             if (ba.GetBlock(new BlockPos(px, py, pz, 0)).Code?.ToString() == "horizonshulls:driverseat-south")
-                                foundSouthSeat = true;
+                                { foundSouthSeat = true; south = new BlockPos(px, py, pz, 0); }
+
+                // Parked with the team still on it. Whoever readies it counts as its driver, also for RopeWerks, and could untie the animals.
+                if (south != null)
+                {
+                    elkCart.WatchedAttributes.SetString(DraftSystem.AttrOwner, owner.Player.PlayerUID); owner.Group = 7; stranger.Group = 9; stranger.Told.Clear();
+                    var lead = atlas.AddRope(flaxCoil.Spec, RopeEnd.ToEntity(elkCart.EntityId, new Vec3d(0, .9, 0), 0), RopeEnd.ToWorld(new Vec3d(south.X + .5, south.Y + .5, south.Z + .5), south), 30, 31);
+                    bool strangers = draft.LaunchVehicle(stranger.Player, south, out var stolen), toldTeam = stranger.Told.Contains("horizonshulls-team-not-yours"), stands = ba.GetBlock(south).Code?.ToString() == "horizonshulls:driverseat-south";
+                    if (stolen != null) atlas.RemoveBody(stolen.Id);
+                    bool owners = draft.LaunchVehicle(owner.Player, south, out var again), hangs = again != null && atlas.GetRope(lead.Id) is { } l && (l.A.BodyId == again.Id || l.B.BodyId == again.Id); string name = again?.Tags.GetValueOrDefault(DraftSystem.LastDriverTag);
+                    if (atlas.GetRope(lead.Id) != null) atlas.RemoveRope(lead.Id); if (again != null) atlas.RemoveBody(again.Id);
+                    Check("a parked cart with a team before it is readied by its own people only", !strangers && toldTeam && stands && owners && hangs && name == owner.Player.PlayerUID, $"by a stranger {strangers}, told why {toldTeam}, still parked {stands}; by the owner of the team {owners}, the elk still before it {hangs}, last driver is the owner {name == owner.Player.PlayerUID}");
+                }
 
                 // Clean parked blocks
                 for (int px = tx + 6; px <= tx + 18; px++)

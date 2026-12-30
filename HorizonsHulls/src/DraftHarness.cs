@@ -511,25 +511,35 @@ namespace HorizonsHulls
         /// </summary>
         bool Handles(IServerPlayer by, Entity animal, string refusal = "harness-not-yours")
         {
+            if (MayHandle(by, animal)) return true;
+            Tell(by, refusal, NameOf(animal.WatchedAttributes.GetString(AttrOwner)));
+            return false;
+        }
+        bool MayHandle(IServerPlayer by, Entity animal)
+        {
             string owner = animal.WatchedAttributes.GetString(AttrOwner);
             if (by == null || string.IsNullOrEmpty(owner) || by.WorldData.CurrentGameMode == EnumGameMode.Creative || Master(animal) == by.PlayerUID) return true;
             if (owner == by.PlayerUID || Friends(by, owner, animal.WatchedAttributes.GetString(AttrGroups))) return true;
-            if (string.IsNullOrEmpty(Master(animal)) && LongAway(owner)) return true;
-            Tell(by, refusal, NameOf(owner));
-            return false;
+            return string.IsNullOrEmpty(Master(animal)) && LongAway(owner);
         }
+        /// <summary>Whether whoever has the reins now may handle this animal as well. They would else drive off with what somebody hitches in front of them.</summary>
+        bool DriverHandles(Guid bodyId, Entity animal) =>
+            !teams.TryGetValue(bodyId, out var team) || team.DriverUid == null || (sapi.World.PlayerByUid(team.DriverUid) as IServerPlayer ?? team.Driver) is not { } driver || MayHandle(driver, animal);
 
         /// <summary>
         /// Whether this player may handle every harness on the ropes of this body. Where no animal hangs, anybody may.
         /// Asked by whoever takes the reins, and by whoever hitches one more: a stranger's animal in the team would keep its people from the seat.
         /// </summary>
-        bool HandlesTeam(IServerPlayer by, Guid bodyId)
+        bool HandlesTeam(IServerPlayer by, Guid bodyId) => HandlesTeam(by, end => end.Tie == RopeTie.Body && end.BodyId == bodyId);
+        /// <summary>The same for a cart that is parked. Whoever readies it counts as its driver, also for RopeWerks, and could untie the animals.</summary>
+        bool HandlesTeam(IServerPlayer by, IEnumerable<BlockPos> parked) { var all = parked.ToHashSet(); return HandlesTeam(by, end => end.Tie == RopeTie.World && end.Cell != null && all.Contains(end.Cell)); }
+        bool HandlesTeam(IServerPlayer by, System.Func<RopeEnd, bool> there)
         {
             if (by == null) return true;
             foreach (var r in atlas.Ropes)
             {
-                var (tied, other) = AnimalAndBody(r);
-                if (tied == null || other.BodyId != bodyId || sapi.World.GetEntityById(tied.EntityId) is not { Alive: true } ent || !ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
+                var (tied, other) = r.A.Tie == RopeTie.Entity ? (r.A, r.B) : (r.B, r.A);
+                if (tied.Tie != RopeTie.Entity || !there(other) || sapi.World.GetEntityById(tied.EntityId) is not { Alive: true } ent || !ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
                 if (!Handles(by, ent, "team-not-yours")) return false;
             }
             return true;
@@ -699,6 +709,7 @@ namespace HorizonsHulls
                 return null;
             }
             if (!HandlesTeam(by, body.Id)) return null;
+            if (by != null && !DriverHandles(body.Id, animal)) { Tell(by, "harness-driver"); return null; }
             double hy = GameMath.Clamp(animal.WatchedAttributes.GetDouble(AttrHitchY, 0.9), 0.25, 3.0);
             var endA = RopeEnd.ToEntity(animal.EntityId, new Vec3d(0, hy, 0), 0);
             var endB = RopeEnd.ToBody(body.Id, localAt, cell);
@@ -746,7 +757,7 @@ namespace HorizonsHulls
                 return false;
             }
             if (by != null && blocks.Any(p => !sapi.World.Claims.TryAccess(by, p, EnumBlockAccessFlags.BuildOrBreak))) return false;
-            if (Yard?.MayTake(by, blocks) == false) return false;          // a ship that lies laid up is not to be had with a seat
+            if (Yard?.MayTake(by, blocks) == false || !HandlesTeam(by, blocks)) return false;          // a ship that lies laid up is not to be had with a seat, nor a cart with somebody's team before it
             var assembled = atlas.Assemble("vehicle", blocks);
             if (assembled == null) return false;
             assembled.SetTag(DraftTag, "1"); if (by != null) assembled.SetTag(LastDriverTag, by.PlayerUID);
@@ -1098,6 +1109,8 @@ namespace HorizonsHulls
             for (int i = 0; i < orphanTraceBuf.Count; i++) atlas.RemoveRope(orphanTraceBuf[i]);
         }
 
+        static bool Pulls(DraftTeam team, long animal) { foreach (var link in team.Traces) if (link.EntityId == animal) return true; return false; }
+
         void RefreshTopology()
         {
             if (atlas == null || sapi == null) return;
@@ -1111,6 +1124,7 @@ namespace HorizonsHulls
             rebuildBuf.Clear();
             hitchedEntities.Clear();
             var before = teams.Values.SelectMany(t => t.Traces).GroupBy(l => l.EntityId).ToDictionary(g => g.Key, g => g.First());
+            List<(Guid Rope, bool EndB, Entity Animal)> strange = null;
             foreach (var r in ropes)
             {
                 bool aEnt = r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body;
@@ -1124,6 +1138,8 @@ namespace HorizonsHulls
                 var spec = Registry.GetById(ent.WatchedAttributes.GetString(AttrDraftId, ""));
                 if (spec == null && !Registry.Match(ent, out spec, out _)) continue;
                 if (WhoPulls(eid, bid) != Us) continue;
+                // Tied on with a coil while somebody has the reins who may not take them of this animal: the rope comes off the cart again.
+                if (teams.TryGetValue(bid, out var held) && held.DriverUid != null && !Pulls(held, eid) && !DriverHandles(bid, ent)) { (strange ??= new()).Add((r.Id, aEnt, ent)); continue; }
                 // A second rope from the same animal to the same body adds nothing.
                 if (!hitchedEntities.Add(eid)) continue;
                 if (!rebuildBuf.TryGetValue(bid, out var list)) rebuildBuf[bid] = list = new List<TraceLink>(2);
@@ -1168,6 +1184,12 @@ namespace HorizonsHulls
                 if (body == null) continue;
                 var t = GetOrCreateTeam(body);
                 t.Traces.AddRange(links);
+            }
+            if (strange == null) return;
+            foreach (var (rope, endB, animal) in strange)
+            {
+                atlas.TieRope(rope, endB, RopeEnd.Loose());
+                if (sapi.World.NearestPlayer(animal.ServerPos.X, animal.ServerPos.Y, animal.ServerPos.Z) is IServerPlayer { Entity: not null } near && near.Entity.ServerPos.DistanceTo(animal.ServerPos) < 12) Tell(near, "harness-driver");
             }
         }
 
