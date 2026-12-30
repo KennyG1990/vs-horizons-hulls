@@ -546,7 +546,7 @@ namespace HullsRobot
 
                 // On somebody else's land: their own animal in their own harness, and only to a cart that they drove last.
                 var claim = new LandClaim { OwnedByPlayerUid = "somebody-else", LastKnownOwnerName = "somebody-else", ProtectionLevel = 1, Areas = { new Cuboidi(tx - 4, ty - 3, tz - 10, tx + 24, ty + 8, tz + 10) } }; sapi.World.Claims.Add(claim); Joins(7);
-                bool wild = draft.Unharness(owner.Player, theirs) , off = draft.Unharness(owner.Player, mine); sapi.World.Claims.Remove(claim); draft.EquipHarness(owner.Player, null, mine); Drives(owner); sapi.World.Claims.Add(claim);
+                bool wild = draft.Unharness(owner.Player, theirs) , off = draft.Unharness(owner.Player, mine); sapi.World.Claims.Remove(claim); draft.EquipHarness(owner.Player, null, mine); cart.SetTag(DraftSystem.LastDriverTag, owner.Player.PlayerUID); sapi.World.Claims.Add(claim);
                 bool ownCart = Hitches(owner, mine, .5); foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, "somebody-else"); bool sits = Drives(owner), townCart = Hitches(owner, mine, .5);
                 foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, owner.Player.PlayerUID); stranger.Group = 7; bool mate = Hitches(stranger, theirs, 2.5); stranger.Group = 9; sapi.World.Claims.Remove(claim);
                 Check("on somebody else's land they unhitch and hitch their own animal, at a cart of their own or of their group alone, and sitting down does not make it theirs", !wild && off && ownCart && sits && !townCart && mate, $"takes a stranger's harness off {wild}, their own {off}; hitches to the cart they drove last {ownCart}, sat on one of the town {sits}, hitches to it {townCart}, to one that somebody of their group drove last {mate}");
@@ -563,6 +563,13 @@ namespace HullsRobot
                 if (still) Sits(stranger); yield return .3; bool takes = Sits(owner); var ownCoil = Coil(mine, .5); yield return .5; bool ownHangs = Hangs(ownCoil); int ownPulls = Pulling(); var strangeCoil = Coil(theirs, 2.5); yield return .5; bool strangeHangs = Hangs(strangeCoil), ownStays = Hangs(ownCoil) && Pulling() == 1; if (takes) Sits(owner);
                 Check("whoever has the reins drives off with nobody else's animal, hitched by a harness rope or by a coil, and keeps their own", sat && still && !hitchedFor && toldDriver && !coilHangs && pulls == 0 && takes && ownHangs && ownPulls == 1 && !strangeHangs && ownStays,
                     $"a stranger on the empty cart {sat}, still there {still}; the owner hitches their elk {hitchedFor}, told why {toldDriver}; with a coil it hangs {coilHangs}, pulling {pulls}. The owner takes the reins {takes}: their elk on a coil hangs {ownHangs}, pulling {ownPulls}; a stranger's elk hangs {strangeHangs}, their own still pulls {ownStays}");
+
+                // Whoever sits down on somebody's empty cart for a moment has no say over the team that comes before it later.
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .3;
+                string Last() => cart.Tags.GetValueOrDefault(DraftSystem.LastDriverTag); string us = owner.Player.PlayerUID, them = stranger.Player.PlayerUID;
+                cart.SetTag(DraftSystem.LastDriverTag, us); bool rests = Drives(stranger); string rested = Last(); cart.SetTag(DraftSystem.LastDriverTag, null); bool first = Drives(stranger); string nobodys = Last();
+                bool sits1 = Sits(owner); string empty1 = Last(); var after = Coil(mine, .5); yield return .5; string hitched = Last(); if (sits1) Sits(owner);
+                Check("sitting down on an empty cart makes nobody its last driver when it has one, driving a team does", rests && rested == us && first && nobodys == them && sits1 && empty1 == them && hitched == us, $"a stranger rests on it {rests}, last driver is still the owner {rested == us}; nobody's cart: the stranger is {first && nobodys == them}; the owner sits down {sits1}, not yet {empty1 == them}, and is once their elk is hitched {hitched == us}");
 
                 foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
                 atlas.RemoveBody(cart.Id);

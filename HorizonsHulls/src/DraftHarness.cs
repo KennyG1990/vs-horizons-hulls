@@ -332,7 +332,7 @@ namespace HorizonsHulls
         /// <summary>The one question that every mod with animals in harness asks: Func of animal and body, see <see cref="WhoPulls"/>.</summary>
         public const string WhoKey = "atlas.whopulls";
         public const string DraftTag = "horizonshulls.draft";
-        /// <summary>Who readied a cart or took its reins last: one player id. RopeWerks reads it to know who may take an animal off, so name and content stay.</summary>
+        /// <summary>Who readied a cart or drove it last: one player id. Sitting down on an empty cart counts only when it has none yet. RopeWerks reads it to know who may take an animal off, so name and content stay.</summary>
         public const string LastDriverTag = "horizonshulls.lastdriver";
         public const string DraftBrakeTag = "horizonshulls.draftbrake";
         public const string SeatBowTag = "horizonshulls.draftbow";
@@ -802,8 +802,8 @@ namespace HorizonsHulls
             if (!HandlesTeam(by, body.Id)) return;
             foreach (var other in teams.Values) if (other.DriverUid == by.PlayerUID) ReleaseReins(other, by);
             team.DriverUid = by.PlayerUID;
-            // Sitting down on somebody else's land does not make an empty cart theirs, or they would hitch their own elk to it next and drive off.
-            if (team.Traces.Count > 0 || sapi.World.Claims.TestAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use) == EnumWorldAccessResponse.Granted) body.SetTag(LastDriverTag, by.PlayerUID);
+            // Sitting down on somebody else's land does not make an empty cart theirs, or they would hitch their own elk to it next and drive off. Nor does it anywhere when the cart has a last driver already: they would have a say over the team that comes before it later.
+            if (team.Traces.Count > 0 || !body.Tags.ContainsKey(LastDriverTag) && sapi.World.Claims.TestAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use) == EnumWorldAccessResponse.Granted) Drove(team, body);
             team.Driver = by;
             team.DriverWasOnline = sapi.World.PlayerByUid(by.PlayerUID) != null;
             team.SeatCell = cell.Copy();
@@ -811,6 +811,8 @@ namespace HorizonsHulls
             Sound("block/leather", at);
             SendStatus(by, team, body);
         }
+
+        static void Drove(DraftTeam team, ISubGridBody body) { if (team.DriverUid is { } uid && body.Tags.GetValueOrDefault(LastDriverTag) != uid) body.SetTag(LastDriverTag, uid); }
 
         void ClearTeamSimState(DraftTeam team)
         {
@@ -1169,7 +1171,7 @@ namespace HorizonsHulls
                     continue;
                 }
                 t.Traces.Clear();
-                if (rebuildBuf.TryGetValue(bid, out var links)) t.Traces.AddRange(links);
+                if (rebuildBuf.TryGetValue(bid, out var links)) { t.Traces.AddRange(links); Drove(t, body); }          // they had the reins and hitched only then
                 t.HasSeat = body.Tags.ContainsKey(DraftTag) || t.DriverUid != null;
                 if (t.Traces.Count == 0 && !t.HasSeat)
                 {
