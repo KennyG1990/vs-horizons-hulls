@@ -337,7 +337,11 @@ namespace HorizonsHulls
             get
             {
                 double all = 0, middle = 0, screws = 0; int n = 0; if (balloons.Count == 0) foreach (var b in Bags) { all += b.Volume; middle += b.Volume * b.LocalCentre.Y; }
-                foreach (var shaft in Drive.All) foreach (var p in shaft.Propellers) { screws += p.At.Y + .5; n++; }
+                foreach (var shaft in Drive.All)
+                {
+                    foreach (var p in shaft.Propellers) { screws += p.At.Y + .5; n++; }
+                    foreach (var r in shaft.Rotors) if (r.Side.IsHorizontal && !shaft.TailHubs.Contains(r.At)) { screws += r.At.Y + .5; n++; }
+                }
                 if (all < 1 || n == 0) return (.0824, GameMath.RAD2DEG / 9.81 * Moves / Math.Max(1, Mass));
                 double upright = Mass * 9.81 * Math.Max(.5, middle / all - Body.WeightAt.Y), turns = Math.Max(1, Bow.Axis == EnumAxis.X ? Body.Inertia.Z : Body.Inertia.X);
                 return (GameMath.Clamp(upright / turns, .002, .4), GameMath.Clamp(.78 * GameMath.RAD2DEG * Moves * (Body.LocalCenterOfMass.Y - screws / n) / upright, -600, 600));
@@ -769,8 +773,8 @@ namespace HorizonsHulls
                 if (want < 0)
                 {
                     // Only as fast as her burners can still stop her: over the ground, and at the altitude she is to hold. Whoever sinks on purpose comes down the last four blocks at a walk and touches down softly, but never faster than she could stop: past the edge of a hill the ground is far down again.
-                    bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
-                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp(.7 * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want, Trip.Running || Math.Abs(Throttle) > .05 ? PushedKeeps : .3)));
+                    bool lands = Climb != 0 || rise != 0; double keeps = Trip.Running || Math.Abs(Throttle) > .05 ? PushedKeeps : .3, room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
+                    want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp((1 - keeps) * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want, keeps)));
                 }
                 governs = (up, fades, want);
                 double borrowed = Math.Max(0, PushedUp - MadeGood * up * heavy); gives = up * heavy / G;

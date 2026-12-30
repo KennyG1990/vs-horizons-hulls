@@ -636,7 +636,7 @@ namespace HorizonsHulls
                         double now = netBuoyKg * G / Math.Max(1, Body.Moves), errVy = wantVy - vy - now * Math.Abs(now) / (2 * quickens);          // what she will still gain until the pumps have brought her back to even
                         double capLimit = Math.Max(2000.0, BallastCapacity * 0.28);
                         double heaviest = Math.Min(capLimit, Math.Max(500, 4 * Math.Max(PumpsAtBest(depth), PoweredPumpRate(false))));          // going down she takes in no more than her pumps lift out again in four seconds, or she cannot stop
-                        double wantBuoyKg = GameMath.Clamp(errVy * Math.Max(450.0, Body.Mass * 0.055), -heaviest, capLimit);
+                        double wantBuoyKg = GameMath.Clamp(errVy * Math.Max(450.0, Body.Mass * 0.055), vy > 0 && wantVy >= 0 ? -capLimit : -heaviest, capLimit);          // stopping on the way up she may take in more: she is not going down with it
                         double deltaBallastKg = netBuoyKg - wantBuoyKg; // >0 flood IN (heavier), <0 pump OUT (lighter)
 
                         if (Math.Abs(deltaBallastKg) > 15.0)
@@ -657,7 +657,7 @@ namespace HorizonsHulls
                         {
                             subPlaneCmd = double.IsNaN(holdDepth)
                                 ? GameMath.Clamp(Climb * 0.34 + Trim * 0.14, -0.38, 0.38)
-                                : GameMath.Clamp((depth - holdDepth) * 0.16 - vy * 0.14, -0.35, 0.35);
+                                : GameMath.Clamp((stopping ? 0 : (depth - holdDepth) * 0.16) - vy * 0.14, -0.35, 0.35);          // while she stops the depth to hold runs ahead of her: then the planes go against the way she moves and nothing else
                         }
                     }
                     else if (BallastKg > 5.0)

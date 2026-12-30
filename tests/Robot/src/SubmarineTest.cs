@@ -449,7 +449,7 @@ namespace HullsRobot
                 bool holdOk = !double.IsNaN(lockedDepth) && lockedDepth >= 10.0 && maxDepthErr < 1.0 && maxAbsVy < 0.30 && stops < 30 && ranOn < 8 && lockedDepth > letGo;
 
                 // 2d. Submerged Elevator diving planes + underwater rudder steering while moving forward
-                double planePitchUp = 0, planePitchDown = 0, yawTurned = 0;
+                double letGoPlanes = 0, letGoVy = 0, planePitchUp = 0, planePitchDown = 0, yawTurned = 0;
                 int planesLeft = 0;
                 if (sub != null)
                 {
@@ -476,6 +476,8 @@ namespace HullsRobot
                     }
                     planePitchDown = Pitch(sub);
                     planesLeft = sub.WingCount;
+                    // The key is let go while she sinks at speed: the planes go up, against the way she moves. Above zero is up.
+                    sub.Climb = 0; sub.Body.LinearVelocity = new Vec3d(5.0, -.8, 0); Run(.1); letGoPlanes = (double)typeof(Ship).GetField("subPlaneCmd", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(sub); letGoVy = sub.Body.LinearVelocity.Y;
 
                     // Underwater rudder steering
                     sub.Climb = 0;
@@ -491,7 +493,7 @@ namespace HullsRobot
                     sub.SetRudder(0);
                     sub.SetSteam(0);
                 }
-                bool planesOk = planesLeft == 4 && (planePitchUp - planePitchDown) > 2.5;
+                bool planesOk = planesLeft == 4 && (planePitchUp - planePitchDown) > 2.5 && letGoVy < -.3 && letGoPlanes > .03;
                 bool steerOk = yawTurned > 18.0;
 
                 // 2e. Surface cleanly & test 90-deg rotated LayUp persistence
@@ -544,7 +546,7 @@ namespace HullsRobot
 
                 Check("submarine refuses dry land, dives >=10b, holds HeldDepth +-1b for 15s, responds to diving planes & rudder, surfaces, and preserves parts on rotated LayUp",
                     dryRefused && cast2 && flagsOk && surfDepth0 < 4.0 && holdOk && planesOk && steerOk && depthAfterSurface < 3.6 && layUpOk,
-                    $"dryRef={dryRefused}, flags={flagsOk}, surf0={surfDepth0:0.0}m, dived {dived:0.0} s, let go at {letGo:0.0}m with {sub?.Body.Mass / 1000:0}t, ran on {ranOn:0.0}m in {stops:0.0} s, hold={lockedDepth:0.0}m(err={maxDepthErr:0.00}m,vy={maxAbsVy:0.00}), planes=({planesLeft},up={planePitchUp:0.0}d,dn={planePitchDown:0.0}d), yaw={yawTurned:0.0}d, surfEnd={depthAfterSurface:0.0}m, {layUpDiag}");
+                    $"dryRef={dryRefused}, flags={flagsOk}, surf0={surfDepth0:0.0}m, dived {dived:0.0} s, let go at {letGo:0.0}m with {sub?.Body.Mass / 1000:0}t, ran on {ranOn:0.0}m in {stops:0.0} s, hold={lockedDepth:0.0}m(err={maxDepthErr:0.00}m,vy={maxAbsVy:0.00}), planes=({planesLeft},up={planePitchUp:0.0}d,dn={planePitchDown:0.0}d, let go sinking at {-letGoVy:0.00} they stand at {letGoPlanes:0.000}), yaw={yawTurned:0.0}d, surfEnd={depthAfterSurface:0.0}m, {layUpDiag}");
 
                 Clear();
                 foreach (var w in BuildSubOcean(poolCx, poolCz, floorY)) yield return w;

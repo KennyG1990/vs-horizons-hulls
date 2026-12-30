@@ -449,7 +449,7 @@ namespace HorizonsHulls
             if (found.Refused != null) return false;
 
             var winches = found.Blocks.Select(p => ba.GetBlockEntity(p)).OfType<CapstanEntity>().ToList();
-            if (!CastsOff(by, capstan, found.All, out var owner, out bool first)) return false;
+            if (!CastsOff(by, capstan, found.All, out var owner, out bool first) || sapi.ModLoader.GetModSystem<DraftSystem>()?.HandlesTeam(by, found.Blocks) == false) return false;
 
             var bow = ba.GetBlock(found.Helm).Variant["side"];
             BoardingLadder.StowAshoreOnCells(found.Blocks, atlas);

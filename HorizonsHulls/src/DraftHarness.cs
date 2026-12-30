@@ -531,8 +531,8 @@ namespace HorizonsHulls
         /// Asked by whoever takes the reins, and by whoever hitches one more: a stranger's animal in the team would keep its people from the seat.
         /// </summary>
         bool HandlesTeam(IServerPlayer by, Guid bodyId) => HandlesTeam(by, end => end.Tie == RopeTie.Body && end.BodyId == bodyId);
-        /// <summary>The same for a cart that is parked. Whoever readies it counts as its driver, also for RopeWerks, and could untie the animals.</summary>
-        bool HandlesTeam(IServerPlayer by, IEnumerable<BlockPos> parked) { var all = parked.ToHashSet(); return HandlesTeam(by, end => end.Tie == RopeTie.World && end.Cell != null && all.Contains(end.Cell)); }
+        /// <summary>The same for a cart that is parked. Whoever readies it, or casts it off as a ship, counts as its driver, also for RopeWerks, and could untie the animals.</summary>
+        internal bool HandlesTeam(IServerPlayer by, IEnumerable<BlockPos> parked) { var all = parked.ToHashSet(); return HandlesTeam(by, end => end.Tie == RopeTie.World && end.Cell != null && all.Contains(end.Cell)); }
         bool HandlesTeam(IServerPlayer by, System.Func<RopeEnd, bool> there)
         {
             if (by == null) return true;

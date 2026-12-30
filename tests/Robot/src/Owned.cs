@@ -141,6 +141,15 @@ namespace HullsRobot
             if (!joined) ba.SetBlock(0, bridge); bool apart = !joined && yard.CastOff(stranger.Player, own, out both); if (apart) atlas.RemoveBody(both.Body.Id);
             Check("a stranger's boat joined to her with a plank does not take her along, without the plank it is theirs", !joined && apart, $"joined {joined}, apart {apart}"); yield return .1;
 
+            // Somebody's elk stands tied to a boat that is nobody's. Whoever casts her off would have the ship it hangs on.
+            {
+                h.Boat(mid, 7); own = mid.AddCopy(5, 1, 0); var post = mid.AddCopy(3, 0, 0); var elk = SpawnDraftAnimal("game:tameddeer-elk-male-adult", here.X + 20.5, h.Surface + 1, here.Z + .5); var harness = sapi.ModLoader.GetModSystem<DraftSystem>(); harness.EquipHarness(null, null, elk); elk.WatchedAttributes.SetString(DraftSystem.AttrOwner, owner.Player.PlayerUID);
+                var line = atlas.AddRope((sapi.World.GetItem(new AssetLocation("ropewerks:coil-flax")) as RopeWerks.ItemCoil).Spec, RopeEnd.ToEntity(elk.EntityId, new Vec3d(0, .9, 0), 0), RopeEnd.ToWorld(post.ToVec3d().Add(.5, .5, .5), post), 60, 61); bool part = ba.GetBlock(post).Id != 0;
+                stranger.Told.Clear(); bool tookTeam = yard.CastOff(stranger.Player, own, out var withTeam); bool why = stranger.Told.Contains("horizonshulls-team-not-yours"); if (tookTeam) atlas.RemoveBody(withTeam.Body.Id); if (atlas.GetRope(line.Id) != null) atlas.RemoveRope(line.Id);
+                bool untied = !tookTeam && yard.CastOff(stranger.Player, own, out withTeam); if (untied) atlas.RemoveBody(withTeam.Body.Id); elk.Die(EnumDespawnReason.Removed);
+                Check("nobody casts off a hull with somebody else's team before it, without the team it is free", part && !tookTeam && why && untied, $"tied to a part of her {part}, taken {tookTeam}, told why {why}, without the elk {untied}"); yield return .1;
+            }
+
             // A hull that another mod raises as a ship comes without a name on her. Her capstan knows it.
             var may = sapi.ObjectCache.TryGetValue("horizonshulls.mayassemble", out var q2) ? q2 as System.Func<IServerPlayer, IReadOnlyCollection<BlockPos>, bool> : null; if (joined) { h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0); }
             atlas.TryScanBuild(cap, 200, out var hull, out _); bool raiseS = may?.Invoke(stranger.Player, hull) == true, raiseO = may?.Invoke(owner.Player, hull) == true; var facing = Ashore("helm", here).Select(p => ba.GetBlock(p).Variant["side"]).FirstOrDefault(); var bare = atlas.Assemble("raised", hull); bare?.SetTag(Ship.BowTag, facing ?? "east"); Run(1); yield return .1; var raised = bare == null ? null : yard.Get(bare.Id);
