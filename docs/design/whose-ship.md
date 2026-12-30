@@ -26,7 +26,7 @@ On the server, in `api.ObjectCache`. When Horizons & Hulls is not there, there i
 | Put a second capstan on her | every capstan in the hull is asked |
 | Join an own boat to her with planks, or with a rope to her balloon | the same, also in every balloon on a rope. Somebody else's name goes before one's own, and is not wiped out when she is laid up |
 | Make a cart of her with a driver's seat | the seat asks every capstan too, and aboard a cart the capstan still knows its name |
-| Take the planks away from under her capstan | where a hull has no name, a capstan with one within two blocks counts |
+| Take the planks away from under her capstan | a capstan with a name within two blocks counts as well, when it stands on no ship of its own. A ship that lies alongside keeps hers to herself |
 | Take her capstan out | breaking it asks too, ashore and afloat |
 | Take it out while she is open to everybody | it stays shut to them even then |
 | Open her while the owner is away for a month | only the owner's side has the switch |

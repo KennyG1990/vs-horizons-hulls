@@ -50,7 +50,9 @@ namespace HorizonsHulls
         internal ShipOwner Owner { get => Body.Tags.TryGetValue(OwnerTag, out var text) ? ShipOwner.Read(text) : null; set => Body.SetTag(OwnerTag, value?.Write()); }
 
         /// <summary>She lies on the ground with her capstan under water, and either a cabin is full of water or her helm is under as well. A deep boat that has only run aground is dry inside and no wreck, and a submarine lies on the bottom on purpose.</summary>
-        internal bool Wrecked => !Flying && Body.OnGround && Under(capstanAt) && (WorstFloodShare > .5 || !CanDive && Under(helmCell));
+        internal bool Wrecked => !Flying && Body.OnGround && Under(capstanAt) && (WorstFloodShare > .5 || !CanDive && Under(helmCell) && !Dry(helmCell));
+        /// <summary>In a cabin without much water in it.</summary>
+        bool Dry(BlockPos c) { foreach (var room in Body.Cavities) if (!room.IsTank && room.Water < .5 * room.Volume && (room.Contains(c.X, c.Y, c.Z) || room.Contains(c.X, c.Y + 1, c.Z))) return true; return false; }
         bool Under(BlockPos cell) => cell != null && Body.LocalToWorld(new Vec3d(cell.X + .5, cell.Y + 1, cell.Z + .5)).Y < Body.WaterSurfaceY;
         internal Vec3d AnchorAt => anchor?.At;
     }
@@ -100,26 +102,33 @@ namespace HorizonsHulls
         {
             var named = Named(all).OrderBy(c => c.Pos.Equals(capstan) ? 0 : 1).ToList(); first = false; owner = named.FirstOrDefault()?.Owner;
             if (by == null) return true;
-            foreach (var c in named) if (!Owns(by, c.Pos) && !Handles(by, c.Owner)) return false;
+            foreach (var c in named)
+            {
+                if (Owns(by, c.Pos) || May(by, c.Owner)) continue;
+                // Somebody whose own name is in the other capstan has two ships in one hull. "Join their group" would be no help to them.
+                Tell(by, named.Exists(o => Belongs(by, o.Owner)) ? "ship-joined" : "ship-not-yours", Players.NameOf(sapi, c.Owner.Uid)); return false;
+            }
             owner = named.Find(c => !Belongs(by, c.Owner))?.Owner ?? owner; first = owner == null;
             if (first || owner.Uid == by.PlayerUID) owner = ShipOwner.Of(by, owner?.Everybody == true);
             return true;
         }
 
         /// <summary>
-        /// The capstans with a name in them among these blocks. When there is none, those within two blocks of them count as well: whoever takes the planks away from under a capstan has not made the ship nobody's.
-        /// The game keeps a list of such blocks for every chunk, so nothing is searched block by block.
+        /// The capstans with a name in them among these blocks, and those within two blocks of them that stand on no ship of their own: whoever takes the planks away from around a capstan has not made the ship nobody's.
+        /// A ship that lies alongside keeps her capstan to herself. The game keeps a list of such blocks for every chunk, so nothing is searched block by block.
         /// </summary>
         List<CapstanEntity> Named(IReadOnlyCollection<BlockPos> all)
         {
-            const int near = 2; int size = GlobalConstants.ChunkSize; var ba = sapi.World.BlockAccessor; var set = all as HashSet<BlockPos> ?? new HashSet<BlockPos>(all); var (within, beside) = (new List<CapstanEntity>(), new List<CapstanEntity>());
-            if (set.Count == 0) return within;
-            int Low(System.Func<BlockPos, int> of) => (set.Min(of) - near) / size; int High(System.Func<BlockPos, int> of) => (set.Max(of) + near) / size;
-            for (int x = Low(p => p.X); x <= High(p => p.X); x++) for (int y = Math.Max(0, Low(p => p.InternalY)); y <= High(p => p.InternalY); y++) for (int z = Low(p => p.Z); z <= High(p => p.Z); z++)
+            const int near = 2; int size = GlobalConstants.ChunkSize; var ba = sapi.World.BlockAccessor; var set = all as HashSet<BlockPos> ?? new HashSet<BlockPos>(all); var named = new List<CapstanEntity>();
+            if (set.Count == 0) return named;
+            int x0 = int.MaxValue, y0 = x0, z0 = x0, x1 = int.MinValue, y1 = x1, z1 = x1;
+            foreach (var p in set) { int y = p.InternalY; if (p.X < x0) x0 = p.X; if (p.X > x1) x1 = p.X; if (y < y0) y0 = y; if (y > y1) y1 = y; if (p.Z < z0) z0 = p.Z; if (p.Z > z1) z1 = p.Z; }
+            for (int x = (x0 - near) / size; x <= (x1 + near) / size; x++) for (int y = Math.Max(0, y0 - near) / size; y <= (y1 + near) / size; y++) for (int z = (z0 - near) / size; z <= (z1 + near) / size; z++)
                 foreach (var be in ba.GetChunk(x, y, z)?.BlockEntities?.Values.ToArray() ?? Array.Empty<BlockEntity>())
-                    if (be is CapstanEntity { Owner: not null } c) { if (set.Contains(c.Pos)) within.Add(c); else if (Close(c.Pos)) beside.Add(c); }
-            return within.Count > 0 ? within : beside;
+                    if (be is CapstanEntity { Owner: not null } c && (set.Contains(c.Pos) || Close(c.Pos) && CutOff(c.Pos))) named.Add(c);
+            return named;
             bool Close(BlockPos p) { for (int x = -near; x <= near; x++) for (int y = -near; y <= near; y++) for (int z = -near; z <= near; z++) if (set.Contains(p.AddCopy(x, y, z))) return true; return false; }
+            bool CutOff(BlockPos p) => !atlas.TryScanBuild(p, Reach, out var hull, out _) || !hull.Any(h => ba.GetBlock(h) is BlockShipPart { Part: "helm" });
         }
 
         /// <summary>

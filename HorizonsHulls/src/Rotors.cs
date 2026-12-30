@@ -137,7 +137,7 @@ namespace HorizonsHulls
             if (push.Y > .8 && thrust > 0 && m.Below < 2 * s.Radius) { double near = s.Radius / (4 * Math.Max(s.Radius / 2, m.Below)); thrust /= 1 - near * near; }
             load += torque * hand; if (Math.Abs(thrust) > 2 || Math.Abs(torque) > 2)
             {
-                Body.AddForce(push * thrust, hub); Body.AddTorque(ahead * -torque); if (side.IsVertical) Raised += thrust * push.Y / G; else Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z);
+                Body.AddForce(push * thrust, hub); Body.AddTorque(ahead * -torque); if (side.IsVertical) Raised += thrust * push.Y / G; else { PushedUp += thrust * push.Y; Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z); }
                 double stream = through * Math.Abs(through) + 2 * thrust / (rho * s.Area); wash.Add((hub, push * -1, Math.Sign(stream) * Math.Sqrt(Math.Abs(stream)) - through));
             }
             // A ring stands across the wind like a short wall.

@@ -419,8 +419,8 @@ namespace HorizonsHulls
                     break;
                 case "density":
                     // The middle is the air of a standard day at the altitude she really has. To the right it is thinner.
-                    if (!(s.AirDensity > 0)) { say = "-"; break; }
-                    double like = Outlook.DensityAltitude(s.AirDensity), thinner = GameMath.Clamp((like - Altitude) / 200, -.5, .5);
+                    if (!(s.AirDensity > 0) || helm.Body is not { } flies) { say = "-"; break; }
+                    double like = Outlook.DensityAltitude(s.AirDensity, flies.Position.Y, s.KeelAt(flies)), thinner = GameMath.Clamp((like - Altitude) / 200, -.5, .5);
                     Fill(.5 + Math.Min(0, thinner), .5 + Math.Max(0, thinner), brass);
                     say = N(like, "0") + " " + msl;
                     break;

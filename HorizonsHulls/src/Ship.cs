@@ -645,6 +645,13 @@ namespace HorizonsHulls
             return result;
         }
 
+        /// <summary>
+        /// How hard her propellers push her up, in newtons. They hang far below the balloon, so they tip her while they push: ahead her bow goes up, astern it goes down, and both times a part of the push points up.
+        /// It is gone as soon as the engine stops. Whoever has let out hot air for all of it falls then, and few burners cannot make it good any more.
+        /// </summary>
+        internal double PushedUp { get; private set; }
+        const double MadeGood = 3;          // seconds: so much of it she lets out hot air for as the burners put back in this time
+
         double landLook, land = 200;          // how much air there is under her, looked up twice a second while she sinks
 
         /// <summary>
@@ -708,7 +715,7 @@ namespace HorizonsHulls
             else if (Flying)
             {
                 Body.Wake();
-                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag + Tethers(dt);
+                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag + PushedUp + Tethers(dt);
                 if (Math.Abs(vy) > .3) resist += (Math.Abs(drag) / (vy * vy) - resist) * Math.Min(1, 2 * dt);
                 double pull = Math.Max(Mass, MostLift) * G;          // a load on the hook may weigh more than she does herself
                 felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -pull, pull) - felt) * Math.Min(1, dt); lastClimb = vy;
@@ -739,10 +746,11 @@ namespace HorizonsHulls
                     bool lands = Climb != 0 || rise != 0; double room = lands ? Land() : Math.Min(Land() - 1, y - hold + 1);
                     want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp(.7 * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want)));
                 }
+                double borrowed = Math.Max(0, PushedUp - MadeGood * up * heavy); gives = up * heavy / G;
                 double left = Math.Max(.1 * up, up - fades * Math.Max(0, Math.Max(-vy, -want)));          // what the burners add in a second while she sinks
-                double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
+                double now = (known + felt - borrowed) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 double small = Math.Min(.02, 3 * up); if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -small, small);          // never more than the burners give in three seconds
-                double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt) / G;
+                double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt - (PushedUp - borrowed)) / G;
                 degrees = (lift - Lift) / per;
                 bool ground = Body.OnGround || Body.SubmergedBlocks > Math.Min(2, Mass / 2000);          // on water when it carries half of her: a light ship never sinks in two blocks deep
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;
@@ -917,19 +925,24 @@ namespace HorizonsHulls
         /// <summary>Just cast off: the balloons on its ropes are full of warm air already.</summary>
         public void Fill() => (filling, fillFor) = (true, 20);
 
-        /// <summary>The burners give all they have, and she sinks all the same: the air around her has grown too warm or too thin, or she is too heavy. Whoever comes to rest after a descent does not count, since her sinking gets less.</summary>
+        /// <summary>
+        /// The burners give all they have, she sinks all the same, and the air carries no more of her from one moment to the next: it has grown too warm or too thin around her, or she is too heavy.
+        /// Whoever comes to rest after a descent does not count. With few burners that takes long, but she is carried a little better all the time.
+        /// </summary>
         public bool Overcome { get; private set; }
-        /// <summary>It has just begun, and nobody has been told yet.</summary>
+        /// <summary>It has begun, and nobody has been told yet.</summary>
         internal bool OvercomeNews;
-        double strained, eases, sankAt;
+        double strained, began, gives;          // for how long the flame has been full, what the air carried then, and what the burners alone would add to it in a second
         void Strain(double dt)
         {
-            double vy = Body.LinearVelocity.Y;
-            eases += ((vy - sankAt) / Math.Max(1e-3, dt) - eases) * Math.Min(1, dt / 2); sankAt = vy;
-            bool full = Flying && Balloon && !Body.OnGround && Climb >= 0 && Trim >= 0;
-            if (Overcome) { if (!full || Flame < .9 || vy > -.1) (Overcome, strained) = (false, 0); return; }
-            strained = full && Flame > .97 && vy < -.15 && eases < .005 ? strained + dt : 0;
-            if (strained > 4) Overcome = OvercomeNews = true;
+            double vy = Body.LinearVelocity.Y, carries = Lift + Raised + Winged;
+            bool full = Flying && Balloon && !Body.OnGround;
+            if (Overcome) { if (!full || Flame < .9 || vy > -.1) { Overcome = OvercomeNews = false; strained = 0; } return; }
+            if (!full || Flame < .97 || vy > -.15 || strained == 0) { began = carries; strained = full && Flame >= .97 && vy <= -.15 ? dt : 0; return; }
+            if ((strained += dt) < 4) return;
+            // Coming to rest, three tenths of what the burners give are left over at least. In a front there is nothing left.
+            if (carries - began < .1 * gives * strained) Overcome = OvercomeNews = true;
+            strained = 0;
         }
 
         void SetFlying(bool on)
@@ -951,7 +964,7 @@ namespace HorizonsHulls
             var wash = new List<(Vec3d, Vec3d, double)>();
             // In the air a balloon ship swings like a pendulum, so the second half of the steam comes on slowly; winged planes get crisp throttle.
             double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
-            Thrust = Raised = Shakes = 0; Level(dt);
+            Thrust = PushedUp = Raised = Shakes = 0; Level(dt);
             if (IsHelicopter) BeginHeliTick(dt, ba);
             foreach (var shaft in Drive.All)
             {
@@ -994,7 +1007,7 @@ namespace HorizonsHulls
             {
                 Body.AddForce(ahead * thrust, hub);
                 Body.AddTorque(ahead * (-Math.Sign(hand) * torque));                     // whatever turns the air one way is itself pushed the other way
-                Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z);
+                Thrust += thrust * (ahead.X * Forward.X + ahead.Y * Forward.Y + ahead.Z * Forward.Z); PushedUp += thrust * ahead.Y;
                 double push = inflow * Math.Abs(inflow) + 2 * thrust / (rho * Math.PI * D * D / 4), stream = Math.Sign(push) * Math.Sqrt(Math.Abs(push)) - inflow;
                 wash.Add((hub, ahead * -1, stream));
             }

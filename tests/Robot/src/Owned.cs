@@ -163,11 +163,22 @@ namespace HullsRobot
                 Check("a rope from a stranger's boat does not take a laid-up airship along, and without the rope the boat is theirs", !towed && news.Contains(NotYours) && alone2, $"with the rope {towed} with {came} balloons, told {news}; without it {alone2}");
             }
             else Check("the airship is laid up", false, $"cast off {up}, told {string.Join(", ", owner.Told)}, helm {ah}");
-            Clear(); yield return .1; h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0);
+            Clear(); foreach (var p in Ashore("capstan", ac)) ba.SetBlock(0, p); yield return .1; h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0);
 
             // A new capstan knows no name.
             yard.CastOff(owner.Player, cap, out s); Run(2); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First(); ba.SetBlock(0, cap); ba.SetBlock(winch, cap); bool passed = yard.CastOff(stranger.Player, cap, out s); if (passed) Run(2);
             Check("with a new capstan she belongs to whoever casts her off next", passed && Steers(stranger, s) && !Steers(owner, s), $"cast off {passed}, told {string.Join(", ", stranger.Told)}"); Clear(); yield return .1;
+
+            // One's own boat with one's own name in it, right beside a stranger's ship and not joined to her: it stays one's own. Joined to her it does not go, and whoever has two names in one hull reads what to do.
+            s = CastBy(owner, 30, -8); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First(); h.Boat(cap.AddCopy(-5, -1, 6), 7); var near = cap.AddCopy(0, 0, 6);
+            foreach (var (y, z) in new[] { (1, 5), (2, 5), (2, 4), (2, 3), (2, 2) }) ba.SetBlock(h.Id("horizonshulls:planking-oak"), cap.AddCopy(0, y, z));          // an arm of the boat reaches over to within two blocks of her capstan and touches nothing
+            atlas.TryScanBuild(near, 64, out var theirs, out _); int gap = theirs == null ? -1 : theirs.Min(p => Math.Max(Math.Abs(p.X - cap.X), Math.Max(Math.Abs(p.InternalY - cap.InternalY), Math.Abs(p.Z - cap.Z))));
+            stranger.Told.Clear(); bool alongside = theirs?.Contains(cap) == false && yard.CastOff(stranger.Player, near, out s); if (alongside) { Run(1); yard.LayUp(stranger.Player, s); yield return .1; }
+            Check("a stranger's own boat close to her is not taken for a part of her", alongside && gap == 2, $"{gap} blocks between her capstan and the boat, cast off {alongside}, told {string.Join(", ", stranger.Told)}");
+            var links = new List<BlockPos>(); for (int z = 1; z < 6; z++) { var p = cap.AddCopy(0, -1, z); if (ba.GetBlock(p, BlockLayersAccess.Solid).Id == 0) { ba.SetBlock(h.Id("horizonshulls:planking-oak"), p); links.Add(p); } }
+            near = Ashore("capstan", here).First(p => !p.Equals(cap)); owner.Told.Clear(); bool two = yard.CastOff(owner.Player, cap, out _); string says = string.Join(", ", owner.Told); foreach (var p in links) ba.SetBlock(0, p); bool freed = links.Count > 0 && !two && yard.CastOff(owner.Player, cap, out s);
+            Check("the owner of a hull with a stranger's boat joined to it reads what is in the way, and without the planks casts her off", !two && says.Contains("ship-joined") && freed, $"joined with {links.Count} planks {two}, told {says}, apart {freed}");
+            Clear(); foreach (var p in Ashore("capstan", here)) ba.SetBlock(0, p); yield return .1;
 
             // At a quarter turn, and without a name.
             s = CastBy(owner, 60, 8); s.RaiseAnchor(); for (double t = 0; Math.Abs(Diff(90, Heading(s))) > 6 && t < 100; t += .05) { s.Body.AngularVelocity = new Vec3d(0, .1, 0); Run(.05, () => Keep(s)); } s.Body.AngularVelocity = new Vec3d(); Run(4); var there = s.Body.Position.AsBlockPos;

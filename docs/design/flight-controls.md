@@ -20,6 +20,8 @@ Letting go of the helm changes nothing either.
 
 **Why she sinks slowly near the ground.** Burners add lift bit by bit, and it gets warmer further down, so sinking itself takes lift away. A ship with few burners for her size needs up to 90 blocks to stop from 2 blocks a second. The governor works out how far she still goes before she stands: the time the burners need, the lift she loses on the way down, and the drag that no longer holds her up when she is slow. It never lets her sink faster than fits into the air below any part of her. There is also a speed past which sinking takes away more lift than her burners add, and then nothing stops her. With one burner under 36,000 blocks of hot air that is 0.4 blocks a second. Three tenths of what the burners give stay in reserve for it, so she sinks at 0.3 there. The last four blocks she comes down at half a block a second at most. Let go of the key before that and she stops above the ground. While she holds an altitude the governor also learns a small correction. It forgets that when a key is pressed, for with slow burners it stays wrong for minutes after a climb. At the end of a voyage the same counts for the altitude she is bound for. More burners make her come down faster.
 
+**Why she does not trust the push of her engine.** The engine hangs far below the balloon. While it pushes it tips her, ahead her bow goes up, astern it goes down, and both times a part of the push points up. The governor lets out hot air for that only as far as the burners put it back within three seconds. For all of it, the lift would be missing as soon as the engine stops, and a large balloon with few burners never made that good again.
+
 ## Holds
 
 | Hold | Works with | Cannot when |

@@ -434,6 +434,7 @@
  "wind-abeam": "from the side",
  "helm-ashore": "Launch the ship at the capstan first.",
  "helm-taken": "Someone else has the helm.",
+ "ship-joined": "A second capstan in this hull belongs to {0}. Take the planks or ropes between the two ships away.",
  "ship-not-yours": "This ship belongs to {0}. Join their group, or let them open her to everybody.",
  "ship-yours": "This ship is yours now, and your group's. Look her over to open her to everybody.",
  "steersman-from-helm": "The steersman takes its orders from the helm.",

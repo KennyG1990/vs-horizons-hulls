@@ -19,24 +19,32 @@ namespace HorizonsHulls
             return (low + high) / 2;
         }
 
+        /// <summary>The same for a ship whose air is known at her middle, which is far up in the balloon, as an altitude of her keel. That is the one the altimeter shows.</summary>
+        public static double DensityAltitude(double density, double middle, double keel) => density > 0 ? DensityAltitude(density) - (middle - keel) : 0;
+
         /// <summary>From here on a change is more than the time of day makes: she flies into other air.</summary>
         public const double Fast = 3;
         const double Every = 1, Back = 20;
         readonly Queue<(double At, double Celsius)> seen = new();
-        double last = double.NegativeInfinity;
+        const double Follows = 4;          // seconds: the air around a body changes only as fast as Atlas Core lets it
+        double last = double.NegativeInfinity, asked, followed = double.NaN;
 
         /// <summary>How many degrees a minute it gets warmer, seen over the last twenty seconds. Less than nothing: colder.</summary>
         public double PerMinute { get; private set; }
 
-        public void Forget() { seen.Clear(); PerMinute = 0; last = double.NegativeInfinity; }
+        public void Forget() { seen.Clear(); PerMinute = 0; last = double.NegativeInfinity; followed = double.NaN; }
 
-        /// <summary>It is colder higher up, so a climb alone would look like colder weather. What her altitude makes is taken out before.</summary>
+        /// <summary>
+        /// It is colder higher up, so a climb alone would look like colder weather. What her altitude makes is taken out before, and it follows her as slowly as the air around her does.
+        /// Otherwise the beginning of every climb would look like a front.
+        /// </summary>
         public void Read(double seconds, double celsius, double altitude)
         {
             if (seconds < last || seconds - last > 5) Forget();
+            followed = double.IsNaN(followed) ? altitude : followed + (altitude - followed) * (1 - Math.Exp(-(seconds - asked) / Follows)); asked = seconds;
             if (seconds - last < Every) return;
             last = seconds;
-            seen.Enqueue((seconds, celsius + Air.Cooler * altitude));
+            seen.Enqueue((seconds, celsius + Air.Cooler * followed));
             while (seen.Peek().At < seconds - Back) seen.Dequeue();
             if (seen.Count < 6) { PerMinute = 0; return; }
             double n = seen.Count, t = 0, c = 0, tt = 0, tc = 0;

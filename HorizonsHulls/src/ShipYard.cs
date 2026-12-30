@@ -1071,7 +1071,7 @@ namespace HorizonsHulls
             {
                 if (ship.AnchorDragging)
                     NotifyAnchorDrag(ship, nowMs, sapi.World.AllOnlinePlayers.OfType<IServerPlayer>());
-                if (ship.OvercomeNews) { ship.OvercomeNews = false; if (ship.Helmsman == null) Warn(ship, "alarm-lift-danger"); }
+                if (ship.OvercomeNews && ship.Helmsman == null) { ship.OvercomeNews = false; Warn(ship, "alarm-lift-danger"); }          // whoever steers reads it at the helm. When they walk away, everybody aboard does
                 if (ship.Helmsman == null) continue;
                 if (sapi.World.PlayerByUid(ship.Helmsman) is not IServerPlayer p || p.Entity == null || atlas.GetBody(ship.Body.Id) == null) { LetGo(ship); continue; }
                 if (Away(p, ship, ship.Helm) > 4 || !p.Entity.Alive) LetGo(ship); else SendStatus(p, ship);
@@ -1098,7 +1098,7 @@ namespace HorizonsHulls
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius,
                 // Without a bell nothing rings, but whoever stands at the helm still reads that the burners cannot hold her.
-                AlarmLevel = ship.Overcome ? Math.Max((int)AlarmLevel.Danger, (int)ship.Alarm.Level) : (int)ship.Alarm.Level, AlarmText = ship.Overcome && ship.Alarm.Level == AlarmLevel.None ? Lang.GetL(p.LanguageCode ?? "en", "horizonshulls:alarm-lift-danger") : ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
+                AlarmLevel = ship.Overcome ? Math.Max((int)AlarmLevel.Danger, (int)ship.Alarm.Level) : (int)ship.Alarm.Level, AlarmText = ship.Overcome && ship.Alarm.Level != AlarmLevel.Danger ? Lang.GetL(p.LanguageCode ?? "en", "horizonshulls:alarm-lift-danger") : ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
                 HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom,
                 HasWings = ship.HasWings, HasFlaps = ship.HasFlaps, Flaps = (float)ship.Flaps,
                 CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f,
