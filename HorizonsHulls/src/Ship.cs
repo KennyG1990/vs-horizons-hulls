@@ -307,7 +307,7 @@ namespace HorizonsHulls
         /// <summary>How much warmer than the air around the burners can keep the balloon.</summary>
         public double Warmer => Bags.Count == 0 ? 0 : BurnerPower * burners.Count / Math.Max(1, Bags.Sum(b => b.LossPerDegree));
         public double Celsius => Bags.Count == 0 ? Body.OutsideCelsius : Bags.Max(b => double.IsNaN(b.Celsius) ? 0 : b.Celsius);
-        Vec3d AllDrag { get { var d = Body.Drag; foreach (var b in balloons) d = d + b.Drag; return d; } }
+        internal Vec3d AllDrag { get { var d = Body.Drag; foreach (var b in balloons) d = d + b.Drag; return d; } }
         public double Drag { get { var f = Forward; var d = AllDrag; return -(d.X * f.X + d.Y * f.Y + d.Z * f.Z) + WingDrag; } }
         public double ShaftSpeed => shafts.Count == 0 ? 0 : shafts.Values.Max(s => Math.Abs(s.Speed));
         /// <summary>Angular speed (rad/s) at a specific block face driven by this ship's mechanical shafts, or 0 if not coupled to a spinning shaft.</summary>

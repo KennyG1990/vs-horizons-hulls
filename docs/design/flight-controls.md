@@ -25,12 +25,12 @@ Letting go of the helm changes nothing either.
 | **Altitude**, above the sea (MSL) | Burner and vent | The ship is too heavy or the air too thin |
 | **Heading** | Rudder | No air flows past the rudder, or the wind is stronger |
 | **Speed** | Steam valve | The engine has no more to give |
-| **Place** | Turns the bow into the wind and runs the propeller against it. The wind carries her off while she turns, from some headings by 50 to 150 blocks, and she takes some minutes to come back. With [tilting fans](balloons-and-fans.md) the ship can face any way. | The wind is faster than the ship |
+| **Place** | Turns the bow into the wind and runs the propeller against it. The wind carries her off while she turns, by 30 to 50 blocks in a light wind and up to 110 in a fresh one, and she is back within a few blocks after three to four minutes. With [tilting fans](balloons-and-fans.md) the ship can face any way. | The wind is faster than the ship |
 
 - A hold only moves the valves and the rudder that you could move yourself. It never moves the ship. When the forces are not there it keeps trying, and its lamp turns orange. The [alarm](alarm.md) will say so aloud.
 - Touching a control takes it back and ends only that hold, with a bell.
 - Holds stay on when you leave the helm, and after saving and loading.
-- To stay over a spot in wind the ship first has to turn into it. While it does, it drifts off (5 to 20 blocks in a breeze, 20 to 40 in half a gale) and is back within about a minute.
+- To stay over a spot in wind the ship first has to turn into it, and it drifts off meanwhile. A ship this heavy and this smooth keeps moving for minutes, so the clockwork does not steer for a speed. It adds up which way she has to be pushed: towards the place, against her drift and against what the air does to her. There it lays the bow, and leans far over the wind when she is far to the side. While she lies across the wind the propellers run hard, because the rudder works only in their stream. Over the place only the wind is left, and the bow points into it. The numbers come from [tools/station.py](../../tools/station.py), and what she pushes too little or too much on her own she learns within minutes.
 - In light air it turns on the spot, ahead and astern by turns, as captains do in a harbour, and then holds on with 2 to 6 percent of steam. The numbers for that come from [tools/hover.py](../../tools/hover.py), a small copy of the ship's sideways motion.
 - For staying over a spot there is also the anchor, on up to 32 blocks of rope.
 

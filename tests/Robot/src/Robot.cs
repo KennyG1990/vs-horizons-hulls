@@ -257,7 +257,7 @@ namespace HullsRobot
             }
             Blow(null); Clear();
         }
-        /// <summary>Not on the standard list, because it does not pass yet: the wind carries her along while she comes round into it, and she takes longer than four minutes to come back.</summary>
+        /// <summary>The wind carries her along while she comes round into it. After four minutes she has to be back, whichever way she lay.</summary>
         IEnumerable<double> HoverHeadings()
         {
             Clear(); Calm(); var s = Flyer(45, h.Surface, 0); Up(s, 16); yield return .05;

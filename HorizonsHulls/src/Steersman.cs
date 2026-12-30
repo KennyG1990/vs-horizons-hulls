@@ -33,7 +33,7 @@ namespace HorizonsHulls
             if (what != Holds.Place) return;
             Heading = Speed = null;
             Place = ship.Body.Position.Clone();
-            Begin(); valve = 0; sideTrim = 0; adrift = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = fetching = turning = astern = false;
         }
         void Begin() { helm = 0; offCourse = 0; }
 
@@ -65,7 +65,7 @@ namespace HorizonsHulls
         /// <summary>Resets internal station-keeping integrators before a voyage hands terminal approach to <see cref="DriveTo"/>.</summary>
         internal void ResetDrive()
         {
-            Begin(); valve = 0; sideTrim = 0; adrift = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = fetching = turning = astern = false;
         }
 
         /// <summary>Uses the steersman's proven wind-crabbed / still-air station-keeping controller to bring the ship smoothly onto <paramref name="target"/> without mutating player holds.</summary>
@@ -135,9 +135,7 @@ namespace HorizonsHulls
         }
 
         /// <summary>
-        /// A ship over one spot in the wind flies forwards through the air as fast as the wind blows against it, leaning gently to cancel lateral drift.
-        /// In moderate/strong wind (>= 2.1 m/s) it uses steady bow/stern wash while turning into the wind so it comes round quickly without drifting downwind.
-        /// In light breeze (1.0..2.1 m/s) it pivots on the spot with gentle alternating wash so it does not blast off station (#35).
+        /// Keeps the ship over one spot. In a wind she leans on it with her bow into it, see <see cref="InWind"/>. In still air there is nothing to lean on.
         /// </summary>
         void StayOver(double dt, bool voyage = false)
         {
@@ -179,40 +177,7 @@ namespace HorizonsHulls
             if (windy != wasWindy) { turning = fetching = astern = false; valve = 0; }
             if (!windy) { InStillAir(dx, dz, far, v, wind, dt, voyage); return; }
 
-            double ux = wind.X / blows, uz = wind.Z / blows;
-            double down = dx * ux + dz * uz, falls = v.X * ux + v.Z * uz, side = dz * ux - dx * uz, slides = v.Z * ux - v.X * uz;
-            double quick = GameMath.Clamp(.6 * Math.Sqrt(ship.TurnPower), .008, .04);
-            double back = quick * side * (1 + Math.Min(2, Math.Abs(side) / 15));
-            double maxLean = voyage ? .55 : .35;
-            double lean = GameMath.Clamp((back + 2.2 * slides) / blows, -maxLean, maxLean);
-            double lx = -ux * Math.Cos(lean) + uz * Math.Sin(lean), lz = -uz * Math.Cos(lean) - ux * Math.Sin(lean);
-            double intoHead = Math.Atan2(uz, -ux), wantHead = Math.Atan2(-lz, lx);
-            double offWind = Ship.Wrap(intoHead - ship.Bearing), offWant = Ship.Wrap(wantHead - ship.Bearing);
-
-            bool wasTurning = turning;
-            // Light breeze (< 2.1 m/s, hysteresis to 2.3 while turning): on-spot alternating wash pivot prevents wide downwind swing and runaway blast while requiring offWant > 0.35 so crab+gusts never falsely trip it.
-            turning = blows < (turning ? 2.3 : 2.1) && (turning ? Math.Abs(offWind) > .22 : (Math.Abs(offWind) > .42 && Math.Abs(offWant) > .35));
-            if (turning)
-            {
-                Steer(intoHead, dt);
-                double bow = ship.Bearing, fx = Math.Cos(bow), fz = -Math.Sin(bow), goes = v.X * fx + v.Z * fz;
-                double wantAlong = GameMath.Clamp(-.06 * (dx * fx + dz * fz), -.6, .6);
-                // In a near-direct tailwind (> 126 deg off wind), favor forward prop wash over the rudder to turn out of the dead zone quickly; otherwise stay tight on station.
-                bool tail = Math.Abs(offWind) > 2.2;
-                if (!wasTurning) astern = tail ? goes > wantAlong + .35 : ((wind.X * fx + wind.Z * fz) > 0 || goes > wantAlong);
-                else astern = tail ? (goes > wantAlong + .35 || (goes >= wantAlong - .05 && astern)) : (goes > wantAlong + .10 || (goes >= wantAlong - .10 && astern));
-                double wash = GameMath.Clamp(.20 + .22 * Math.Abs(offWind), .24, .40);
-                Thrust((astern ? -wash : wash) * ship.MostThrust, dt);
-                return;
-            }
-            if (wasTurning) valve = ship.MostThrust > 1 ? GameMath.Clamp(ship.Thrust / ship.MostThrust, 0, .25) : 0;
-
-            double off = Steer(wantHead, dt);
-            double go = Math.Max(0, blows * Math.Cos(lean) + 3 * (falls + GameMath.Clamp(.035 * down, -2, 2)));
-            bool stern = blows >= 2.1 && Math.Cos(off) < -.1;
-            double turnNeed = GameMath.Clamp((Math.Abs(off) - .42) / .45, 0, 1);
-            double least = blows >= 2.1 && turnNeed > 0 ? (stern ? -.3 : .3) * turnNeed * ship.MostThrust : 0;
-            Push(stern ? -go : go * Math.Max(0, Math.Cos(off)), dt, least);
+            InWind(dx, dz, far, blows, v, wind, dt);
         }
 
         /// <summary>
