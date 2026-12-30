@@ -125,6 +125,12 @@ namespace HorizonsHulls
         }
 
         /// <summary>Tells everybody aboard how the voyage ended.</summary>
+        /// <summary>To everybody aboard, when nobody stands at the helm to read it.</summary>
+        void Warn(Ship ship, string key)
+        {
+            foreach (var p in sapi.World.AllOnlinePlayers) if (p is IServerPlayer { Entity: not null } sp && atlas.Aboard(sp.Entity)?.Id == ship.Body.Id) Tell(sp, key);
+        }
+
         void Announce(Ship ship, (string Key, Goal Goal) news)
         {
             foreach (var p in sapi.World.AllOnlinePlayers)

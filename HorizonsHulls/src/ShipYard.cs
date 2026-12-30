@@ -1069,6 +1069,7 @@ namespace HorizonsHulls
             {
                 if (ship.AnchorDragging)
                     NotifyAnchorDrag(ship, nowMs, sapi.World.AllOnlinePlayers.OfType<IServerPlayer>());
+                if (ship.OvercomeNews) { ship.OvercomeNews = false; if (ship.Helmsman == null) Warn(ship, "alarm-lift-danger"); }
                 if (ship.Helmsman == null) continue;
                 if (sapi.World.PlayerByUid(ship.Helmsman) is not IServerPlayer p || p.Entity == null || atlas.GetBody(ship.Body.Id) == null) { LetGo(ship); continue; }
                 if (Away(p, ship, ship.Helm) > 4 || !p.Entity.Alive) LetGo(ship); else SendStatus(p, ship);
@@ -1094,12 +1095,13 @@ namespace HorizonsHulls
                 Anchored = ship.Anchored, Rudder = (float)ship.Steer, On = ship.Man.On | (!double.IsNaN(ship.HeldHeight) || !double.IsNaN(ship.HeldDepth) ? Holds.Height : 0), Failing = ship.Man.Failing | (ship.TooHeavy ? Holds.Height : 0),
                 HeldHeight = (float)ship.HeldHeight, HeldHeading = ship.Man.Heading is { } hd ? (float)GameMath.Mod(90 - hd * GameMath.RAD2DEG, 360) : float.NaN, HeldSpeed = (float)(ship.Man.Speed ?? double.NaN),
                 Trim = (float)ship.Trim, HasSteersman = ship.HasSteersman, HasBoard = ship.HasBoard, NeedsCelsius = (float)ship.NeedsCelsius, WindX = (float)ship.Body.Wind.X, WindZ = (float)ship.Body.Wind.Z, Bow = ship.Bow.Code, Keel = (float)ship.Low, Outside = (float)ship.Body.OutsideCelsius,
-                AlarmLevel = (int)ship.Alarm.Level, AlarmText = ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
+                // Without a bell nothing rings, but whoever stands at the helm still reads that the burners cannot hold her.
+                AlarmLevel = ship.Overcome ? Math.Max((int)AlarmLevel.Danger, (int)ship.Alarm.Level) : (int)ship.Alarm.Level, AlarmText = ship.Overcome && ship.Alarm.Level == AlarmLevel.None ? Lang.GetL(p.LanguageCode ?? "en", "horizonshulls:alarm-lift-danger") : ship.Alarm.Format(p.LanguageCode ?? "en"), AlarmSilenced = ship.Alarm.Silenced,
                 HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom,
                 HasWings = ship.HasWings, HasFlaps = ship.HasFlaps, Flaps = (float)ship.Flaps,
                 CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f,
                 IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning,
-                Voyaging = ship.Trip.Running, VoyageTo = ship.Trip.Running ? Called(p, ship.Trip.Goal) : null, VoyageLeft = (float)ship.Trip.Left
+                Voyaging = ship.Trip.Running, VoyageTo = ship.Trip.Running ? Called(p, ship.Trip.Goal) : null, VoyageLeft = (float)ship.Trip.Left, AirDensity = (float)ship.Body.AirDensity
             }, p);
         }
 

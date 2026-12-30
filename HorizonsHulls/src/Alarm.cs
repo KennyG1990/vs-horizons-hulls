@@ -551,7 +551,7 @@ namespace HorizonsHulls
             bool overweight = ship.TooHeavy || (ship.MostLift + ship.MostRaised) < ship.Mass * 0.995;
             if (overweight) heavyFor += dt; else heavyFor = 0;
             bool fullEffort = ship.Balloon ? ship.Flame > 0.90 : ship.Raise > 0.90;
-            if (overweight && vy < -0.5 && fullEffort)
+            if (ship.Overcome || overweight && vy < -0.5 && fullEffort)
                 consider(AlarmLevel.Danger, AlarmCause.Lift, 0.9, 0, ship.Balloon ? "alarm-lift-danger" : "alarm-lift-danger-rotors");
             else if (heavyFor >= 1.5)
                 consider(AlarmLevel.Caution, AlarmCause.Lift, 0.6, 0, "alarm-lift-caution");

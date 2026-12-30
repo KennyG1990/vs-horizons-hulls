@@ -469,6 +469,7 @@ namespace HorizonsHulls
             }
             Rudder += GameMath.Clamp(Steer * RudderMost - Rudder, -1.1 * dt, 1.1 * dt);
             Heat(dt, api.World.BlockAccessor);
+            Strain(dt);
             var wash = Engines(dt, api.World.BlockAccessor);
             bool resting = Body.IsSleeping && Row == 0 && !Back && Throttle == 0;
             if (!resting)
@@ -915,6 +916,21 @@ namespace HorizonsHulls
         bool filling; int fillFor;
         /// <summary>Just cast off: the balloons on its ropes are full of warm air already.</summary>
         public void Fill() => (filling, fillFor) = (true, 20);
+
+        /// <summary>The burners give all they have, and she sinks all the same: the air around her has grown too warm or too thin, or she is too heavy. Whoever comes to rest after a descent does not count, since her sinking gets less.</summary>
+        public bool Overcome { get; private set; }
+        /// <summary>It has just begun, and nobody has been told yet.</summary>
+        internal bool OvercomeNews;
+        double strained, eases, sankAt;
+        void Strain(double dt)
+        {
+            double vy = Body.LinearVelocity.Y;
+            eases += ((vy - sankAt) / Math.Max(1e-3, dt) - eases) * Math.Min(1, dt / 2); sankAt = vy;
+            bool full = Flying && Balloon && !Body.OnGround && Climb >= 0 && Trim >= 0;
+            if (Overcome) { if (!full || Flame < .9 || vy > -.1) (Overcome, strained) = (false, 0); return; }
+            strained = full && Flame > .97 && vy < -.15 && eases < .005 ? strained + dt : 0;
+            if (strained > 4) Overcome = OvercomeNews = true;
+        }
 
         void SetFlying(bool on)
         {

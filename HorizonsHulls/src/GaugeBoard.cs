@@ -65,7 +65,7 @@ namespace HorizonsHulls
         int Columns => small ? 2 : 3;
         double Wide => Columns * Size + (Columns - 1) * Gap;
         double DialsHigh => Math.Ceiling(Shown.Length / (double)Columns) * (Head + Size + 4);
-        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? (helm.Status.CanDive ? new[] { "rudder", "steam", "ballast", "air" } : new[] { "rudder", "steam" }) : helm.Status.IsHelicopter ? new[] { "rpm", "torque", "rotors", "lift" } : !helm.Status.HasBalloon ? (helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "rotors", "lift" } : new[] { "rudder", "steam", "lift" }) : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift" } : new[] { "rudder", "steam", "heat", "lift" };
+        string[] Wanted => small ? Array.Empty<string>() : !helm.Status.CanFly ? (helm.Status.CanDive ? new[] { "rudder", "steam", "ballast", "air" } : new[] { "rudder", "steam" }) : helm.Status.IsHelicopter ? new[] { "rpm", "torque", "rotors", "lift", "density" } : !helm.Status.HasBalloon ? (helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "rotors", "lift", "density" } : new[] { "rudder", "steam", "lift", "density" }) : helm.Status.MostRotors > 0 ? new[] { "rudder", "steam", "heat", "rotors", "lift", "outside", "density" } : new[] { "rudder", "steam", "heat", "lift", "outside", "density" };
         /// <summary>The bars it was laid out with. The game may draw it anew at any time, for another interface size, and by then the ship may be another one.</summary>
         string[] Rows = Array.Empty<string>(); int rows => Rows.Length;
         const double WindSize = 58;
@@ -133,10 +133,10 @@ namespace HorizonsHulls
                 Write(HelmClient.L("dial-" + Rows[i]), 0, y + 11, 11.5, GuiStyle.DialogDefaultTextColor, 0);
                 c.SetSourceRGBA(0, 0, 0, .55); c.Rectangle(BarLeft, y + 3, BarWide, 9); c.Fill();
                 c.SetSourceRGBA(1, .93, .78, .18); c.Rectangle(BarLeft + .5, y + 3.5, BarWide - 1, 8); c.LineWidth = 1; c.Stroke();
-                double[] marks = Rows[i] == "rudder" ? new[] { 0, 1 / 7.0, 2 / 7.0, 3 / 7.0, .5, 4 / 7.0, 5 / 7.0, 6 / 7.0, 1 } : Rows[i] == "steam" ? new[] { 0, 1 / 3.0, 2 / 3.0, 1 } : Array.Empty<double>();
+                double[] marks = Rows[i] is "outside" or "density" ? new[] { .5 } : Rows[i] == "rudder" ? new[] { 0, 1 / 7.0, 2 / 7.0, 3 / 7.0, .5, 4 / 7.0, 5 / 7.0, 6 / 7.0, 1 } : Rows[i] == "steam" ? new[] { 0, 1 / 3.0, 2 / 3.0, 1 } : Array.Empty<double>();
                 foreach (double k in marks)
                 {
-                    bool main = Rows[i] == "rudder" ? k == .5 : k == 1 / 3.0;
+                    bool main = Rows[i] == "steam" ? k == 1 / 3.0 : k == .5;
                     c.SetSourceRGBA(.93, .86, .72, main ? .9 : .35); c.Rectangle(BarLeft + k * (BarWide - 1), y + (main ? 2 : 5), 1, main ? 11 : 5); c.Fill();
                 }
             }
@@ -220,10 +220,11 @@ namespace HorizonsHulls
         }
         static string N(double v, string f) { string s = v.ToString(f, GlobalConstants.DefaultCultureInfo); return s.Trim('0', '.', '-', '+') == "" ? s.TrimStart('-', '+') : s; }
 
-        string shipUnits, msl, aglName, points, per, degrees, tons; string[] winds;
+        string shipUnits, msl, aglName, points, per, degrees, tons, perMinute; string[] winds;
         void Units()
         {
             (shipUnits, msl, aglName, per, degrees, tons) = (HelmClient.L("unit-ground"), HelmClient.L("unit-msl"), HelmClient.L("unit-agl"), HelmClient.L("unit-speed"), "°", " t");
+            perMinute = HelmClient.L("unit-per-minute");
             points = HelmClient.L("compass-points"); winds = points.Split(' ');
         }
 
@@ -409,6 +410,19 @@ namespace HorizonsHulls
                     Fill(0, GameMath.Clamp(s.Lift / top, 0, 1), !wingOnly && s.MostLift < s.Weight ? bad : brass);
                     Mark(s.Weight / top, false);
                     say = N(s.Lift, "0.0") + " / " + N(s.Weight, "0.0") + tons;
+                    break;
+                case "outside":
+                    // The middle is steady weather. To the right it gets warmer, and warm air around her carries less.
+                    double change = helm.Outlook.PerMinute, turns = GameMath.Clamp(change / 40, -.5, .5);
+                    Fill(.5 + Math.Min(0, turns), .5 + Math.Max(0, turns), change >= Outlook.Fast ? warm : brass);
+                    say = N(s.Outside, "0") + degrees + " " + N(change, "+0;-0;0") + perMinute;
+                    break;
+                case "density":
+                    // The middle is the air of a standard day at the altitude she really has. To the right it is thinner.
+                    if (!(s.AirDensity > 0)) { say = "-"; break; }
+                    double like = Outlook.DensityAltitude(s.AirDensity), thinner = GameMath.Clamp((like - Altitude) / 200, -.5, .5);
+                    Fill(.5 + Math.Min(0, thinner), .5 + Math.Max(0, thinner), brass);
+                    say = N(like, "0") + " " + msl;
                     break;
                 case "ballast":
                     Fill(0, GameMath.Clamp(s.BallastShare, 0, 1), s.HullStrain >= 0.75 ? bad : brass);
