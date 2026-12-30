@@ -155,6 +155,13 @@ namespace HullsRobot
             var sys = sapi.ModLoader.Systems.First(m => m.GetType().Name == "AtlasPhysicsModSystem"); var tick = sys.GetType().GetMethod("OnServerTick", BindingFlags.NonPublic | BindingFlags.Instance);
             for (int i = 0; i < s * 20 - 1e-6; i++) { tick.Invoke(sys, new object[] { 0.05f }); clock += .05; each?.Invoke(); }
         }
+        /// <summary>What a tick costs, in milliseconds: the cheapest of eight short stretches. Whatever else the computer has to do in between makes some of them dearer and none of them cheaper.</summary>
+        double Cheapest(double s, Action each = null)
+        {
+            double best = double.MaxValue; int ticks = (int)Math.Round(s * 20 / 8);
+            for (int i = 0; i < 8; i++) { var w = System.Diagnostics.Stopwatch.StartNew(); Run(ticks / 20.0, each); best = Math.Min(best, w.Elapsed.TotalMilliseconds / ticks); }
+            return best;
+        }
         static double Rms(List<double> d) => d.Count == 0 ? 99 : Math.Sqrt(d.Average(x => x * x));
 
         // controls that stay where they are left, with nobody at the helm

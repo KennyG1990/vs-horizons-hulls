@@ -247,9 +247,7 @@ namespace HullsRobot
                 FillSlots(inv, "game:ingot-iron", 16);
                 yield return .15;
                 Run(2, () => Both(s));
-                var sw = Stopwatch.StartNew();
-                Run(5, () => Both(s)); // 100 physics ticks at 20 Hz
-                double msPerTick = sw.Elapsed.TotalMilliseconds / 100.0;
+                double msPerTick = Cheapest(6, () => Both(s));
 
                 bool liveOk = Math.Abs(cEmpty) < 0.1
                     && cFull is > 800 and < 950

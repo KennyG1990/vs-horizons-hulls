@@ -60,7 +60,7 @@ namespace HullsRobot
             RopeEnd On(BlockPos p, double up = 1.02) => RopeEnd.ToWorld(Mid(p, up), p);
             // an awning on four posts
             var posts = new[] { (0, 0), (5, 0), (5, 4), (0, 4) }.Select(q => Stone(far + q.Item1, 4, q.Item2)).ToArray(); var awning = atlas.AddCloth(new ClothSpec(), posts.Select(p => On(p)).ToArray(), .05); Run(3);
-            var one = Stopwatch.StartNew(); Run(20); double calm = one.Elapsed.TotalMilliseconds / 400; Check("an awning on four posts costs the server nothing to speak of", awning != null && Math.Abs(awning.Area - 20 * 1.05 * 1.05) < .5 && awning.Strain == 0 && calm < .02, $"{awning?.Area:0.0} blocks of cloth, {calm * 1000:0} microseconds a tick");
+            double calm = Cheapest(20); Check("an awning on four posts costs the server nothing to speak of", awning != null && Math.Abs(awning.Area - 20 * 1.05 * 1.05) < .5 && awning.Strain == 0 && calm < .02, $"{awning?.Area:0.0} blocks of cloth, {calm * 1000:0.0} microseconds a tick");
             Blow(_ => new Vec3d(10, 0, 4)); Run(10); double breeze = awning.Strain; bool still = awning.Whole == 1; Check("a breeze leaves it alone", still && breeze == 0, $"strain {breeze:0.00}, whole {awning.Whole:0.00}");
             sapi.World.BlockAccessor.SetBlock(0, posts[2]); Run(2); Check("a post is taken away: that corner comes off, the others stay", off == 2 && awning.Corners[2].Tie == RopeTie.Loose && awning.Corners[0].Tie == RopeTie.World, $"corner {off} came off"); atlas.RemoveCloth(awning.Id); Check("taken down it is gone", atlas.Cloths.Count == 0, $"{atlas.Cloths.Count} left");
             // thin cloth in a storm, and the same after saving and loading

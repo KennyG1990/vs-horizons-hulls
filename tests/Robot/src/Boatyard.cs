@@ -77,7 +77,7 @@ namespace HullsRobot
             { var b = Skiff(30, 0, 20, 9, 4, 1); foreach (var t in Carved()) yield return t; int n = b.BlockCount; var sw = Stopwatch.StartNew(); b.SetBlock(5, 1, 4, Pine); var m = ((SubGridBody)b).Map; double ms = sw.Elapsed.TotalMilliseconds; Run(10); Check("a large hull of worked boards is no burden", ms < 60 && Bilge(b) < .001, $"{n} worked blocks, a change costs {ms:0.0} ms, a step {Time(b):0.000} ms, {Tell(b)}"); Unmake(b); }
             Clear(); yield return .1;
         }
-        double Time(ISubGridBody b) { var sw = Stopwatch.StartNew(); Run(5); return sw.Elapsed.TotalMilliseconds / 200; }
+        double Time(ISubGridBody b) => Cheapest(6) / 2;          // two steps in a tick
         void Unmake(ISubGridBody b) { atlas.RemoveBody(b.Id); }
     }
 }
