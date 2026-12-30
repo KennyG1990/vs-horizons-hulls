@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using AtlasCore.Api;
+using HorizonsHulls;
+using HorizonsHulls.Overview;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+
+namespace HullsRobot
+{
+    /// <summary>
+    /// own: whose ship it is, and who may handle her (#82). Her owner, a friend from the same group, a stranger, and the owner of a harbour try everything that works her.
+    /// The switch in the overview is found by its name, so that this runs against an older version as well and fails there.
+    /// </summary>
+    public sealed partial class Robot
+    {
+        const string NotYours = "horizonshulls-ship-not-yours";
+
+        /// <summary>The game knows this player by name, and that they were here so many days ago.</summary>
+        void Known(Somebody who, double daysAgo = 0)
+        {
+            var record = (IServerPlayerData)sapi.PlayerData.GetType().GetMethod("GetOrCreateServerPlayerData").Invoke(sapi.PlayerData, new object[] { who.Player.PlayerUID, who.Player.PlayerUID });
+            var at = DateTime.UtcNow.AddDays(-daysAgo); record.LastJoinDate = at.ToShortDateString() + " " + at.ToShortTimeString();          // the way the game writes it
+        }
+
+        BlockPos Named(Ship s, string code) => s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:" + code));
+
+        /// <summary>Stands before a part aboard and clicks it. False: told that the ship is somebody else's.</summary>
+        bool Works(Somebody who, Ship s, string code, bool sneak = false)
+        {
+            who.Told.Clear(); who.Words.Clear(); var c = Named(s, code); who.Body.Pos.SetPos(s.Body.LocalToWorld(new Vec3d(c.X + .5, c.Y + .2, c.Z + .5)));
+            yard.Use(who.Player, s, c, sneak); return !who.Told.Contains(NotYours);
+        }
+
+        /// <summary>Takes the helm and lets go again. False: somebody else's ship.</summary>
+        bool Steers(Somebody who, Ship s) { s.Helmsman = null; bool may = Works(who, s, "helm"), has = s.Helmsman == who.Player.PlayerUID; if (has) Works(who, s, "helm"); return may && has; }
+
+        /// <summary>What the game asks before a player's break counts. True: the block would break.</summary>
+        bool Breaks(Somebody who, BlockPos at)
+        {
+            who.Told.Clear(); float drops = 1; var so = EnumHandling.PassThrough; var sel = new BlockSelection { Position = at, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, .5, .5), Block = sapi.World.BlockAccessor.GetBlock(at) };
+            ((Vintagestory.Server.ServerMain)sapi.World).EventManager.TriggerBreakBlock(who.Player, sel, ref drops, ref so); return so == EnumHandling.PassThrough;
+        }
+
+        List<BlockPos> Ashore(string code, BlockPos near, int far = 14)
+        {
+            var all = new List<BlockPos>(); sapi.World.BlockAccessor.WalkBlocks(near.AddCopy(-far, -6, -far), near.AddCopy(far, 8, far), (b, x, y, z) => { if (b.Code?.ToString().StartsWith("horizonshulls:" + code) == true) all.Add(new BlockPos(x, y, z, 0)); }); return all;
+        }
+
+        /// <summary>The switch in the overview of a ship.</summary>
+        void ForEverybody(Somebody who, Ship s, bool all)
+        {
+            var ask = new OverviewAsk { Ship = s.Body.Id.ToString("N") }; typeof(OverviewAsk).GetField("Everybody")?.SetValue(ask, all); who.Told.Clear(); who.Body.Pos.SetPos(s.Body.LocalToWorld(new Vec3d(.5, 1.2, .5)));
+            typeof(OverviewYard).GetMethod("Answer", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(sapi.ModLoader.GetModSystem<OverviewYard>(), new object[] { who.Player, ask });
+        }
+
+        (Somebody Owner, Somebody Friend, Somebody Stranger, Somebody Master) Company()
+        {
+            var all = (Owner: Person("ship-owner", 990301), Friend: Person("ship-friend", 990302), Stranger: Person("ship-stranger", 990303), Master: Person("harbour-owner", 990304));
+            (all.Owner.Group, all.Friend.Group, all.Stranger.Group, all.Master.Group) = (7, 7, 9, 11); return all;
+        }
+
+        /// <summary>A boat of blocks, cast off by somebody. She lies at anchor.</summary>
+        Ship CastBy(Somebody who, int x, int z) { h.Boat(At(x, z), 7); yard.CastOff(who?.Player, At(x, z).AddCopy(5, 1, 0), out var s); if (s != null) Run(3); return s; }
+
+        IEnumerable<double> WhoseShip()
+        {
+            Clear(); Room(); Calm(); var ba = sapi.World.BlockAccessor; var (owner, friend, stranger, master) = Company(); int winch = h.Id("horizonshulls:capstan"); string yours = Lang.Get("horizonshulls:ship-yours"); var here = At(35, -8); yield return .2;
+
+            // The line in the chat: once for each ship, and never for somebody who has always been alone.
+            var records = ((Vintagestory.Server.PlayerDataManager)sapi.PlayerData).PlayerDataByUid; var before = records.ToList(); records.Clear(); Known(owner);
+            var s = CastBy(owner, 30, -8); int alone = owner.Heard.Count(yours.Equals); Clear();
+            foreach (var (uid, r) in before) records[uid] = r; foreach (var p in new[] { owner, friend, stranger, master }) Known(p);
+            s = CastBy(owner, 30, -8); int first = owner.Heard.Count(yours.Equals);
+            if (s == null) { Check("a boat is cast off by a player", false, $"told {string.Join(", ", owner.Told)}"); yield break; }
+            yard.LayUp(owner.Player, s); yield return .1; var cap = Ashore("capstan", here).First(); yard.CastOff(owner.Player, cap, out s); Run(3); int second = owner.Heard.Count(yours.Equals);
+            Check("whoever casts a ship off first is told that she is theirs, once, and not where nobody else has ever played", alone == 0 && first == 1 && second == 1, $"alone {alone} times, among others {first}, after casting off again {second}");
+            yield return .1;
+
+            // Everything that works her, and everything that does not.
+            var c = Named(s, "capstan"); string[] asks = { "revgear-east", "slinghook", "ballastpump-east", "wingroot-east-left", "pulley-small-east" }, open = { "alarmbell-north", "receiver-north", "instruments-north", "hatch-closed", "boardingladder-north" }; int k = 0;
+            foreach (var code in asks.Concat(open)) { if (sapi.World.GetBlock(new AssetLocation("horizonshulls:" + code)) == null) Check($"{code} is a block", false, $"no such code"); else s.Body.SetBlock(c.X - 1 - k / 3, c.Y, c.Z - 1 + k % 3, "horizonshulls:" + code); k++; }
+            Run(1); yield return .1; var wrong = new List<string>(); string sails = s.Body.GetBlockCode(Named(s, "sail").X, Named(s, "sail").Y, Named(s, "sail").Z);
+            foreach (var code in asks.Append("sail").Append("capstan")) if (Works(stranger, s, code, code.StartsWith("pulley"))) wrong.Add(code + " obeys a stranger");
+            string words = stranger.Words.FirstOrDefault() ?? "nothing"; if (Steers(stranger, s)) wrong.Add("the helm obeys a stranger"); if (Works(stranger, s, "capstan", true)) wrong.Add("a stranger lays her up");
+            foreach (var code in open) if (!Works(stranger, s, code)) wrong.Add(code + " is closed to a stranger"); if (!Works(stranger, s, "helm", true)) wrong.Add("a stranger cannot look her over");
+            Check("a stranger is refused at everything that works her, and at nothing else", wrong.Count == 0 && s.Anchored && s.Body.GetBlockCode(Named(s, "sail").X, Named(s, "sail").Y, Named(s, "sail").Z) == sails && s.Helmsman == null, $"{(wrong.Count == 0 ? "as it should be" : string.Join(", ", wrong))}; at anchor {s.Anchored}, {sails}");
+            Check("the stranger reads whose ship she is", words.Contains("ship-owner"), $"'{words}'");
+            wrong.Clear(); foreach (var who in new[] { owner, friend }) { foreach (var code in asks.Append("sail").Append("capstan").Append("capstan")) if (!Works(who, s, code, code.StartsWith("pulley"))) wrong.Add($"{code} refuses the {who.Player.PlayerUID}"); if (!Steers(who, s)) wrong.Add($"the helm refuses the {who.Player.PlayerUID}"); }
+            stranger.Mode = EnumGameMode.Creative; if (!Steers(stranger, s)) wrong.Add("the helm refuses creative mode"); stranger.Mode = EnumGameMode.Survival;
+            Check("the owner, a friend of the group and creative mode work everything", wrong.Count == 0, $"{(wrong.Count == 0 ? "as it should be" : string.Join(", ", wrong))}");
+
+            // Groups are the ones of the day the owner last had the helm.
+            owner.Group = 9; bool stale = Steers(stranger, s); Steers(owner, s); bool fresh = Steers(stranger, s), left = Steers(friend, s); owner.Group = 7; Steers(owner, s);
+            Check("the groups are written down again when the owner takes the helm", !stale && fresh && !left && !Steers(stranger, s), $"before that {stale}, the new group {fresh}, the old one {left}");
+
+            // Afloat nobody takes the capstan out either.
+            var live = atlas.LivePos(s.Body.Id, c.X, c.Y, c.Z); bool afloatS = Breaks(stranger, live), afloatF = Breaks(friend, live), plank = Breaks(stranger, atlas.LivePos(s.Body.Id, c.X, c.Y - 1, c.Z));
+            Check("a stranger does not break the capstan of a ship afloat, but may break her planks", !afloatS && afloatF && plank, $"capstan by a stranger {afloatS}, by a friend {afloatF}, a plank by a stranger {plank}");
+
+            // Open to everybody and closed again.
+            ForEverybody(stranger, s, true); bool cheeky = Steers(stranger, s); ForEverybody(owner, s, true); bool opened = Steers(stranger, s); yield return .7;          // the server takes one answer in half a second
+            ForEverybody(stranger, s, false); s.Helmsman = null; Works(stranger, s, "helm"); bool still = s.Helmsman == stranger.Player.PlayerUID, robbed = Breaks(stranger, live); ForEverybody(owner, s, false); bool gone = s.Helmsman == null, shut = !Steers(stranger, s);
+            Check("opened to everybody a stranger steers her but does not take her capstan out, closed again they are off the helm", !cheeky && opened && still && !robbed && gone && shut, $"open, her capstan breaks for a stranger {robbed}; a stranger opens her {cheeky}, the owner does {opened}, a stranger closes her {!still}, the owner does: off the helm {gone}, refused {shut}");
+
+            // A month away.
+            Known(owner, 29); bool lately = Steers(stranger, s); Known(owner, 31); bool away = Steers(stranger, s); yield return .7; ForEverybody(stranger, s, true); Known(owner); bool back = Steers(stranger, s);
+            Check("anybody works her when her owner has not been here for a month, and nobody keeps her open for later", !lately && away && !back, $"away 29 days {lately}, 31 days {away}, owner back {back}");
+            Clear(); yield return .1;
+
+            // Laid up the name is in the capstan.
+            s = CastBy(owner, 30, -8); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First();
+            bool Takes(Somebody who, BlockPos at) { bool off = yard.CastOff(who.Player, at, out var x); if (!off) return false; Run(2); yard.LayUp(null, x); return true; }
+            bool stolen = Takes(stranger, cap); cap = Ashore("capstan", here).First(); bool tornS = Breaks(stranger, cap), tornO = Breaks(owner, cap);
+            var other = cap.AddCopy(-2, 0, 1); ba.SetBlock(winch, other); bool round = Takes(stranger, other); foreach (var x in Ashore("capstan", here).Skip(1)) ba.SetBlock(0, x); cap = Ashore("capstan", here).First();
+            Check("laid up, a stranger neither casts her off, nor from a second capstan, nor breaks hers", !stolen && !round && !tornS && tornO, $"cast off {stolen}, from a second one {round}, breaks it {tornS}, the owner may {tornO}");
+            var mid = cap.AddCopy(-5, -1, 6); h.Boat(mid, 7); var bridge = mid.AddCopy(0, 0, -3); ba.SetBlock(h.Id("horizonshulls:planking-oak"), bridge); var own = mid.AddCopy(5, 1, 0); bool joined = yard.CastOff(stranger.Player, own, out var both); if (joined) atlas.RemoveBody(both.Body.Id);
+            if (!joined) ba.SetBlock(0, bridge); bool apart = !joined && yard.CastOff(stranger.Player, own, out both); if (apart) atlas.RemoveBody(both.Body.Id);
+            Check("a stranger's boat joined to her with a plank does not take her along, without the plank it is theirs", !joined && apart, $"joined {joined}, apart {apart}"); yield return .1;
+
+            // A new capstan knows no name.
+            if (joined) { h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0); }
+            ba.SetBlock(0, cap); ba.SetBlock(winch, cap); bool passed = yard.CastOff(stranger.Player, cap, out s); if (passed) Run(2);
+            Check("with a new capstan she belongs to whoever casts her off next", passed && Steers(stranger, s) && !Steers(owner, s), $"cast off {passed}, told {string.Join(", ", stranger.Told)}"); Clear(); yield return .1;
+
+            // At a quarter turn, and without a name.
+            s = CastBy(owner, 60, 8); s.RaiseAnchor(); for (double t = 0; Math.Abs(Diff(90, Heading(s))) > 6 && t < 100; t += .05) { s.Body.AngularVelocity = new Vec3d(0, .1, 0); Run(.05, () => Keep(s)); } s.Body.AngularVelocity = new Vec3d(); Run(4); var there = s.Body.Position.AsBlockPos;
+            bool laid = yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", there).FirstOrDefault(); string faces = Ashore("helm", there).Select(p => ba.GetBlock(p).Variant["side"]).FirstOrDefault(); bool turned = laid && cap != null && Takes(stranger, cap);
+            Check("the name outlasts laying up at a quarter turn", laid && cap != null && faces is not (null or "east") && !turned, $"laid up {laid}, the helm faces {faces}, a stranger casts her off {turned}");
+            Clear(); yield return .1; s = CastBy(null, 30, -8); bool nobodys = Steers(stranger, s) && Works(stranger, s, "sail"); yard.LayUp(null, s); yield return .1; cap = Ashore("capstan", here).First(); bool free = Breaks(stranger, cap), taken = yard.CastOff(stranger.Player, cap, out s); if (taken) Run(2);
+            Check("a ship without a name works for everybody, until somebody casts her off again", nobodys && free && taken && !Steers(owner, s) && Steers(stranger, s), $"without a name {nobodys}, her capstan breaks {free}, cast off {taken}"); Clear(); yield return .1;
+        }
+
+        /// <summary>ownh: her owner is away, and she lies in somebody's claimed harbour.</summary>
+        IEnumerable<double> InSomebodysHarbour()
+        {
+            Clear(); Room(); Calm(); var ba = sapi.World.BlockAccessor; var (owner, _, stranger, master) = Company(); foreach (var p in new[] { owner, stranger, master }) Known(p); var here = At(35, -8); yield return .2;
+            var s = CastBy(owner, 30, -8); var claim = new LandClaim { OwnedByPlayerUid = master.Player.PlayerUID, LastKnownOwnerName = "harbour-owner", ProtectionLevel = 1, Areas = { new Cuboidi(here.X - 20, here.Y - 6, here.Z - 12, here.X + 12, here.Y + 14, here.Z + 12) } }; sapi.World.Claims.Add(claim);
+            bool strange = Works(stranger, s, "capstan"), held = s.Anchored, weighs = Works(master, s, "capstan") && !s.Anchored, steers = Steers(master, s), sails = Works(master, s, "sail"), laid = Works(master, s, "capstan", true) || atlas.GetBody(s.Body.Id) == null;
+            Check("in a claimed harbour its owner weighs the anchor of a strange ship, but does not steer her, set her sails or lay her up", !strange && held && weighs && !steers && !sails && !laid, $"another stranger works the capstan {strange}; the owner of the harbour weighs the anchor {weighs}, steers {steers}, sets sails {sails}, lays her up {laid}");
+            if (atlas.GetBody(s.Body.Id) == null) { Clear(); sapi.World.Claims.Remove(claim); yield break; }
+
+            // Laid up there: she can be cast off to be towed out, and stays her owner's.
+            Run(2); yard.LayUp(null, s); yield return .1; var cap = Ashore("capstan", here).First(); bool torn = Breaks(master, cap), off = yard.CastOff(master.Player, cap, out s); if (off) Run(3);
+            Check("they cast her off when she is laid up there, and she stays her owner's", !torn && off && !Steers(master, s) && Steers(owner, s), $"break her capstan {torn}, cast off {off}"); if (!off) { Clear(); sapi.World.Claims.Remove(claim); yield break; }
+
+            // The same ship on the bottom, under a load of stone.
+            int deck = Named(s, "capstan").Y - 1; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == deck).ToList()) if (s.Body.GetBlockCode(p.X, p.Y + 1, p.Z) == null) s.Body.SetBlock(p.X, p.Y + 1, p.Z, "game:rock-granite");
+            s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(3); double under = h.Surface + 1 - s.Body.LocalToWorld(Named(s, "capstan").ToVec3d().Add(.5, 1, .5)).Y;
+            bool strangeUp = Works(stranger, s, "capstan", true), drowned = Steers(master, s), up = Works(master, s, "capstan", true) && atlas.GetBody(s.Body.Id) == null; yield return .1;
+            Check("sunk on the bottom of their harbour they lay her up, and still do not steer her", under > 0 && !strangeUp && !drowned && up, $"her capstan is {under:0.0} under water, lies on the ground {s.Body.OnGround}; a stranger lays her up {strangeUp}, the owner of the harbour steers {drowned}, lays her up {up}");
+            var wreck = s.Body.Position.AsBlockPos; cap = Ashore("capstan", wreck).FirstOrDefault(); var helm = Ashore("helm", wreck).FirstOrDefault(); bool whole = cap != null && Breaks(master, cap); if (helm != null) ba.SetBlock(0, helm); bool rest = cap != null && Breaks(master, cap), foreign = cap != null && Breaks(stranger, cap);
+            Check("they clear the wreck away: her capstan comes out once her helm is gone, for them alone", cap != null && helm != null && !whole && rest && !foreign, $"with her helm {whole}, without {rest}, a stranger {foreign}");
+            sapi.World.Claims.Remove(claim); Clear(); yield return .1;
+        }
+
+        /// <summary>ownv: the owner leaves the game at the helm, and the steersman sails on.</summary>
+        IEnumerable<double> OwnerLeaves()
+        {
+            Clear(); Room(); Calm(); var (owner, _, stranger, _) = Company(); Known(owner); Known(stranger); yield return .2;
+            var c = new BlockPos(h.O.X + 45, h.Surface, h.O.Z, 0); h.Airship(c, 1, 0, false); yard.CastOff(owner.Player, c.AddCopy(6, 1, 0), out var s); if (s == null) { Check("the owner casts an airship off", false, $"told {string.Join(", ", owner.Told)}"); yield break; }
+            s.RaiseAnchor(); Warm(s, .97); Up(s, 22); var go = yard.GoThere(s.Body.Id, s.Body.Position.AddCopy(60, 0, 0), 0); bool has = Works(owner, s, "helm") && s.Helmsman == owner.Player.PlayerUID; yield return 1;
+            Check("the owner leaves at the helm: she is let go, and the steersman sails on", has && s.Helmsman == null && s.Trip.Running && !Works(stranger, s, "helm"), $"set out {string.Join(" ", go)}, had the helm {has}, helmsman now '{s.Helmsman}', on her voyage {s.Trip.Running}"); Clear(); yield return .1;
+        }
+
+        IEnumerable<double> BeforeOwnerRestart()
+        {
+            Clear(); Room(); Calm(); var (owner, friend, stranger, _) = Company(); foreach (var p in new[] { owner, friend, stranger }) Known(p); yield return .2;
+            var laid = CastBy(owner, 30, 8); yard.LayUp(owner.Player, laid); var s = CastBy(owner, 30, -8); yield return .5; sapi.WorldManager.SaveGame.StoreData("hulls.ownr", System.Text.Encoding.UTF8.GetBytes(s.Body.Id.ToString("N"))); Log($"saved, helm refuses a stranger {!Steers(stranger, s)}");
+        }
+        IEnumerable<double> AfterOwnerRestart()
+        {
+            Calm(); yield return 1; var (owner, friend, stranger, _) = Company(); var raw = sapi.WorldManager.SaveGame.GetData("hulls.ownr"); var s = raw == null ? null : yard.Get(Guid.ParseExact(System.Text.Encoding.UTF8.GetString(raw), "N")); var cap = Ashore("capstan", At(35, 8)).FirstOrDefault();
+            if (s == null || cap == null) { Check("the two ships are there after a restart", false, $"afloat {s != null}, laid up {cap != null}"); yield break; }
+            bool strange = Steers(stranger, s), mate = Steers(friend, s), hers = Steers(owner, s), stolen = yard.CastOff(stranger.Player, cap, out _), again = !stolen && yard.CastOff(friend.Player, cap, out _);
+            Check("after a restart a ship afloat and one laid up still know whose they are", !strange && mate && hers && !stolen && again, $"afloat: stranger {strange}, friend {mate}, owner {hers}; laid up: cast off by a stranger {stolen}, by a friend {again}"); Clear(); yield return .1;
+        }
+    }
+}

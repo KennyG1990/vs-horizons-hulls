@@ -35,11 +35,12 @@ namespace HullsRobot
             IPlayerInventoryManager IPlayer.InventoryManager => bag;
             IWorldPlayerData IPlayer.WorldData => world;
             PlayerGroupMembership[] IPlayer.Groups => who.Group == 0 ? Array.Empty<PlayerGroupMembership>() : new[] { new PlayerGroupMembership { GroupUid = who.Group, GroupName = "group " + who.Group } };
-            void IServerPlayer.SendIngameError(string code, string message, params object[] with) => who.Told.Add(code);
+            void IServerPlayer.SendIngameError(string code, string message, params object[] with) { who.Told.Add(code); if (message != null) who.Words.Add(message); }
+            void IServerPlayer.SendMessage(int group, string message, EnumChatType type, string data) => who.Heard.Add(message);
         }
         sealed class Somebody
         {
-            public IServerPlayer Player; public EntityPlayer Body; public InventoryGeneric Bar; public readonly List<string> Told = new(); public int Group;
+            public IServerPlayer Player; public EntityPlayer Body; public InventoryGeneric Bar; public readonly List<string> Told = new(), Words = new(), Heard = new(); public int Group; public EnumGameMode Mode = EnumGameMode.Survival;
             public ItemSlot Slot => Bar[0];
             public double Coil => Bar.Where(s => s.Itemstack?.Collectible is ItemCoil && ItemCoil.RopeOf(s.Itemstack) == null).Sum(s => ItemCoil.LengthOf(s.Itemstack));
         }
@@ -48,7 +49,7 @@ namespace HullsRobot
             var p = new Somebody { Body = new EntityPlayer { EntityId = id, World = sapi.World }, Bar = new InventoryGeneric(4, "hotbar-" + name, sapi) };
             var bag = Pretend.Of<IPlayerInventoryManager>(("get_ActiveHotbarSlot", _ => p.Bar[0]), ("get_OffhandHotbarSlot", _ => p.Bar[1]), ("GetOwnInventory", a => (string)a[0] == GlobalConstants.hotBarInvClassName ? p.Bar : null),
                 ("TryGiveItemstack", a => { var s = p.Bar.FirstOrDefault(x => x.Empty); if (s != null) s.Itemstack = (ItemStack)a[0]; return s != null; }));
-            var world = Pretend.Of<IWorldPlayerData>(("get_CurrentGameMode", _ => EnumGameMode.Survival), ("get_PickingRange", _ => 4.5f));
+            var world = Pretend.Of<IWorldPlayerData>(("get_CurrentGameMode", _ => p.Mode), ("get_PickingRange", _ => 4.5f));
             var role = Pretend.Of<IPlayerRole>(("get_PrivilegeLevel", _ => 0));
             p.Player = new Guest(p, name, bag, world, role);
             return p;

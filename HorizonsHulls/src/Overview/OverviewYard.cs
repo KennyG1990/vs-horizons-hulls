@@ -20,7 +20,7 @@ namespace HorizonsHulls.Overview
         const long Keep = 120000;
 
         ICoreServerAPI sapi; IAtlasPhysicsApi atlas; ShipYard yard; IServerNetworkChannel net;
-        readonly Dictionary<string, long> asked = new(), askedBuild = new(), askedPlaces = new();          // each kind of question by itself, or a refresh would swallow a click
+        readonly Dictionary<string, long> asked = new(), askedBuild = new(), askedPlaces = new(), askedOwner = new();          // each kind of question by itself, or a refresh would swallow a click
         readonly Dictionary<string, (Gather.Build Build, long At)> builds = new();
         /// <summary>What the last answer cost the game's own thread, in milliseconds.</summary>
         public double Cost { get; private set; }
@@ -34,7 +34,7 @@ namespace HorizonsHulls.Overview
             sapi = api; atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null; yard = api.ModLoader.GetModSystem<ShipYard>(); net = api.Network.GetChannel(Channel);
             if (atlas == null) return;
             net.SetMessageHandler<OverviewAsk>(Answer);
-            api.Event.PlayerDisconnect += p => { asked.Remove(p.PlayerUID); askedBuild.Remove(p.PlayerUID); askedPlaces.Remove(p.PlayerUID); builds.Remove(p.PlayerUID); };
+            api.Event.PlayerDisconnect += p => { asked.Remove(p.PlayerUID); askedBuild.Remove(p.PlayerUID); askedPlaces.Remove(p.PlayerUID); askedOwner.Remove(p.PlayerUID); builds.Remove(p.PlayerUID); };
         }
 
         /// <summary>Whether this player may have another answer yet. Whoever asks more often gets none.</summary>
@@ -55,8 +55,9 @@ namespace HorizonsHulls.Overview
             long now = sapi.World.ElapsedMilliseconds;
             if (Guid.TryParse(m.Ship ?? "", out var id))
             {
-                if (!Due(m.Piece > 0 ? askedPlaces : asked, by.PlayerUID, now, ShipEvery)) return;
+                if (!Due(m.Everybody != null ? askedOwner : m.Piece > 0 ? askedPlaces : asked, by.PlayerUID, now, ShipEvery)) return;
                 if (yard.Get(id) is not { } ship || !Near(by, ship)) { net.SendPacket(new OverviewReport { Gone = true, Ship = m.Ship }, by); return; }
+                if (m.Everybody is { } all) yard.OpenToEverybody(by, ship, all);
                 if (m.Piece > 0) net.SendPacket(Places(Weigh(ship), m), by); else Send(by, ship, m.Open);
                 return;
             }
@@ -71,7 +72,7 @@ namespace HorizonsHulls.Overview
             return p.X > f.Low.X - more && p.X < f.High.X + more && p.Y > f.Low.Y - more && p.Y < f.High.Y + more && p.Z > f.Low.Z - more && p.Z < f.High.Z + more;
         }
 
-        void Send(IServerPlayer by, Ship ship, bool open) { var r = Report(ship); r.Open = open; net.SendPacket(r, by); }
+        void Send(IServerPlayer by, Ship ship, bool open) { var r = Report(ship); r.Open = open; (r.Owner, r.Everybody, r.Switches) = yard.OwnerFor(by, ship); net.SendPacket(r, by); }
 
         void Survey(IServerPlayer by, BlockPos part)
         {

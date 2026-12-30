@@ -20,6 +20,8 @@ namespace HorizonsHulls.Overview
         [ProtoMember(5)] public bool Open;
         /// <summary>It was closed: nothing has to be remembered any longer.</summary>
         [ProtoMember(6)] public bool Closed;
+        /// <summary>The switch that opens her to everybody, or closes her again. Nothing: it was not touched.</summary>
+        [ProtoMember(7)] public bool? Everybody;
     }
 
     [ProtoContract]
@@ -96,6 +98,10 @@ namespace HorizonsHulls.Overview
         /// <summary>Detected helicopter archetype (0 = None, 1 = SingleRotor, 2 = TandemChinook, 3 = Coaxial, 4 = MultiRotor) and net yaw torque imbalance [0..1].</summary>
         [ProtoMember(57)] public int HeliLayout;
         [ProtoMember(58)] public float HeliTorqueImbalance;
+        /// <summary>Whose ship she is. Null: nobody's, or still blocks. Then whether she is open to everybody, and whether the reader may change that.</summary>
+        [ProtoMember(59)] public string Owner;
+        [ProtoMember(60)] public bool Everybody;
+        [ProtoMember(61)] public bool Switches;
 
         public float Weighs => Empty + Cargo + Load;
         public double CargoAtCell(int x, int y, int z)

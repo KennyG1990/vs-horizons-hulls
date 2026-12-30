@@ -9,7 +9,7 @@ using Vintagestory.API.MathTools;
 namespace HorizonsHulls
 {
     /// <summary>
-    /// What a ship that is laid up does not lose: the wear of her planks and the holes in them. Her capstan keeps it, since it is the one block she cannot be cast off without.
+    /// What a ship that is laid up does not lose: the wear of her planks, the holes in them, and whose she is. Her capstan keeps it, since it is the one block she cannot be cast off without.
     /// A hole is gone when the block that has it is broken and another one put there.
     /// </summary>
     public sealed class CapstanEntity : BlockEntity, IRotatable
@@ -22,8 +22,9 @@ namespace HorizonsHulls
         internal bool Any => wear > 0 || holes.Count > 0;
         internal double Wear => wear;
         internal IReadOnlyList<(Vec3d At, double Area)> Holes => holes;
+        internal ShipOwner Owner { get; private set; }
 
-        internal void Keep(double wear, IEnumerable<(Vec3d At, double Area)> holes) { this.wear = wear; this.holes = holes.ToList(); Enlist(); MarkDirty(); }
+        internal void Keep(double wear, IEnumerable<(Vec3d At, double Area)> holes, ShipOwner owner) { this.wear = wear; this.holes = holes.ToList(); Owner = owner; Enlist(); MarkDirty(); }
 
         void Enlist() { Holed.Remove(this); if (Api?.Side == EnumAppSide.Server && holes.Count > 0) Holed.Add(this); }
 
@@ -70,12 +71,13 @@ namespace HorizonsHulls
             base.ToTreeAttributes(tree);
             if (wear > 0) tree.SetDouble("wear", wear);
             if (holes.Count > 0) tree.SetString("holes", Write(holes));
+            if (Owner != null) tree.SetString("owner", Owner.Write());
         }
 
         public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor world)
         {
             base.FromTreeAttributes(tree, world);
-            wear = GameMath.Clamp(tree.GetDouble("wear"), 0, 1); holes = Read(tree.GetString("holes"));
+            wear = GameMath.Clamp(tree.GetDouble("wear"), 0, 1); holes = Read(tree.GetString("holes")); Owner = ShipOwner.Read(tree.GetString("owner"));
             Enlist();
         }
     }

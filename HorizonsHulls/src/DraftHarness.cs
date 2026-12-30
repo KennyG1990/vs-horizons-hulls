@@ -479,7 +479,7 @@ namespace HorizonsHulls
 
         /// <summary>Whose animal it is, as the game itself keeps it for elks and other mounts. Nothing for animals that nobody can own.</summary>
         static string Master(Entity animal) => animal.WatchedAttributes.GetTreeAttribute("ownedby")?.GetString("uid");
-        string NameOf(string uid) => sapi.PlayerData?.GetPlayerDataByUid(uid)?.LastKnownPlayername ?? "?";
+        string NameOf(string uid) => Players.NameOf(sapi, uid);
         bool Friends(IServerPlayer by, string uid)
         {
             var mine = BeaconRegistry.GroupsOf(by); if (mine.Count == 0) return false;
@@ -500,8 +500,7 @@ namespace HorizonsHulls
             return false;
         }
 
-        /// <summary>The game writes down when somebody joins, by the real calendar. Of somebody it knows nothing about, nobody can say that they are gone.</summary>
-        bool LongAway(string uid) => !sapi.World.AllOnlinePlayers.Any(p => p.PlayerUID == uid) && DateTime.TryParse(sapi.PlayerData?.GetPlayerDataByUid(uid)?.LastJoinDate, out var last) && (DateTime.UtcNow - last).TotalDays > AwayDays;
+        bool LongAway(string uid) => Players.LongAway(sapi, uid);
 
         public bool Unharness(IServerPlayer by, Entity target)
         {

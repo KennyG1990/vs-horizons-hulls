@@ -62,6 +62,7 @@ def go(part, port):
     if part == "btkr": once(data, port, env, ["/robot btkrb"], "[robot] DONE", 80, out)
     if part == "wngr": once(data, port, env, ["/robot wngrb"], "[robot] DONE", 80, out)
     if part == "subr": once(data, port, env, ["/robot subrb"], "[robot] DONE", 80, out)
+    if part == "ownr": once(data, port, env, ["/robot ownrb"], "[robot] DONE", 80, out)
     if part == "dftr": once(data, port, env, ["/robot dftrb"], "[robot] DONE", 80, out)
     if part == "cgor": once(data, port, env, ["/robot cgorb"], "[robot] DONE", 80, out)
     if part == "dstr": once(data, port, env, ["/robot dstrb"], "[robot] DONE", 200, out)
@@ -83,7 +84,7 @@ def copy(data):
     shutil.copytree(TEMPLATE, data, ignore=shutil.ignore_patterns("Logs"))
     p = data / "serverconfig.json"; p.write_text(p.read_text("utf-8-sig").replace(str(TEMPLATE).replace("\\", "\\\\"), str(data).replace("\\", "\\\\")), "utf-8")
 if __name__ == "__main__":
-    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "hvh", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "snk", "snc", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "lb", "brch", "brchr", "hl", "hlb", "hlp", "hlr", "hls", "lin", "lif", "bhg", "dst", "dsn", "dstr", "vw", "wf", "impr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr",
+    template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "hvh", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "snk", "snc", "own", "ownh", "ownv", "ownr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "lb", "brch", "brchr", "hl", "hlb", "hlp", "hlr", "hls", "lin", "lif", "bhg", "dst", "dsn", "dstr", "vw", "wf", "impr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr",
         "crewkg", "hullshape", "cl", "cvs", "chute", "ws", "rm", "pk", "rn", "cv", "ad", "dr7", "dr9", "hb", "hub", "hub2", "hub3", "hub4", "hub5", "wing1", "wing2", "agl", "rl", "nd2", "land", "big3"]
     # Left out: trees and buildings (tr, bld and the like), which Heavy World runs for itself, dr0 for the old hinge, big1 and big2, which big3 covers, and parts that only measure or show.
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:

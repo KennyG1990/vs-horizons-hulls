@@ -132,6 +132,7 @@ namespace HorizonsHulls
             api.ObjectCache["horizonshulls.berth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => BerthShip(id, berthPos));
             api.ObjectCache["horizonshulls.undock"] = (System.Func<Guid, bool>)(id => UndockShip(id));
             api.Event.RegisterGameTickListener(WatchHelms, 150);
+            api.Event.BreakBlock += AskBeforeBreaking;
             api.Event.DidBreakBlock += (_, _, at) => { if (CapstanEntity.Holed.Count > 0 && at?.Position != null) CapstanEntity.Broken(at.Position); };
             api.Event.PlayerDisconnect += p => { foreach (var s in ships.Values) if (s.Helmsman == p.PlayerUID) LetGo(s); readers.Remove(p.PlayerUID); };
             BlockEntityPulley.BeltsChanged += OnBeltsChanged;
@@ -438,25 +439,31 @@ namespace HorizonsHulls
 
         public bool CastOff(IServerPlayer by, BlockPos capstan, out Ship ship)
         {
-            ship = null; var ba = sapi.World.BlockAccessor; var found = Look(by, capstan);
+            ship = null; var ba = sapi.World.BlockAccessor;
+            if (ba.GetBlockEntity(capstan) is CapstanEntity known && by != null && !Owns(by, capstan) && !Handles(by, known.Owner)) return false;          // before anything else: whoever may not have her need not hear what she lacks
+            var found = Look(by, capstan);
             if (found.Refused == "scan") by?.SendIngameError("horizonshulls-scan", (string)found.With[0]);
             else if (found.Refused is { Length: > 0 }) Tell(by, found.Refused, found.With);
             if (found.Refused != null) return false;
 
+            var winches = found.Blocks.Select(p => ba.GetBlockEntity(p)).OfType<CapstanEntity>().ToList();
+            if (!CastsOff(by, capstan, winches, out var owner, out bool first)) return false;
+
             var bow = ba.GetBlock(found.Helm).Variant["side"];
             BoardingLadder.StowAshoreOnCells(found.Blocks, atlas);
-            var kept = found.Blocks.Select(p => ba.GetBlockEntity(p)).OfType<CapstanEntity>().Where(c => c.Any).Select(c => (c.Pos.Copy(), c.Wear, c.Holes)).ToList();          // whichever capstan she is cast off with
+            var kept = winches.Where(c => c.Any).Select(c => (c.Pos.Copy(), c.Wear, c.Holes)).ToList();          // whichever capstan she is cast off with
             var body = atlas.Assemble("ship", found.Blocks);
             if (body == null) { by?.SendIngameError("horizonshulls-scan", "Nothing to assemble here."); return false; }
             body.SetTag(Ship.BowTag, bow);
             foreach (var b in found.Balloons) if (atlas.TryAssembleFromWorld("balloon", b, Reach, out var bag, out _)) { bag.SetTag(Ship.BalloonTag, body.Id.ToString("N")); bag.SetTag(Ship.OverTag, $"{b.X - capstan.X};{b.Y - capstan.Y};{b.Z - capstan.Z}"); }
-            ship = Get(body.Id);
+            ship = Get(body.Id); ship.Owner = owner;
             foreach (var (at, wear, holes) in kept) ship.TakeUp(body.WorldToLocal(at.ToVec3d().Add(.5, .5, .5)), wear, holes);
             ship.Fill();
             ship.DropAnchor(ba, 32);            // the wind takes a free ship at once, so it lies at anchor until the crew is ready
             StepBeacons();
             Sound("effect/latch", body.Position);
             Sound("block/creak/woodcreak_long1", body.Position);
+            if (first) TellOwner(by);
             return true;
         }
 
@@ -472,9 +479,11 @@ namespace HorizonsHulls
             if (code.StartsWith("horizonshulls:helm-"))
             {
                 if (ship.Helmsman == by.PlayerUID) { LetGo(ship); return; }
+                if (!Handles(by, ship.Owner)) return;
                 if (ship.Helmsman != null) { Tell(by, "helm-taken"); return; }
                 foreach (var s in ships.Values) if (s.Helmsman == by.PlayerUID) LetGo(s);
                 ship.Helmsman = by.PlayerUID;
+                if (ship.Owner is { } owner && owner.Uid == by.PlayerUID) ship.Owner = ShipOwner.Of(by, owner.Everybody);          // the groups they are in today
                 readers.Remove(by.PlayerUID);
                 ship.Helm = cell;
                 Sound("block/woodcreak_1", at);
@@ -508,6 +517,7 @@ namespace HorizonsHulls
             }
             else if (code.StartsWith("horizonshulls:sail-"))
             {
+                if (!Handles(by, ship.Owner)) return;
                 ship.SetSail(cell, Next(code.Split('-')[1]));
                 Sound("effect/ropestretch", at);
             }
@@ -547,6 +557,7 @@ namespace HorizonsHulls
             else if (code.StartsWith("horizonshulls:capstan"))
             {
                 if (sneak) { LayUp(by, ship); return; }
+                if (!WorksCapstan(by, ship)) return;
                 if (ship.Berthed) { ship.Trip.LetGoAshore("voyage-released"); Tell(by, "berth-released"); Sound("effect/latch", at); return; }
                 if (ship.Anchored) ship.RaiseAnchor();
                 else if (!ship.DropAnchor(sapi.World.BlockAccessor, 32)) { Tell(by, "anchor-high"); return; }
@@ -566,7 +577,7 @@ namespace HorizonsHulls
         void UseWingRootCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
         {
             string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
-            if (code == null || !code.StartsWith("horizonshulls:wingroot-")) return;
+            if (code == null || !code.StartsWith("horizonshulls:wingroot-") || !Handles(by, ship.Owner)) return;
             bool vertical = code.EndsWith("-up") || code.EndsWith("-down");
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
             var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
@@ -608,6 +619,7 @@ namespace HorizonsHulls
 
         void UseBallastPumpCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
         {
+            if (!Handles(by, ship.Owner)) return;
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
             if (!sneak && ship.BilgeWater > 0.01)
             {
@@ -669,7 +681,7 @@ namespace HorizonsHulls
         {
             if (Rests(sapi)) return;
             string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
-            if (code == null || !code.StartsWith("horizonshulls:revgear-")) return;
+            if (code == null || !code.StartsWith("horizonshulls:revgear-") || !Handles(by, ship.Owner)) return;
             var side = BlockFacing.FromCode(code.Substring(code.LastIndexOf('-') + 1)) ?? BlockFacing.NORTH;
             var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
             var be = live != null ? sapi.World.BlockAccessor.GetBlockEntity(live) as BlockEntityRevGear : null;
@@ -689,7 +701,7 @@ namespace HorizonsHulls
 
         void UseSlingHookCell(IServerPlayer by, Ship ship, Vec3d at)
         {
-            if (Rests(sapi)) return;
+            if (Rests(sapi) || !Handles(by, ship.Owner)) return;
             bool ok = ship.ToggleSling(out string reason, by);
             Sound(ok ? "effect/latch" : "effect/ropestretch", at);
             if (!string.IsNullOrEmpty(reason)) Tell(by, reason);
@@ -1096,6 +1108,7 @@ namespace HorizonsHulls
         public bool LayUp(IServerPlayer by, Ship ship)
         {
             var body = ship.Body;
+            if (!WorksCapstan(by, ship, layUp: true)) return false;
             if (Math.Sqrt(body.LinearVelocity.X * body.LinearVelocity.X + body.LinearVelocity.Z * body.LinearVelocity.Z) > 0.8) { Tell(by, "too-fast"); return false; }
             // Resting on anything counts, also with the bow on the shore and the rest hanging over the water.
             if (ship.Height(sapi.World.BlockAccessor) > 1.5 && (ship.Flying || !body.OnGround)) { Tell(by, "land-first"); return false; }
@@ -1296,7 +1309,7 @@ namespace HorizonsHulls
                 aboard.Add((e, new Vec3d(ox + 0.5 + x, oy + l.Y + 0.05, oz + 0.5 + z)));
             }
 
-            var (wear, holes, winch) = (ship.HullWear, ship.HolesFrom(turns), ship.CapstanCell);
+            var (wear, holes, winch, owner) = (ship.HullWear, ship.HolesFrom(turns), ship.CapstanCell, ship.Owner);
             if (ship.Helmsman != null) LetGo(ship);
             ship.Trip.CancelVoyage();
             if (ship.Berthed) ship.Trip.Undock(0);
@@ -1318,7 +1331,7 @@ namespace HorizonsHulls
                 be.MarkDirty(true);
             }
             // One capstan keeps it. Any other forgets what it still knew from another time.
-            foreach (var (to, _, _) in plan) if (ba.GetBlockEntity(to) is CapstanEntity c) { if (winch != null && to.Equals(Cell(winch, 0, 0, 0))) c.Keep(wear, holes); else if (c.Any) c.Keep(0, new List<(Vec3d, double)>()); }
+            foreach (var (to, _, _) in plan) if (ba.GetBlockEntity(to) is CapstanEntity c) { if (winch != null && to.Equals(Cell(winch, 0, 0, 0))) c.Keep(wear, holes, owner); else if (c.Any || c.Owner != null) c.Keep(0, new List<(Vec3d, double)>(), null); }
             foreach (var (part, dx, dy, dz) in all) atlas.MoveRopesAshore(part.Id, p => Knot(p, dx, dy, dz), p => Cell(p, dx, dy, dz));
             // The stays are drawn tight again. Everything else keeps its length.
             foreach (var r in atlas.Ropes) if (r.Spec.Straight && r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && r.A.At.DistanceTo(r.B.At) is var gap && Math.Abs(gap - r.Length) < 2.5) atlas.SetRopeLength(r.Id, gap, Math.Max(gap, r.Full));

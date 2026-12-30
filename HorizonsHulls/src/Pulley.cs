@@ -609,6 +609,7 @@ namespace HorizonsHulls
             Atlas.WhereAboard(by.Entity.EntityId, body.Id) ?? body.WorldToLocal(Atlas.PosInWorld(by.Entity).XYZ);
 
         internal void HandleClick(IServerPlayer by, BeltClick m) => OnClick(by, m);
+        ShipYard Yard => sapi.ModLoader.GetModSystem<ShipYard>();
 
         void OnClick(IServerPlayer by, BeltClick m)
         {
@@ -633,7 +634,7 @@ namespace HorizonsHulls
                 if (body == null) return;
                 var cellMid = new Vec3d(m.X + .5, m.Y + .5, m.Z + .5);
                 if (LocalPosAboard(by, body).DistanceTo(cellMid) > maxReach) return;
-                if (!BlockPulley.IsPulley(body.GetBlockCode(m.X, m.Y, m.Z))) return;
+                if (!BlockPulley.IsPulley(body.GetBlockCode(m.X, m.Y, m.Z)) || !Yard.Handles(by, body)) return;
                 at = new BlockPos(m.X, m.Y, m.Z, 0);
                 worldAt = body.LocalToWorld(cellMid);
             }
@@ -683,7 +684,7 @@ namespace HorizonsHulls
             if (body != null)
             {
                 var cellMid = new Vec3d(pos.X + .5, pos.Y + .5, pos.Z + .5);
-                if (LocalPosAboard(by, body).DistanceTo(cellMid) > maxReach) return;
+                if (LocalPosAboard(by, body).DistanceTo(cellMid) > maxReach || !Yard.Handles(by, body)) return;
                 bool drop = by.WorldData.CurrentGameMode != EnumGameMode.Creative;
                 int n = BlockEntityPulley.BreakLinksAboard(body, pos, sapi.World, drop ? by : null, dropBelts: drop);
                 if (n > 0) Sound(body.LocalToWorld(cellMid));

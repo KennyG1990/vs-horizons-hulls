@@ -15,7 +15,7 @@ namespace HorizonsHulls.Overview
     /// <summary>The window: the ship in 3D with her marks, the numbers beside it, ballast below. Docs: ship-overview.</summary>
     public sealed class OverviewWindow : GuiDialog
     {
-        const double Wide = 500, Side = 268, Gap = 14, Top = 30, Below = 168; double High = 372, sideW = Side; const float Every = 2; const int Fine = 2;
+        const double Wide = 500, Side = 268, Gap = 14, Top = 30; double Below => Report?.Owner == null ? 168 : 196; double High = 372, sideW = Side; const float Every = 2; const int Fine = 2;
         readonly OverviewClient mine; readonly IAtlasPhysicsApi atlas; readonly Picture picture;
         readonly Dictionary<string, LoadedTexture> art = new(), words = new();
         List<(ISubGridBody Body, float[] Place)> models = new(); OverviewClient.ModelLoader modelLoader; List<Art.Line> table = new(); OverviewPlaces places; BlockPos pointed; ElementBounds pane;
@@ -58,7 +58,7 @@ namespace HorizonsHulls.Overview
             if (IsOpened()) Compose(); else TryOpen(); View.Look(35, 22); Fit();
             Opening = watch.Elapsed.TotalMilliseconds;
         }
-        internal void Take(OverviewReport r) { r.Refused ??= Report?.Refused; bool other = r.CanFly != Report.CanFly; Report = r; if (other) { Air = r.CanFly; Compose(); return; } painted = -1; Fill(); Say(); }
+        internal void Take(OverviewReport r) { r.Refused ??= Report?.Refused; bool flies = r.CanFly != Report.CanFly, other = flies || (r.Owner, r.Switches) != (Report.Owner, Report.Switches); Report = r; if (other) { if (flies) Air = r.CanFly; Compose(); return; } painted = -1; Fill(); Say(); }
         internal void Take(OverviewPlaces p)
         {
             asked = false; places = p; int n = p.Cells?.Length / 3 ?? 0; string kg = Art.Kg(p.Piece), lean = Art.Num(Balance.Degrees(p.Up));
@@ -104,8 +104,14 @@ namespace HorizonsHulls.Overview
             c.AddStaticText(L("ballast"), small, ElementBounds.Fixed(0, y + 4, lblW, 20)).AddNumberInput(ElementBounds.Fixed(numX, y, numW, 24), t => piece = t, CairoFont.WhiteDetailText(), "piece").AddStaticText("kg", small, ElementBounds.Fixed(kgX, y + 4, kgW, 20)).AddSmallButton(L("where"), Where, ElementBounds.Fixed(whereX, y + 1, whereW, 22), EnumButtonStyle.Small)
                 .AddDynamicText("", small, ElementBounds.Fixed(0, y + 29, wide, 18), "move")
                 .AddDynamicText("", small, ElementBounds.Fixed(0, y + 48, wide, 18), "ballast")
-                .AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, lblW, 24)).EndChildElements();
-            SingleComposer = c.Compose(); SingleComposer.GetNumberInput("piece").SetValue(piece); SingleComposer.GetToggleButton("balloon")?.SetValue(Balloon); if (Report.CanFly) SingleComposer.ToggleButtonsSetValue("way", Air ? 0 : 1); painted = -1; Say();
+                .AddHoverText(L("ballast-help"), CairoFont.WhiteDetailText(), 280, ElementBounds.Fixed(0, y, lblW, 24));
+            if (Report.Owner != null)
+            {
+                y += 72; double switchW = Report.Switches ? Math.Max(120, Math.Floor(150 * s)) : 0; c.AddDynamicText("", small, ElementBounds.Fixed(0, y + 3, wide - switchW - 6, 18), "owner");
+                if (Report.Switches) { var at = ElementBounds.Fixed(wide - switchW, y, switchW, 22); c.AddToggleButton(L("everybody"), pressed, Everybody, at, "everybody").AddHoverText(L("everybody-help"), CairoFont.WhiteDetailText(), 280, at.FlatCopy()); }
+            }
+            c.EndChildElements();
+            SingleComposer = c.Compose(); SingleComposer.GetNumberInput("piece").SetValue(piece); SingleComposer.GetToggleButton("balloon")?.SetValue(Balloon); SingleComposer.GetToggleButton("everybody")?.SetValue(Report.Everybody); if (Report.CanFly) SingleComposer.ToggleButtonsSetValue("way", Air ? 0 : 1); painted = -1; Say();
         }
 
         /// <summary>The table. On a low screen the kinds of blocks at its end give way first.</summary>
@@ -139,6 +145,7 @@ namespace HorizonsHulls.Overview
                 if (r.HeliTorqueImbalance > 0.25f) hl += " " + L("heli-unbalanced");
                 note += (note == "" ? "" : "  ") + hl;
             }
+            if (r.Owner != null) { SingleComposer.GetDynamicText("owner")?.SetNewText(L(r.Everybody ? "owner-everybody" : "owner", r.Owner)); SingleComposer.GetToggleButton("everybody")?.SetValue(r.Everybody); }
             (Lean, Note) = (rest, note); Block = Pointed(); SingleComposer.GetDynamicText("lean")?.SetNewText(Lean); SingleComposer.GetDynamicText("note")?.SetNewText(Note); SingleComposer.GetDynamicText("block")?.SetNewText(Block); SingleComposer.GetDynamicText("move")?.SetNewText(Move); SingleComposer.GetDynamicText("ballast")?.SetNewText(Ballast);
         }
 
@@ -162,6 +169,8 @@ namespace HorizonsHulls.Overview
             switch (side) { case "side": View.Look(0, 0); break; case "front": View.Look(90, 0); break; case "top": View.Look(0, 90); break; } Bag(side != "top"); Fit(); return true;
         }
         public void Way(bool air) { Air = air && Report.CanFly; places = null; Move = Ballast = ""; if (Report.CanFly) SingleComposer?.ToggleButtonsSetValue("way", Air ? 0 : 1); Fill(); Say(); }
+        /// <summary>The server answers with a report, and the button then stands as the ship really is.</summary>
+        public void Everybody(bool on) { if (Report?.Ship != null) mine.Ask(new OverviewAsk { Ship = Report.Ship, Everybody = on }); }
         public void Bag(bool on) { if (Balloon != on) { Balloon = on; painted = -1; whole = false; Fit(); } SingleComposer?.GetToggleButton("balloon")?.SetValue(on); }
         public bool Where()
         {
