@@ -38,11 +38,11 @@ namespace HullsRobot
                 for (int i = 0; i < 80; i++) { Run(5, () => { Keep(s); if (++n % 5 == 0) low = Math.Min(low, s.Clearance(ba)); }); if (took == 0 && Math.Abs(s.Clearance(ba) - 3) < 1 && Math.Abs(s.Body.LinearVelocity.Y) < .15) took = i * 5 + 5; yield return .02; }
                 Check($"sent down to three blocks as at the end of a voyage, she does not touch down ({ship})", low > .5 && took > 0, $"lowest {low:0.0} blocks, there after {took:0} s");
 
-                // The steersman must not take a slow ship for one that is stuck. She is at her place long before she is down.
+                // The steersman must not take a slow ship for one that is stuck. She is at her place long before she is down, and it is near, or coming nearer would count as getting on.
                 foreach (var w in Settle(56)) yield return w;
                 s.Body.SetPose(new Vec3d(h.O.X, s.Body.Position.Y, h.O.Z), s.Trip.UprightQuat(0)); s.Body.LinearVelocity = new Vec3d(); Run(2); double keel = s.Body.Position.Y - s.Keel, sec = 0;
-                var go = yard.GoThere(s.Body.Id, new Vec3d(h.O.X + 80, keel - 42, h.O.Z), 0); while (s.Trip.Running && sec < 500) { Run(1); if (++sec % 10 == 0) yield return .02; }
-                Check($"on a voyage to a place 80 blocks away and 42 lower she arrives, however slowly she sinks ({ship})", go[0] == "underway" && s.Trip.State == HorizonsHulls.VoyageState.Arrived, $"{string.Join("/", go)}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s, {s.Body.Position.Y - s.Keel - keel + 42:0.0} above it");
+                var go = yard.GoThere(s.Body.Id, new Vec3d(h.O.X + 10, keel - 42, h.O.Z), 0); while (s.Trip.Running && sec < 500) { Run(1); if (++sec % 10 == 0) yield return .02; }
+                Check($"on a voyage to a place 10 blocks away and 42 lower she arrives, however slowly she sinks ({ship})", go[0] == "underway" && s.Trip.State == HorizonsHulls.VoyageState.Arrived, $"{string.Join("/", go)}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s, {s.Body.Position.Y - s.Keel - keel + 42:0.0} above it");
                 s.Trip.CancelVoyage(); s.Man.Release(HorizonsHulls.Holds.Heading | HorizonsHulls.Holds.Speed | HorizonsHulls.Holds.Place); s.Body.LinearVelocity = new Vec3d();
 
                 foreach (var w in Settle(40)) yield return w;
