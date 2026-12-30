@@ -34,7 +34,8 @@
   }
  },
  "attributes": {
-  "atlasMass": 60
+  "atlasMass": 60,
+  "heavyWorldShip": true
  },
  "creativeinventory": {
   "general": [
