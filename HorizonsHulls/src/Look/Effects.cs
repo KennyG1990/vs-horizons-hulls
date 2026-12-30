@@ -115,7 +115,7 @@ namespace HorizonsHulls
         /// <summary>Hot air that leaves through the vent at the top of the bag.</summary>
         void Shimmer(ISubGridBody b, double vent)
         {
-            var bag = b.Bags[0]; int top = bag.Space.Max(c => c.Y);
+            if (HotAir.Largest(b) is not { } bag) return; int top = bag.Space.Max(c => c.Y);
             var at = b.LocalToWorld(new Vec3d(bag.LocalCentre.X, top + 1.05, bag.LocalCentre.Z));
             capi.World.SpawnParticles(new SimpleParticleProperties((float)vent, (float)vent, ColorUtil.ToRgba(38, 255, 255, 255), at.AddCopy(-.5, 0, -.5), at.AddCopy(.5, .1, .5), With(b, -.2, 1, -.2), With(b, .2, 2, .2), 1.1f, -.02f, .5f, 1.1f, EnumParticleModel.Quad)
             { SizeEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, 1.5f), OpacityEvolve = EvolvingNatFloat.create(EnumTransformFunction.LINEAR, -34), WithTerrainCollision = false });

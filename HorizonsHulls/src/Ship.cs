@@ -124,8 +124,8 @@ namespace HorizonsHulls
                     }
                 balloons = found;
             }
-            var bags = new List<IGasBag>(Body.Bags); double mass = Body.Mass;
-            foreach (var b in balloons) { bags.AddRange(b.Bags); mass += b.Mass; }
+            var bags = new List<IGasBag>(HotAir.Of(Body)); double mass = Body.Mass;
+            foreach (var b in balloons) { bags.AddRange(HotAir.Of(b)); mass += b.Mass; }
             foreach (var (kg, _) in atlas.RidersOn(Body.Id)) mass += kg;
             (Bags, Mass) = (bags, mass);
         }
@@ -478,7 +478,7 @@ namespace HorizonsHulls
             Body.SetSignal("fill", fill);
             foreach (var b in balloons)
             {
-                double bFill = b.Bags.Count == 0 ? 0 : GameMath.Clamp((b.Bags.Max(g => double.IsNaN(g.Celsius) ? b.OutsideCelsius : g.Celsius) - b.OutsideCelsius) / 60, 0, 1);
+                var air = HotAir.Of(b); double bFill = air.Count == 0 ? 0 : GameMath.Clamp((air.Max(g => double.IsNaN(g.Celsius) ? b.OutsideCelsius : g.Celsius) - b.OutsideCelsius) / 60, 0, 1);
                 b.SetSignal("fill", bFill);
             }
         }
@@ -550,17 +550,34 @@ namespace HorizonsHulls
             return (x0, x1, z0, z1, y0);
         }
 
+        readonly Dictionary<BlockPos, IGasBag> above = new();
+        (object Bags, long Version) aboveFor = (null, -1);
+
+        /// <summary>For each burner the first bag of the ship's own that lies straight above it. A burner under the end of a long bag is far from the middle of that bag, so the middle says nothing.</summary>
+        Dictionary<BlockPos, IGasBag> Above(IReadOnlyList<IGasBag> own)
+        {
+            if (ReferenceEquals(aboveFor.Bags, own) && aboveFor.Version == Body.BlocksVersion) return above;
+            aboveFor = (own, Body.BlocksVersion); above.Clear();
+            var columns = burners.ToLookup(p => (p.X, p.Z)); var lowest = new Dictionary<BlockPos, int>();
+            foreach (var bag in own)
+                foreach (var (x, y, z) in bag.Space)
+                    foreach (var p in columns[(x, z)])
+                        if (y > p.Y && (!lowest.TryGetValue(p, out int best) || y < best)) (lowest[p], above[p]) = (y, bag);
+            return above;
+        }
+
         /// <summary>Maps each balloon bag to the burners sitting below it. Single-balloon ships map every burner to that bag.</summary>
         List<(IGasBag Bag, Vec3d LocalOnShip, int Burners)> MapBurners()
         {
             var list = new List<(IGasBag Bag, ISubGridBody Owner, Vec3d Local, (double MinX, double MaxX, double MinZ, double MaxZ, double MinY) Box)>(Bags.Count);
-            foreach (var bag in Body.Bags)
+            var own = HotAir.Of(Body);
+            foreach (var bag in own)
             {
                 var loc = bag.LocalCentre;
                 list.Add((bag, Body, loc, BoundsOf(bag, Body, loc)));
             }
             foreach (var b in balloons)
-                foreach (var bag in b.Bags)
+                foreach (var bag in HotAir.Of(b))
                 {
                     Vec3d loc = Body.WorldToLocal(b.LocalToWorld(bag.LocalCentre));
                     // For burner mapping, use the balloon's rigged OverTag footprint when present so a 70-block roped balloon swaying in a gust never loses its burner.
@@ -574,8 +591,10 @@ namespace HorizonsHulls
             if (list.Count == 1) counts[0] = burners.Count;
             else if (list.Count > 1)
             {
+                var straight = Above(own);
                 foreach (var p in burners)
                 {
+                    if (straight.TryGetValue(p, out var hit)) { counts[list.FindIndex(e => e.Bag == hit)]++; continue; }
                     double px = p.X + .5, pz = p.Z + .5;
                     int best = -1; double bestScore = double.MaxValue;
                     for (int i = 0; i < list.Count; i++)
@@ -824,17 +843,17 @@ namespace HorizonsHulls
         void Aloft(double dt)
         {
             foreach (var b in balloons)
-                foreach (var bag in b.Bags)
+                foreach (var bag in HotAir.Of(b))
                 {
                     if (double.IsNaN(bag.Celsius)) continue;
-                    double part = bag.Volume / b.Bags.Sum(x => x.Volume), degrees = (b.Mass * 1.25 * part - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
+                    double part = bag.Volume / HotAir.Of(b).Sum(x => x.Volume), degrees = (b.Mass * 1.25 * part - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
                     if (degrees < -.5) { bag.Vent(Opening * GameMath.Clamp(-degrees / 8, 0, 1) * dt); Vent = 1; continue; }
                     // The crew fills it before they cast off, so the first time it is warm at once.
                     double watts = bag.JoulesPerDegree * degrees / .5 + bag.LossWatts, most = filling ? double.MaxValue : BurnerPower * burners.Count * part;
                     bag.AddHeat(filling ? bag.JoulesPerDegree * Math.Max(0, degrees) : GameMath.Clamp(watts, 0, most) * dt);
                     Flame = Math.Max(Flame, filling ? .3 : GameMath.Clamp(watts / most, 0, 1));
                 }
-            if (filling && balloons.Any(b => b.Bags.Any(g => !double.IsNaN(g.Celsius)))) filling = --fillFor > 0;
+            if (filling && balloons.Any(b => HotAir.Of(b).Any(g => !double.IsNaN(g.Celsius)))) filling = --fillFor > 0;
         }
         bool filling; int fillFor;
         /// <summary>Just cast off: the balloons on its ropes are full of warm air already.</summary>
