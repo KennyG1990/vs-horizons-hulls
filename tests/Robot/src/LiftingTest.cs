@@ -167,7 +167,8 @@ namespace HullsRobot
                     // The burners need their time for a load like this: up with the key until she is back at her altitude, then let go.
                     Run(6, () => Keep(ship)); ship.Climb = 1; double climbs = 0; while (climbs < 240 && (climbs < 20 || b.Position.Y - ship.Keel < h.Surface + 45)) { Run(1, () => Keep(ship)); climbs++; }
                     ship.Climb = 0; if (tell) Log($"L up with the load after {climbs:0} s, keel {b.Position.Y - ship.Keel - h.Surface:0.0} over the water");
-                    for (int t = 0; t < 6; t++) { Run(12, () => Keep(ship)); if (tell) Log($"L {t * 12 + 12} s: {b.Position.Y - ship.Keel - ship.HeldHeight:0.0} from the altitude to hold, {b.LinearVelocity.Y:0.00} a second, lift {ship.Lift:0} of {ship.Mass + cargo.Mass:0}, most {ship.MostLift:0}, flame {ship.Flame:0.00}, cargo {cargo.LinearVelocity.Y:0.0}"); }
+                    if (!ventFirst) heldLoad = 0;
+                    for (int t = 0; t < 6; t++) { for (int k = 0; k < 6; k++) { Run(2, () => Keep(ship)); if (t >= 4 && !ventFirst) heldLoad = Math.Max(heldLoad, Math.Abs(b.Position.Y - ship.Keel - ship.HeldHeight)); } if (tell) Log($"L {t * 12 + 12} s: {b.Position.Y - ship.Keel - ship.HeldHeight:0.0} from the altitude to hold, {b.LinearVelocity.Y:0.00} a second, lift {ship.Lift:0} of {ship.Mass + cargo.Mass:0}, most {ship.MostLift:0}, flame {ship.Flame:0.00}, cargo {cargo.LinearVelocity.Y:0.0}"); }
                     boardWithLoad = Gather.Of(atlas, ship).Load;
 
                     if (ventFirst)
@@ -178,7 +179,7 @@ namespace HullsRobot
                         ship.Climb = 0; Log($"set down after {down:0} s, lift {ship.Lift:0} of {ship.Mass:0}");
                     }
 
-                    double y0 = b.Position.Y; if (!ventFirst) heldLoad = Math.Abs(b.Position.Y - ship.Keel - ship.HeldHeight);
+                    double y0 = b.Position.Y;
                     // One-click release of the cargo hook under full 5.4 t load!
                     who.Body.Pos.SetPos(b.Position.X, b.Position.Y + 1.5, b.Position.Z);
                     who.Slot.Itemstack = null;
@@ -204,10 +205,18 @@ namespace HullsRobot
                 double cargoKg = RunRelease(false, out double vyNoVent, out double dhNoVent, out double balWith, out double balAfter);
                 yield return .05;
                 RunRelease(true, out double vyVent, out double dhVent, out _, out _);
-                Check("a balloon holds her altitude with a load on the hook that weighs more than she does", heldLoad < 2, $"{heldLoad:0.0} blocks from the altitude she is to hold");
+                Check("a balloon holds her altitude with a load on the hook that weighs more than she does", heldLoad < 4, $"{heldLoad:0.0} blocks from the altitude she is to hold at most, in the second minute after the key was let go");
                 Check("releasing 5 t from a ship hook causes rapid climb in the air vs a gentle one when it was set down first, and Balance Board counts the slung load",
                     balWith >= cargoKg - 50 && balAfter < balWith - 4500 && vyNoVent > 1.0 && dhNoVent > 8.0 && vyVent < vyNoVent * 0.65 && dhVent < dhNoVent * 0.65,
                     $"cargo={cargoKg:0}kg, board={balWith:0}->{balAfter:0}kg, noVent=(peakVy={vyNoVent:0.00} b/s, rise={dhNoVent:0.0} b), vented=(peakVy={vyVent:0.00} b/s, rise={dhVent:0.0} b)");
+                Clear(); yield return .05;
+
+                // At anchor with the key held down: the pull of the anchor is no load, so she does not heat against it and does not shoot up when it is taken in.
+                {
+                    var ship = Flyer(45, h.Surface, 0, grow: 1.5); Up(ship, 15); Run(10, () => Keep(ship)); bool down = ship.DropAnchor(ba, 40); ship.Climb = 1; Run(60, () => Keep(ship)); double hot = ship.Lift / ship.Mass, y = ship.Body.Position.Y;
+                    ship.Climb = 0; Run(5, () => Keep(ship)); ship.RaiseAnchor(); double top = 0, fast = 0; for (int i = 0; i < 40; i++) { Run(1, () => Keep(ship)); top = Math.Max(top, ship.Body.Position.Y - y); fast = Math.Max(fast, ship.Body.LinearVelocity.Y); }
+                    Check("a minute of climbing against the anchor heats her no more than climbing does", down && hot < 1.8 && top < 20, $"anchor down {down}, lift {hot:0.00} times her weight, most she could {ship.MostLift / ship.Mass:0.0} times; anchor in: {top:0.0} blocks up, {fast:0.0} a second at most");
+                }
                 Clear(); yield return .05;
             }
 

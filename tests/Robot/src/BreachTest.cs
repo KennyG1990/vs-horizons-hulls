@@ -358,7 +358,10 @@ namespace HullsRobot
                 laid = again && yard.LayUp(null, old); yield return .1; winch = Winch(where);
                 if (laid && winch != null && ba.GetBlockEntity(winch) is CapstanEntity keeps)
                 {
-                    var holes = Holes(keeps); if (holes.Count > 0) BlockBroken(new Vec3d(winch.X + holes[0].X, winch.Y + holes[0].Y, winch.Z + holes[0].Z).AsBlockPos);
+                    var holes = Holes(keeps); int before = holes.Count;
+                    if (before > 0) foreach (var side in new[] { BlockFacing.UP, BlockFacing.NORTH, BlockFacing.SOUTH, BlockFacing.EAST, BlockFacing.WEST, BlockFacing.DOWN }) BlockBroken(new Vec3d(winch.X + holes[0].X, winch.Y + holes[0].Y, winch.Z + holes[0].Z).AsBlockPos.AddCopy(side));
+                    Check("breaking the blocks around the plank does not mend it", before == 1 && Holes(keeps).Count == 1, $"{before} holes, then {Holes(keeps).Count}");
+                    if (holes.Count > 0) BlockBroken(new Vec3d(winch.X + holes[0].X, winch.Y + holes[0].Y, winch.Z + holes[0].Z).AsBlockPos);
                     again = yard.CastOff(null, winch, out old); yield return .1; Run(1.5);
                     Check("a plank broken and put in anew has no hole any more, the wear stays", again && old.TotalLeakArea == 0 && Math.Abs(old.HullWear - wear0) < .01, $"holes {old?.TotalLeakArea:0.000} m2, wear {old?.HullWear:0.00}");
                 }

@@ -51,7 +51,9 @@ namespace HullsRobot
             {
                 var posts = MakePosts(30, 16, 14, 2);
                 var aL = TopOf(posts[0]); var aR = TopOf(posts[1]); var bL = TopOf(posts[2]); var bR = TopOf(posts[3]);
-                var towers = new[] { aL.AddCopy(0, 5, 0), aR.AddCopy(0, 5, 0), bL.AddCopy(0, 5, 0), bR.AddCopy(0, 5, 0) };
+                // Tower tops 2.9 over the posts leave the main cable 1.6 blocks to hang, a tenth of the span. Tops of 5 leave it 3.7, and then the same rope bears the same load (vs-atlas-core#155).
+                Vec3d[] Tops(double tall) => new[] { aL.AddCopy(0, tall, 0), aR.AddCopy(0, tall, 0), bL.AddCopy(0, tall, 0), bR.AddCopy(0, tall, 0) };
+                var towers = Tops(2.9);
                 var reedSpec = new SpanSpec
                 {
                     Kind = "bridgewerks:suspension",
@@ -82,7 +84,12 @@ namespace HullsRobot
                     double peakT = sp.Tension / G;
                     atlas.RemoveSpan(sp.Id);
 
-                    // Steel suspension with heavy stone roadway (40 kg/block scaled to 2 m width) holds cleanly under the same 420 kg load!
+                    var tallOne = atlas.AddSpan(reedSpec, RopeEnd.ToWorld(aL, posts[0]), RopeEnd.ToWorld(aR, posts[1]), RopeEnd.ToWorld(bL, posts[2]), RopeEnd.ToWorld(bR, posts[3]), 16.3, null, Tops(5));
+                    Run(3.0); double tallEmpty = tallOne.Strain; for (int i = 0; i < 80; i++) { AddRider(tallOne, 0.5, 0.0, 420.0); Run(0.05); }
+                    Check("between taller towers the same reed rope bears the load that broke it", tallOne.State == SpanState.Intact && tallEmpty < emptyStrain * .7, $"empty {tallEmpty * 100:0}% between towers of 5, {emptyStrain * 100:0}% between towers of 2.9; under the load {tallOne.Strain * 100:0}% ({tallOne.State})");
+                    atlas.RemoveSpan(tallOne.Id);
+
+                    // Steel suspension with heavy stone roadway (40 kg/block scaled to 2 m width) holds cleanly under the same load!
                     var steelSpec = new SpanSpec
                     {
                         Kind = "bridgewerks:suspension",

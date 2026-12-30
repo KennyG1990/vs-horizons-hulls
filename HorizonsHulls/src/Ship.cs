@@ -691,7 +691,7 @@ namespace HorizonsHulls
             else if (Flying)
             {
                 Body.Wake();
-                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag;
+                double y = Body.Position.Y - Keel, vy = Body.LinearVelocity.Y, want, drag = AllDrag.Y, moves = Moves, known = (Lift + Raised + Winged - Mass) * G + drag + Tethers(dt);
                 if (Math.Abs(vy) > .3) resist += (Math.Abs(drag) / (vy * vy) - resist) * Math.Min(1, 2 * dt);
                 double pull = Math.Max(Mass, MostLift) * G;          // a load on the hook may weigh more than she does herself
                 felt += (GameMath.Clamp((vy - lastClimb) / dt * moves - known, -pull, pull) - felt) * Math.Min(1, dt); lastClimb = vy;
@@ -703,7 +703,8 @@ namespace HorizonsHulls
                     if (rise != 0) hold = double.NaN;
                     else if (double.IsNaN(hold))
                     {
-                        hold = y + vy * 12; easy = true; double air = Height(ba);
+                        hold = y + vy * GameMath.Clamp(.47 * Math.Sqrt(Math.Abs(vy) / up), 12, 40); easy = true;          // where she comes to rest by herself: further on when the burners are slow for what they carry
+                        double air = Height(ba);
                         if (air < 1.5 && asked > 0) { hold = y + 3 - air; easy = false; }
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
@@ -1078,17 +1079,40 @@ namespace HorizonsHulls
             Body.Wake();
         }
 
+        double anchorPulls, tethers, tetherLook; readonly List<IRope> tied = new();
+
+        /// <summary>
+        /// How hard the anchor and ropes to the land pull her up or down, in newtons, evened out over a second. The burners must not take that for a load on the hook:
+        /// they would heat against it, and she would shoot up as soon as she is cast off.
+        /// </summary>
+        double Tethers(double dt)
+        {
+            if ((tetherLook -= dt) <= 0)
+            {
+                tetherLook = 1; tied.Clear(); bool Ours(RopeEnd e) => e.Tie == RopeTie.Body && (e.BodyId == Body.Id || balloons.Any(b => b.Id == e.BodyId));
+                foreach (var r in atlas.Ropes) if (r.A.Tie == RopeTie.World && Ours(r.B) || r.B.Tie == RopeTie.World && Ours(r.A)) tied.Add(r);
+            }
+            double pulls = anchorPulls;
+            foreach (var r in tied)
+            {
+                if (r.Tension < 1) continue;
+                var (land, own) = r.A.Tie == RopeTie.World ? (r.A, r.B) : (r.B, r.A); if (own.Tie != RopeTie.Body || atlas.GetBody(own.BodyId) is not { } body || land.At == null || own.At == null) continue;
+                var way = land.At - body.LocalToWorld(own.At); double far = way.Length(); if (far > .1) pulls += r.Tension * way.Y / far;
+            }
+            tethers += (pulls - tethers) * Math.Min(1, dt); return tethers;
+        }
+
         void Anchor(double dt)
         {
-            if (anchor is not { } a) { capstan *= Math.Exp(-dt); AnchorDragging = false; anchorDragTime = 0; return; }
+            if (anchor is not { } a) { anchorPulls = 0; capstan *= Math.Exp(-dt); AnchorDragging = false; anchorDragTime = 0; return; }
             capstan = Math.Min(12, capstan + 9 * dt);
             var from = Hawse; var pull = a.At - from; double dist = pull.Length(), over = dist - a.Rope;
-            if (over <= 0 || dist < .01) { anchorDragTime = Math.Max(0, anchorDragTime - dt * 2); if (anchorDragTime <= 0) AnchorDragging = false; return; }
+            if (over <= 0 || dist < .01) { anchorPulls = 0; anchorDragTime = Math.Max(0, anchorDragTime - dt * 2); if (anchorDragTime <= 0) AnchorDragging = false; return; }
             pull = pull * (1 / dist);
             var v = Body.VelocityAt(from);
             // Scale against full Moves (hull + balloons + virtual added air mass) so large airships & floating bases hold accurately.
             double leaving = -(v.X * pull.X + v.Y * pull.Y + v.Z * pull.Z), heavy = Moves, force = heavy * (3 * over + 2 * leaving);
-            double maxHold = Math.Min(CapstanHoldNewtons, Math.Max(Mass * 8, heavy * 2.5));
+            anchorPulls = 0; double maxHold = Math.Min(CapstanHoldNewtons, Math.Max(Mass * 8, heavy * 2.5));
             if (force > maxHold && over > 1.5)
             {
                 anchorDragTime += dt;
@@ -1099,7 +1123,7 @@ namespace HorizonsHulls
                 anchorDragTime = Math.Max(0, anchorDragTime - dt * 2);
                 if (anchorDragTime <= 0) AnchorDragging = false;
             }
-            if (force > 1) Body.AddForce(pull * Math.Min(force, maxHold), from);
+            if (force > 1) { force = Math.Min(force, maxHold); anchorPulls = pull.Y * force; Body.AddForce(pull * force, from); }
         }
 
         /// <summary>Air between the underside and the ground or water below it, up to 200 blocks.</summary>

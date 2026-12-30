@@ -559,7 +559,7 @@ namespace HorizonsHulls
                 if (keelY > highest + 1) { highest = keelY; noProgressTimer = 0; }
                 else if ((noProgressTimer += dt) >= StallTimeoutSec * 2.0) { Stall(); return; }
                 // Beside a quay she rises above it first, or she would catch on it when she turns. Only when something above keeps her down she tries all the same.
-                if (clear >= 2.2 && (keelY >= stands || noProgressTimer > 15))
+                if (clear >= 2.2 && (keelY >= stands || noProgressTimer > 15 && vel.Y < .02))
                 {
                     State = dist <= ApproachDist ? VoyageState.Approach : VoyageState.Cruise;
                     if (State == VoyageState.Approach) ship.Man.ResetDrive();
