@@ -16,12 +16,12 @@ namespace HullsRobot
         ISubGridBody flown; BlockPos wheelAt;
 
         /// <summary>From the jetty to the helm, twelve blocks up.</summary>
-        IEnumerable<double> TakeOff(double up)
+        IEnumerable<double> TakeOff(double up, bool aboard = false)
         {
             double w0 = 0; while ((FindBlock("horizonshulls:capstan", 24) == null || FindBlock("horizonshulls:engine", 24) == null) && w0 < 40) { yield return .5; w0 += .5; }
             yield return 4; foreach (var g in capi.Gui.OpenedGuis.ToArray()) if (g.GetType().Name is var gn && (gn.Contains("Chat") || gn.Contains("Map") || gn.Contains("Tutorial") || gn.Contains("Help"))) g.TryClose();
             var wheel = FindBlock("horizonshulls:engine", 24).AddCopy(6, 0, 0); var cap = wheel.AddCopy(3, 0, 0); Vec3d Rel(double x, double z) => wheel.ToVec3d().Add(x - 3 + .5, 0, z + .5);
-            foreach (var (x, z, j) in new[] { (-3.0, 4.9, false), (1.0, 4.9, false), (1.0, .8, true), (4.4, .6, false) }) foreach (var w in Walk(() => Rel(x, z), j)) yield return w;
+            foreach (var (x, z, j) in new[] { (-3.0, 4.9, false), (1.0, 4.9, false), (1.0, .8, true), (4.4, .6, false) }.Skip(aboard ? 3 : 0)) foreach (var w in Walk(() => Rel(x, z), j)) yield return w;
             Look(cap.ToVec3d().Add(.5, .6, .5)); yield return .3; foreach (var w in Click()) yield return w; yield return 1.5; var b = flown = Body(); if (b == null) { Check("the ship is launched", false, $"no ship"); yield break; }
             var hp = wheelAt = Part(b, "helm"); Look(World(b, Part(b, "capstan"), 0, .6, 0)); yield return .3; foreach (var w in Click()) yield return w; yield return 1;
             foreach (var w in Walk(() => World(b, hp, -.9, 0, .9))) yield return w; foreach (var w in Walk(() => World(b, hp, -1, 0, 0), false, .2)) yield return w;
