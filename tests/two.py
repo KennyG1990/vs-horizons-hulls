@@ -60,6 +60,7 @@ def fly(kind):
     crew = []; lines = []
     try:
         until(lambda: "Dedicated Server now running" in slog(), 90, "server start"); say("server runs")
+        if gone := sv.missing(slog(), T / "mods-robot"): raise RuntimeError("a mod did not load: " + "; ".join(gone))
         for c in ("/time set 11:00", "/weather setprecip -1", "/weather acp 0", "/weather setw lightbreeze"): cmd(c)          # a storm would throw the ship against the jetty
         for n in (0, 1):
             lines.append(Relay(port + 1 + n, port, seed=n + 1, **LINES[kind])); crew.append(q := Player(run, n, port + 1 + n, engine)); until(q.inworld, 240, q.name + " joins"); say(q.name, "in world"); time.sleep(3); q.api("dialogs/close", {})

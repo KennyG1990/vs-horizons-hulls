@@ -14,11 +14,12 @@ def ver(root):
     raw = json.loads((root / "modinfo.json").read_text("utf-8"))["version"]
     parts = (raw.partition("-")[0].split(".") + ["0", "0", "0", "0"])[:4]
     return ".".join(parts), raw
+PUBLISHED = dict(AtlasCore="1.0.0.0", HeavyWorld="1.0.0.0")          # as their releases carry it. A mod built against the release asks for that number, and the game takes a higher one for a lower one, never the other way round
 ONLY = {n for n in os.environ.get("ONLY", "").split(",") if n}          # with ONLY=HeavyWorld,Robot everything else stays as it was built last time
 def proj(name, src, refs, root):
     if ONLY and name not in ONLY and (O / name / f"{name}.dll").exists(): return O / name / f"{name}.dll"
     d = W / "obj" / name; d.mkdir(parents=True, exist_ok=True)
-    asm_v, info_v = ver(root)
+    asm_v, info_v = ver(root); asm_v = PUBLISHED.get(name, asm_v)
     (d / f"{name}.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>{name}</AssemblyName><AssemblyVersion>{asm_v}</AssemblyVersion><FileVersion>{asm_v}</FileVersion><InformationalVersion>{info_v}</InformationalVersion><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><GenerateDependencyFile>false</GenerateDependencyFile><DebugType>none</DebugType></PropertyGroup><ItemGroup><Compile Include="{src}\\**\\*.cs" />{"".join(f'<Reference Include="{r}" Private="false" />' for r in refs)}</ItemGroup></Project>''', "utf-8")
     r = subprocess.run(["dotnet", "build", str(d), "-c", "Release", "-o", str(O / name), "--nologo", "-v", "q", "-p:UseSharedCompilation=false", "-nodeReuse:false"], capture_output=True, text=True)
     if r.returncode: sys.exit("\n".join(sorted({l.strip()[:300] for l in r.stdout.splitlines() if "error" in l})))

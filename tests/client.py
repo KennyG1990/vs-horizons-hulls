@@ -7,6 +7,7 @@ os.environ["VSLIVE_API_PORT"] = os.environ.get("CLIENT_PORT", "47810"); sys.dont
 if int(os.environ["VSLIVE_API_PORT"]) % 2: sys.exit("CLIENT_PORT has to be even, the editor takes the one above it")
 sys.path.insert(0, str(ROOT / "scripts/harness/hotload8"))
 import test as h
+sys.path.append(str(REPO / "tests")); from loaded import missing
 spec = importlib.util.spec_from_file_location("cb1", ROOT / "scripts/harness/crossbow1/test.py"); cb1 = importlib.util.module_from_spec(spec); spec.loader.exec_module(cb1)
 assert not h.repo_processes("VsLive.Editor", "VsLive.Engine"), "dev editor already running"
 def shot(to):
@@ -59,6 +60,8 @@ except BaseException:
     print("FAIL the editor did not answer, its exit code:", ed.poll() if ed else "not known", flush=True); end_all(ed, run.name); forget_signin(run / "data"); raise
 try:
     h.ready(world); say("in world")
+    for n in ("server-main.log", "client-main.log"):          # both sides load them for themselves
+        if gone := missing((run / "data/Logs" / n).read_text("utf-8-sig", "replace"), T / "mods-robot"): say("FAIL a mod did not load:", "; ".join(gone)); raise RuntimeError("a mod did not load")
     for c in ("/gamemode creative", "/time set 11:00", "/weather setprecip -1", "/weather acp 0", "/weather setw lightbreeze"): h.api("command", {"text": c})
     h.api("viewport", {"mode": "free", "cameraMode": "firstperson"}); time.sleep(4)
     seen = 0
