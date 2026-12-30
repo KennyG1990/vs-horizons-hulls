@@ -420,7 +420,8 @@ namespace HorizonsHulls
             }
             if (!HasBallast) return 0;
             double depth = Depth;
-            double strokeKg = floodIn ? 600.0 * (1.0 + Math.Sqrt(depth) * 0.15) : 600.0 / (1.0 + depth / 30.0);
+            // An arm has so much work in it and no more: 600 kg against the first block of water, half of that against three.
+            double strokeKg = floodIn ? 600.0 * (1.0 + Math.Sqrt(depth) * 0.15) : Math.Min(600.0, 1200.0 / (1.0 + depth));
             double moved = AdjustBallast(floodIn ? strokeKg : -strokeKg);
             if (Math.Abs(moved) > 1.0)
             {
@@ -432,10 +433,51 @@ namespace HorizonsHulls
             return moved;
         }
 
-        /// <summary>Available axle-driven ballast pump rate in kg/s (for pumping out against depth or flooding in).</summary>
-        public double PoweredPumpRate(bool floodIn)
+        // A pump with pistons and a governor on its stroke. At full stroke it moves so much with every turn, whatever the depth. What that takes from the shaft grows with the depth, and when it would be
+        // more than a shaft of that speed can give, the governor shortens the stroke. So one steam engine lifts 800 kg a second out of ten blocks of depth and 270 out of thirty, and never stalls.
+        const double PumpStroke = .03, PumpKeeps = .7, PumpPipes = 1, PumpTakes = EngineTorque / (93.0 * 93.0), ValveOpen = .18;          // cubic metres a radian, share of the work that reaches the water, blocks of depth lost in the pipes, what it may take from the shaft by its speed squared, square metres of open valve
+
+        double pumpUse, pumpHead;          // how much of what the pumps could move they moved in the last moment, and against how much water
+
+        /// <summary>What one pump moves at this speed, in kg a second, and what it takes from its shaft for it, in newton metres. Head is the water it works against, in blocks.</summary>
+        internal static (double Kg, double Torque) Pumping(double speed, double head)
         {
-            double depth = Depth;
+            speed = Math.Abs(speed); double full = Air.Water * G * (Math.Max(0, head) + PumpPipes) * PumpStroke / PumpKeeps, stroke = Math.Min(1, PumpTakes * speed * speed / full);
+            return (Air.Water * PumpStroke * stroke * speed, full * stroke);
+        }
+
+        /// <summary>What the pumps of a shaft take from it, seen from the shaft, whichever way it turns.</summary>
+        double PumpLoad(Shafts.Shaft shaft, double speed)
+        {
+            if (pumpUse <= 0) return 0;
+            double load = 0; foreach (var (_, _, hand) in shaft.Pumps) load += Pumping(speed * hand, pumpHead).Torque * Math.Abs(hand);
+            return load * pumpUse * Math.Sign(speed);
+        }
+
+        /// <summary>The pumps have moved so much of what they could, against so much water: from the next moment on their shafts feel it.</summary>
+        void PumpsWork(double moved, double could, double head)
+        {
+            if (could <= 0 || moved <= 0) return;
+            pumpUse = Math.Max(pumpUse, Math.Min(1, moved / could)); pumpHead = Math.Max(pumpHead, head);
+        }
+
+        /// <summary>How quickly all pumps together can change her weight at this depth with the steam she has, in kg a second. For whoever has to begin in time.</summary>
+        double PumpsAtBest(double depth)
+        {
+            double all = 0;
+            foreach (var shaft in Drive.All)
+            {
+                if (shaft.Pumps.Count == 0 || shaft.Engines.Count == 0) continue;
+                all += Math.Min(shaft.Pumps.Count, shaft.Engines.Count) * Pumping(93, depth).Kg;
+            }
+            return all;
+        }
+
+        /// <summary>Available axle-driven ballast pump rate in kg/s (for pumping out against depth or flooding in).</summary>
+        public double PoweredPumpRate(bool floodIn) => PoweredPumpRate(floodIn, Depth);
+
+        double PoweredPumpRate(bool floodIn, double depth)
+        {
             double rate = 0;
             for (int i = 0; i < ballastPumps.Count; i++)
             {
@@ -443,8 +485,8 @@ namespace HorizonsHulls
                 double rad = Math.Max(ShaftSpeedAt(at.X, at.Y, at.Z, side), ShaftSpeedAt(at.X, at.Y, at.Z, side.Opposite));
                 if (rad > 0.25)
                 {
-                    double baseKgS = 3000.0 * Math.Clamp(rad / 4.0, 0.25, 1.8);
-                    rate += floodIn ? baseKgS * (1.0 + Math.Sqrt(depth) * 0.15) : baseKgS / (1.0 + depth / 30.0);
+                    // Inwards the sea does the work: it comes through the open valve by itself, and the pump only helps against the pipes.
+                    rate += floodIn ? Pumping(rad, 0).Kg + Air.Water * ValveOpen * Math.Sqrt(2 * G * depth) : Pumping(rad, depth).Kg;
                 }
             }
             return rate;
@@ -493,7 +535,7 @@ namespace HorizonsHulls
             HullStrain = 0;
             CrushDepth = double.PositiveInfinity;
             subPlaneCmd = 0;
-            pumpDemand = 0;
+            pumpDemand = 0; pumpUse = pumpHead = 0;
 
             bool anySubFeatures = HasBallast || cabinCavities.Count > 0;
             if (!anySubFeatures)
@@ -550,7 +592,7 @@ namespace HorizonsHulls
 
                 if (activeDiveCmd && (Submerged || Climb < 0 || rise < -0.01))
                 {
-                    double wantVy;
+                    double wantVy, quickens = Math.Max(.01, PumpsAtBest(depth) * G / Math.Max(1, Body.Moves));          // how fast the pumps can change what she gains in speed
                     if (Climb != 0)
                     {
                         holdDepth = double.NaN;
@@ -576,7 +618,7 @@ namespace HorizonsHulls
                             }
                             else holdDepth = Math.Max(1.0, est);
                         }
-                        wantVy = double.IsNaN(holdDepth) ? 0 : GameMath.Clamp((depth - holdDepth) * 0.25, -0.8, 0.8);
+                        wantVy = double.IsNaN(holdDepth) ? 0 : GameMath.Clamp((depth - holdDepth) * Math.Min(.25, Math.Sqrt(quickens)), -0.8, 0.8);          // no faster than the pumps can follow
                     }
 
                     if (Submerged)
@@ -588,7 +630,7 @@ namespace HorizonsHulls
                         for (int i = 0; i < cavs.Count; i++) if (!cavs[i].IsTank) nonTankWaterKg += cavs[i].Water * Air.Water;
                         double totalWeightKg = Body.Mass + BallastKg + nonTankWaterKg;
                         double netBuoyKg = Body.SubmergedBlocks * Air.Water - totalWeightKg;
-                        double errVy = wantVy - vy;
+                        double now = netBuoyKg * G / Math.Max(1, Body.Moves), errVy = wantVy - vy - now * Math.Abs(now) / (2 * quickens);          // what she will still gain until the pumps have brought her back to even
                         double capLimit = Math.Max(2000.0, BallastCapacity * 0.28);
                         double wantBuoyKg = GameMath.Clamp(errVy * Math.Max(450.0, Body.Mass * 0.055), -capLimit, capLimit);
                         double deltaBallastKg = netBuoyKg - wantBuoyKg; // >0 flood IN (heavier), <0 pump OUT (lighter)
@@ -596,12 +638,12 @@ namespace HorizonsHulls
                         if (Math.Abs(deltaBallastKg) > 15.0)
                         {
                             bool floodIn = deltaBallastKg > 0;
-                            pumpDemand = Math.Clamp(deltaBallastKg / Math.Max(500.0, BallastCapacity * 0.08), -1.0, 1.0);
+                            pumpDemand = Math.Clamp(deltaBallastKg / Math.Max(60.0, .5 * PumpsAtBest(depth)), -1.0, 1.0);          // full steam for more than the pumps can do in half a second
                             double maxRate = PoweredPumpRate(floodIn);
                             if (maxRate > 1.0)
                             {
                                 double stepKg = Math.Sign(deltaBallastKg) * Math.Min(Math.Abs(deltaBallastKg), maxRate * dt);
-                                double moved = AdjustBallast(stepKg);
+                                double moved = AdjustBallast(stepKg); PumpsWork(Math.Abs(moved), maxRate * dt, floodIn ? 0 : depth);
                                 if (Math.Abs(moved) > 0.1) pumpWheelAngle = (pumpWheelAngle + (moved > 0 ? -4.0 : 4.0) * dt) % (GameMath.TWOPI * 100);
                             }
                         }
@@ -621,7 +663,7 @@ namespace HorizonsHulls
                         double maxOut = PoweredPumpRate(floodIn: false);
                         if (maxOut > 1.0)
                         {
-                            double moved = AdjustBallast(-Math.Min(BallastKg, maxOut * dt));
+                            double moved = AdjustBallast(-Math.Min(BallastKg, maxOut * dt)); PumpsWork(Math.Abs(moved), maxOut * dt, depth);
                             if (Math.Abs(moved) > 0.1) pumpWheelAngle = (pumpWheelAngle + 4.0 * dt) % (GameMath.TWOPI * 100);
                         }
                     }
