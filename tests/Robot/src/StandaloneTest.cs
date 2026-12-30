@@ -249,7 +249,7 @@ namespace HullsRobot
                     }
                     bs.Climb = 0;
                     Run(4);
-                    double aloft = bs.Height(ba); bool baseDrop = bs.DropAnchor(ba, 40);
+                    double aloft = bs.Height(ba), least = aloft; bool baseDrop = bs.DropAnchor(ba, 40);
                     var bPos0 = baseBody.Position.Clone();
                     double baseDrift = 0;
                     bool baseDrag = false;
@@ -258,11 +258,12 @@ namespace HullsRobot
                         Run(.5);
                         baseDrift = Math.Max(baseDrift, baseBody.Position.DistanceTo(bPos0));
                         if (bs.AnchorDragging) baseDrag = true;
+                        least = Math.Min(least, bs.Height(ba));
                         if (i % 10 == 0) yield return .02;
                     }
                     Check("floating base (>= 50 t) capstan anchor holds aloft in 4 m/s wind",
-                        baseBody.Mass >= 50000 && aloft > 4 && baseDrop && bs.Anchored && !baseDrag && baseDrift < 12.0,
-                        $"mass={bs.Mass / 1000:0.0} t (iron={ironPlaced}), moves={bs.Moves / 1000:0.0} t, {aloft:0.0} blocks up, drop={baseDrop}, drift={baseDrift:0.00}, dragged={baseDrag}");
+                        baseBody.Mass >= 50000 && aloft > 4 && least > .5 && baseDrop && bs.Anchored && !baseDrag && baseDrift < 12.0,
+                        $"mass={bs.Mass / 1000:0.0} t (iron={ironPlaced}), moves={bs.Moves / 1000:0.0} t, {aloft:0.0} blocks up, {least:0.0} at least at anchor, drop={baseDrop}, drift={baseDrift:0.00}, dragged={baseDrag}");
 
                     // Verify NotifyAnchorDrag reaches a player on a large base > 36 blocks from center and rate-limits to 8 s.
                     // At 45 blocks a second the capstan still holds her, as it should. This storm is more than it can hold, and it blows her towards the middle of the loaded land.

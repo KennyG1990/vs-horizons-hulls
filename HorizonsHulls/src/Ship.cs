@@ -705,6 +705,7 @@ namespace HorizonsHulls
                     {
                         hold = y + vy * GameMath.Clamp(.47 * Math.Sqrt(Math.Abs(vy) / up), 12, 40); easy = true;          // where she comes to rest by herself: further on when the burners are slow for what they carry
                         double air = Height(ba);
+                        if (vy < 0 && air > 3) hold = Math.Max(hold, y - air + 2);          // let go in time, she stops over the ground and not in it
                         if (air < 1.5 && asked > 0) { hold = y + 3 - air; easy = false; }
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
@@ -1089,17 +1090,34 @@ namespace HorizonsHulls
         {
             if ((tetherLook -= dt) <= 0)
             {
-                tetherLook = 1; tied.Clear(); bool Ours(RopeEnd e) => e.Tie == RopeTie.Body && (e.BodyId == Body.Id || balloons.Any(b => b.Id == e.BodyId));
-                foreach (var r in atlas.Ropes) if (r.A.Tie == RopeTie.World && Ours(r.B) || r.B.Tie == RopeTie.World && Ours(r.A)) tied.Add(r);
+                tetherLook = 1; tied.Clear();
+                foreach (var r in atlas.Ropes)
+                {
+                    // Every point it is fixed to is the land or she herself. Where it ends at another body it carries a load.
+                    bool land = false, own = false, other = false;
+                    void Look(RopeEnd e) { if (e.Tie == RopeTie.World) land = true; else if (Ours(e)) own = true; else other = true; }
+                    Look(r.A); Look(r.B); foreach (var g in r.Guides) Look(g.At);
+                    if (land && own && !other) tied.Add(r);
+                }
             }
             double pulls = anchorPulls;
             foreach (var r in tied)
             {
                 if (r.Tension < 1) continue;
-                var (land, own) = r.A.Tie == RopeTie.World ? (r.A, r.B) : (r.B, r.A); if (own.Tie != RopeTie.Body || atlas.GetBody(own.BodyId) is not { } body || land.At == null || own.At == null) continue;
-                var way = land.At - body.LocalToWorld(own.At); double far = way.Length(); if (far > .1) pulls += r.Tension * way.Y / far;
+                if (r.Guides.Count == 0)
+                {
+                    // Which way it leaves the knot: a slack rope hangs down from it first.
+                    bool a = r.A.Tie != RopeTie.World; Pull(r, r.PointAt(a ? 0 : r.Length), r.PointAt(a ? Math.Min(r.Length, .75) : Math.Max(0, r.Length - .75))); continue;
+                }
+                var last = r.A;
+                for (int i = 0; i <= r.Guides.Count; i++) { var next = i < r.Guides.Count ? r.Guides[i].At : r.B; if (last.Tie == RopeTie.World != (next.Tie == RopeTie.World)) { var (own, land) = last.Tie == RopeTie.World ? (next, last) : (last, next); Pull(r, Where(own), land.At); } last = next; }
             }
             tethers += (pulls - tethers) * Math.Min(1, dt); return tethers;
+
+            bool Mine(RopeEnd e) => e.Tie == RopeTie.Body && (e.BodyId == Body.Id || balloons.Any(b => b.Id == e.BodyId));
+            bool Ours(RopeEnd e) => Mine(e) || e.Tie == RopeTie.Hook && atlas.Ropes.FirstOrDefault(q => q.Id == e.HookRopeId) is { } hoist && (Mine(hoist.A) || Mine(hoist.B));
+            Vec3d Where(RopeEnd e) => e.Tie == RopeTie.Body && e.At != null ? atlas.GetBody(e.BodyId)?.LocalToWorld(e.At) : null;
+            void Pull(IRope r, Vec3d from, Vec3d to) { if (from == null || to == null) return; double far = from.DistanceTo(to); if (far > .01) pulls += r.Tension * (to.Y - from.Y) / far; }
         }
 
         void Anchor(double dt)
