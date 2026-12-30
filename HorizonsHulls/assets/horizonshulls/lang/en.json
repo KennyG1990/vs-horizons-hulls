@@ -503,7 +503,7 @@
  "dial-rudder": "Rudder",
  "dial-rudder-desc": "The arrow is where the wheel stands, the bar is how far the rudder has followed. It stays where you leave it. A tap moves it five degrees.",
  "dial-steam": "Steam",
- "dial-steam-desc": "How far the steam valve is open. Left of the mark the propeller runs backwards. A tap moves it five percent.",
+ "dial-steam-desc": "How far the steam valve is open. Left of a third the propeller runs backwards. A tap moves it five percent. The mark is where the lever stands. The engines get less than that while they would push her up harder than her burners can balance.",
  "dial-heat": "Heat",
  "dial-heat-desc": "How warm the air in the balloon is. The arrow shows how warm it has to be to carry the ship.",
  "dial-rotors": "Rotors",

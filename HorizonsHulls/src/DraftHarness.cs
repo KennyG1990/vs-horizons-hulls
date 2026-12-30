@@ -502,9 +502,9 @@ namespace HorizonsHulls
         }
 
         ShipYard Yard => sapi.ModLoader.GetModSystem<ShipYard>();
-        /// <summary>Whether this player may hitch an animal to it. A ship has an owner. A cart has none, so on somebody else's land it has to be one that they readied or drove last, or their elk would pull the town's own cart away.</summary>
+        /// <summary>Whether this player may hitch an animal to it. A ship has an owner. A cart has none, so on somebody else's land it has to be one that they or their group readied or drove last, or their elk would pull the town's own cart away.</summary>
         bool TakesTrace(IServerPlayer by, ISubGridBody body) => by == null || Yard?.Handles(by, body) != false
-            && (Yard?.Theirs(by, body) == true || body.Tags.TryGetValue(LastDriverTag, out var last) && last == by.PlayerUID || sapi.World.Claims.TryAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use));
+            && (Yard?.Theirs(by, body) == true || body.Tags.TryGetValue(LastDriverTag, out var last) && (last == by.PlayerUID || Friends(by, last)) || sapi.World.Claims.TryAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use));
 
         /// <summary>
         /// A harness is handled by whoever put it on, by their group, by the owner of the animal, and by anybody in creative mode. By everybody when nobody's name is on it, or when the animal has no owner and whoever put it on has not been here for a month.
@@ -790,7 +790,9 @@ namespace HorizonsHulls
             }
             if (!HandlesTeam(by, body.Id)) return;
             foreach (var other in teams.Values) if (other.DriverUid == by.PlayerUID) ReleaseReins(other, by);
-            team.DriverUid = by.PlayerUID; body.SetTag(LastDriverTag, by.PlayerUID);
+            team.DriverUid = by.PlayerUID;
+            // Sitting down on somebody else's land does not make an empty cart theirs, or they would hitch their own elk to it next and drive off.
+            if (team.Traces.Count > 0 || sapi.World.Claims.TestAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use) == EnumWorldAccessResponse.Granted) body.SetTag(LastDriverTag, by.PlayerUID);
             team.Driver = by;
             team.DriverWasOnline = sapi.World.PlayerByUid(by.PlayerUID) != null;
             team.SeatCell = cell.Copy();

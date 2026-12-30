@@ -151,7 +151,14 @@ namespace HullsRobot
             Check("with a driver's seat only her owner makes a cart of her, and her capstan keeps its name on it", !driven && said && drives && aboard != null && !loose && hers, $"a stranger {driven}, told {said}, the owner {drives}, capstan on it {aboard}, breaks for a stranger {loose}, for the owner {hers}");
             Clear(); yield return .1; s = CastBy(owner, 30, -8); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First(); foreach (var p in new[] { cap.DownCopy(), cap.NorthCopy(), cap.SouthCopy(), cap.EastCopy(), cap.WestCopy() }) ba.SetBlock(0, p);
             other = cap.AddCopy(-2, 0, 0); ba.SetBlock(winch, other); stranger.Told.Clear(); bool cut = yard.CastOff(stranger.Player, other, out s); string news = string.Join(", ", stranger.Told); if (cut) { Run(1); yard.LayUp(null, s); yield return .1; } bool stands = ba.GetBlock(cap).Code.Path == "capstan";
-            Check("with the planks gone from around her capstan a new one does not make her a stranger's", !cut && stands && news.Contains(NotYours), $"cast off {cut}, told {news}, the old capstan stands {stands}"); if (!cut) yard.CastOff(null, other, out _); foreach (var x in Ashore("capstan", here)) ba.SetBlock(0, x); Clear(); yield return .1;
+            Check("with the planks gone from around her capstan a new one does not make her a stranger's", !cut && stands && news.Contains(NotYours), $"cast off {cut}, told {news}, the old capstan stands {stands}"); 
+            if (!cut)
+            {
+                // A helm on top of the capstan that stands alone: two blocks are no ship.
+                ba.SetBlock(h.Id("horizonshulls:helm-east"), cap.UpCopy()); atlas.TryScanBuild(cap, 64, out var lone, out _); stranger.Told.Clear(); bool tricked = yard.CastOff(stranger.Player, other, out s); news = string.Join(", ", stranger.Told); if (tricked) { Run(1); yard.LayUp(null, s); yield return .1; }
+                Check("nor does a helm set down beside it", lone.Count == 2 && !tricked && news.Contains(NotYours), $"{lone.Count} blocks stand alone, cast off {tricked}, told {news}"); foreach (var x in Ashore("helm", here).Where(x => x.DistanceTo(cap) < 1.5f).ToList()) ba.SetBlock(0, x); if (!tricked) yard.CastOff(null, other, out _);
+            }
+            foreach (var x in Ashore("capstan", here)) ba.SetBlock(0, x); Clear(); yield return .1;
 
             // A rope from one's own boat to the balloon of an airship that lies laid up: she would come along as a balloon.
             var ac = new BlockPos(h.O.X + 40, h.Surface, h.O.Z, 0); h.Airship(ac, 1, 0, false); bool up = yard.CastOff(owner.Player, ac.AddCopy(6, 1, 0), out s); if (up) { Run(3); yard.LayUp(owner.Player, s); } yield return .1; var ah = Ashore("helm", ac).FirstOrDefault(); h.Boat(At(76, -14), 7); var tail = At(69, -14); var mine = At(81, -14).AddCopy(0, 1, 0);
@@ -209,11 +216,27 @@ namespace HullsRobot
 
             // The same ship on the bottom, with a keel of iron. Three rows of it weigh twice what she pushes aside when she is under to the rail.
             int deck = Named(s, "capstan").Y - 1, row = Named(s, "capstan").Z, iron = 0; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == deck && Math.Abs(p.Z - row) <= 1).ToList()) { s.Body.SetBlock(p.X, p.Y, p.Z, "game:metalblock-new-plain-iron"); iron++; }
-            s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(3); double under = h.Surface + 1 - s.Body.LocalToWorld(Named(s, "capstan").ToVec3d().Add(.5, 1, .5)).Y;
+            s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(10); double under = h.Surface + 1 - s.Body.LocalToWorld(Named(s, "capstan").ToVec3d().Add(.5, 1, .5)).Y;
             bool strangeUp = Works(stranger, s, "capstan", true), drowned = Steers(master, s), up = Works(master, s, "capstan", true) && atlas.GetBody(s.Body.Id) == null; yield return .1;
             Check("sunk on the bottom of their harbour they lay her up, and still do not steer her", under > 0 && !strangeUp && !drowned && up, $"{iron} blocks of iron, {s.Body.Mass / 1000:0} t, her capstan is {under:0.0} under water, lies on the ground {s.Body.OnGround}; a stranger lays her up {strangeUp}, the owner of the harbour steers {drowned}, lays her up {up}");
             var wreck = s.Body.Position.AsBlockPos; cap = Ashore("capstan", wreck).FirstOrDefault(); var helm = Ashore("helm", wreck).FirstOrDefault(); bool whole = cap != null && Breaks(master, cap); if (helm != null) ba.SetBlock(0, helm); bool rest = cap != null && Breaks(master, cap), foreign = cap != null && Breaks(stranger, cap);
             Check("they clear the wreck away: her capstan comes out once her helm is gone, for them alone", cap != null && helm != null && !whole && rest && !foreign, $"with her helm {whole}, without {rest}, a stranger {foreign}");
+
+            // A deep boat aground: her capstan is under water, her cabin with the helm is dry. That is no wreck. With water in the cabin it is.
+            {
+                Clear(); yield return .1; var c = At(34, 1); int oak = h.Id("horizonshulls:planking-oak"); void Set(int x, int y, int z, int id) { var p = c.AddCopy(x, y, z); ba.SetBlock(id, p); ba.SetBlock(0, p, BlockLayersAccess.Fluid); }
+                for (int x = -4; x <= 4; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 4; y++) if (y == 0 || x <= 1) Set(x, y, z, y is 0 or 3 || x is -4 or 1 || Math.Abs(z) == 2 ? oak : 0);
+                Set(-1, 1, 0, h.Id("horizonshulls:helm-east")); Set(3, 1, 0, h.Id("horizonshulls:capstan")); bool cast = yard.CastOff(owner.Player, c.AddCopy(3, 1, 0), out s);
+                if (cast)
+                {
+                    Run(1); int floor = Named(s, "capstan").Y - 1; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == floor).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "game:metalblock-new-plain-iron"); s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(10);
+                    double deep = h.Surface + 1 - s.Body.LocalToWorld(Named(s, "capstan").ToVec3d().Add(.5, 1, .5)).Y; var cabin = s.Body.Cavities.FirstOrDefault(q => !q.IsTank); double water = cabin?.Water / cabin?.Volume ?? -1; bool dry = Works(master, s, "capstan", true) && atlas.GetBody(s.Body.Id) == null;
+                    if (!dry && cabin != null) { cabin.AddLeak(new Vec3d(Named(s, "helm").X + .5, floor + 1.05, Named(s, "helm").Z + .5), .2); for (int i = 0; i < 60 && cabin.Water < .8 * cabin.Volume; i++) { Run(2, () => Keep(s)); if (i % 5 == 0) yield return .02; } }
+                    double later = cabin?.Water / cabin?.Volume ?? -1; bool full = !dry && Works(master, s, "capstan", true) && atlas.GetBody(s.Body.Id) == null;
+                    Check("a deep boat aground with a dry cabin is no wreck, with water in it she is", deep > 0 && water is >= 0 and < .2 && !dry && later > .5 && full, $"her capstan is {deep:0.0} under water, lies on the ground {s.Body.OnGround}, cabin {100 * water:0} % full: laid up {dry}; {100 * later:0} % full: laid up {full}");
+                }
+                else Check("the deep boat is cast off", false, $"told {string.Join(", ", owner.Told)}");
+            }
             sapi.World.Claims.Remove(claim); Clear(); yield return .1;
         }
 

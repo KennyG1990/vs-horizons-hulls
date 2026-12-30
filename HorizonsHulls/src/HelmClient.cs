@@ -245,7 +245,7 @@ namespace HorizonsHulls
         {
             var s = status; var line = new List<string>();
             string text = Keys(s) + "\n";
-            if (s.HasEngine) line.Add(L("hud-engine", Num(s.Throttle * 100, "0"), Num(s.Turns, "0")));
+            if (s.HasEngine) line.Add(L("hud-engine", Num(s.Steam * 100, "0"), Num(s.Turns, "0")));
             else if (s.HasSails) line.Add(L("hud-sails", L(s.Sails > .75 ? "full" : s.Sails > .1 ? "half" : "furled")));
             if (s.HasRudder) line.Add(L("hud-rudder", RudderText(s.Rudder)));
             line.Add(L("hud-speed", Num(s.Speed)));

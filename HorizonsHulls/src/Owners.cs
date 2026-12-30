@@ -119,7 +119,7 @@ namespace HorizonsHulls
         /// </summary>
         List<CapstanEntity> Named(IReadOnlyCollection<BlockPos> all)
         {
-            const int near = 2; int size = GlobalConstants.ChunkSize; var ba = sapi.World.BlockAccessor; var set = all as HashSet<BlockPos> ?? new HashSet<BlockPos>(all); var named = new List<CapstanEntity>();
+            const int near = 2, Few = 10; int size = GlobalConstants.ChunkSize; var ba = sapi.World.BlockAccessor; var set = all as HashSet<BlockPos> ?? new HashSet<BlockPos>(all); var named = new List<CapstanEntity>();
             if (set.Count == 0) return named;
             int x0 = int.MaxValue, y0 = x0, z0 = x0, x1 = int.MinValue, y1 = x1, z1 = x1;
             foreach (var p in set) { int y = p.InternalY; if (p.X < x0) x0 = p.X; if (p.X > x1) x1 = p.X; if (y < y0) y0 = y; if (y > y1) y1 = y; if (p.Z < z0) z0 = p.Z; if (p.Z > z1) z1 = p.Z; }
@@ -128,7 +128,8 @@ namespace HorizonsHulls
                     if (be is CapstanEntity { Owner: not null } c && (set.Contains(c.Pos) || Close(c.Pos) && CutOff(c.Pos))) named.Add(c);
             return named;
             bool Close(BlockPos p) { for (int x = -near; x <= near; x++) for (int y = -near; y <= near; y++) for (int z = -near; z <= near; z++) if (set.Contains(p.AddCopy(x, y, z))) return true; return false; }
-            bool CutOff(BlockPos p) => !atlas.TryScanBuild(p, Reach, out var hull, out _) || !hull.Any(h => ba.GetBlock(h) is BlockShipPart { Part: "helm" });
+            // Her helm stands near her capstan, so it is among the blocks also where the build goes on for too long. A helm set down beside a capstan that stands alone makes no ship of it.
+            bool CutOff(BlockPos p) { atlas.TryScanBuild(p, Reach, out var hull, out _); return hull.Count < Few || !hull.Any(h => ba.GetBlock(h) is BlockShipPart { Part: "helm" }); }
         }
 
         /// <summary>

@@ -187,5 +187,7 @@ namespace HorizonsHulls
         [ProtoMember(78)] public float VoyageLeft;
         /// <summary>Kilograms in a cubic metre of the air around her. Only the server knows pressure and damp.</summary>
         [ProtoMember(85)] public float AirDensity;
+        /// <summary>What the engines get of the steam. Less than the lever says while they would push her above her altitude.</summary>
+        [ProtoMember(86)] public float Steam;
     }
 }

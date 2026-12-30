@@ -392,8 +392,8 @@ namespace HorizonsHulls
                     break;
                 case "steam":
                     if (!s.HasEngine) { say = "-"; break; }
-                    double t = (s.Throttle + .5) / 1.5; Fill(Math.Min(t, 1 / 3.0), Math.Max(t, 1 / 3.0), brass); Mark(t, (s.On & (Holds.Speed | Holds.Place)) != 0);
-                    say = N(s.Throttle * 100, "0") + "%";
+                    double t = (s.Steam + .5) / 1.5; Fill(Math.Min(t, 1 / 3.0), Math.Max(t, 1 / 3.0), brass); Mark((s.Throttle + .5) / 1.5, (s.On & (Holds.Speed | Holds.Place)) != 0);
+                    say = N(s.Steam * 100, "0") + "%";
                     break;
                 case "heat":
                     double most = Math.Max(120, s.NeedsCelsius + 10); Fill(0, GameMath.Clamp(s.Celsius / most, 0, 1), s.Flame > .05 ? warm : brass); Mark(s.NeedsCelsius / most, false);

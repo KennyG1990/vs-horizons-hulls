@@ -534,21 +534,22 @@ namespace HullsRobot
                 if (stolen) Sits(stranger);
                 bool drives = Sits(owner), lets = !Sits(owner), back = Sits(owner); Sits(owner);
                 Check("a cart without animals is anybody's, a team is driven by its own people", empty && up && own && !stolen && drives && lets && back, $"stranger without a team {empty}, with one {stolen}; whoever put the harness on drives {drives}, lets go {lets}, gets back on {back}");
-                stranger.Group = 7; bool friend = Sits(stranger); if (friend) Sits(stranger); bool friendHitches = Hitches(stranger, theirs, 2.5); stranger.Group = 9;
+                stranger.Group = 7; bool friend = Sits(stranger); if (friend) Sits(stranger); bool friendHitches = Hitches(stranger, theirs, 2.5); stranger.Group = 9; draft.Unharness(stranger.Player, theirs); draft.EquipHarness(stranger.Player, null, theirs);          // off the ropes again, for what comes
                 Check("nobody hitches an animal into a stranger's team, a friend does", !joined && friendHitches, $"stranger {joined}, somebody of the same group {friendHitches}"); 
                 Check("somebody of the same group drives", friend, $"{friend}");
 
                 // Groups count as they are now. What was written down with the harness only speaks for somebody the game knows nothing about.
                 bool Drives(Somebody p) { bool has = Sits(p); if (has) Sits(p); return has; }
-                Joins(0); draft.Unharness(owner.Player, mine); draft.EquipHarness(owner.Player, null, mine); Hitches(owner, mine, .5); bool before = Drives(stranger); Joins(9); bool later = Drives(stranger); Joins(7); bool since = Drives(stranger);
+                Joins(0); draft.Unharness(owner.Player, mine); draft.EquipHarness(owner.Player, null, mine); bool alone = Hitches(owner, mine, .5), before = Drives(stranger); Joins(9); bool later = Drives(stranger); Joins(7); bool since = Drives(stranger);
                 var known = ((Vintagestory.Server.PlayerDataManager)sapi.PlayerData).PlayerDataByUid; var kept = known[owner.Player.PlayerUID]; known.Remove(owner.Player.PlayerUID); mine.WatchedAttributes.SetString(DraftSystem.AttrGroups, "9"); bool written = Drives(stranger); mine.WatchedAttributes.SetString(DraftSystem.AttrGroups, "7"); bool other = Drives(stranger); known[owner.Player.PlayerUID] = kept;
-                Check("a group counts as it is now, also one that the owner of the harness joined later", !before && later && !since && written && !other, $"no group {before}, joined later {later}, left since {since}; owner unknown: written group {written}, another {other}");
+                Check("a group counts as it is now, also one that the owner of the harness joined later", alone && !before && later && !since && written && !other, $"hitched {alone}, no group {before}, joined later {later}, left since {since}; owner unknown: written group {written}, another {other}");
 
                 // On somebody else's land: their own animal in their own harness, and only to a cart that they drove last.
                 var claim = new LandClaim { OwnedByPlayerUid = "somebody-else", LastKnownOwnerName = "somebody-else", ProtectionLevel = 1, Areas = { new Cuboidi(tx - 4, ty - 3, tz - 10, tx + 24, ty + 8, tz + 10) } }; sapi.World.Claims.Add(claim); Joins(7);
                 bool wild = draft.Unharness(owner.Player, theirs) , off = draft.Unharness(owner.Player, mine); sapi.World.Claims.Remove(claim); draft.EquipHarness(owner.Player, null, mine); Drives(owner); sapi.World.Claims.Add(claim);
-                bool ownCart = Hitches(owner, mine, .5); foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, "somebody-else"); bool townCart = Hitches(owner, mine, .5); sapi.World.Claims.Remove(claim);
-                Check("on somebody else's land they unhitch and hitch their own animal, at their own cart alone", !wild && off && ownCart && !townCart, $"takes a stranger's harness off {wild}, their own {off}; hitches to the cart they drove last {ownCart}, to one of the town {townCart}");
+                bool ownCart = Hitches(owner, mine, .5); foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, "somebody-else"); bool sits = Drives(owner), townCart = Hitches(owner, mine, .5);
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id); yield return .2; cart.SetTag(DraftSystem.LastDriverTag, owner.Player.PlayerUID); stranger.Group = 7; bool mate = Hitches(stranger, theirs, 2.5); stranger.Group = 9; sapi.World.Claims.Remove(claim);
+                Check("on somebody else's land they unhitch and hitch their own animal, at a cart of their own or of their group alone, and sitting down does not make it theirs", !wild && off && ownCart && sits && !townCart && mate, $"takes a stranger's harness off {wild}, their own {off}; hitches to the cart they drove last {ownCart}, sat on one of the town {sits}, hitches to it {townCart}, to one that somebody of their group drove last {mate}");
 
                 foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
                 atlas.RemoveBody(cart.Id);

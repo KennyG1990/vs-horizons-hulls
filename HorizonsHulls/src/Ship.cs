@@ -651,6 +651,12 @@ namespace HorizonsHulls
         /// </summary>
         internal double PushedUp { get; private set; }
         const double MadeGood = 3;          // seconds: so much of it she lets out hot air for as the burners put back in this time
+        /// <summary>
+        /// How much of the steam that is asked for the engines get. Two engines on one burner push her up harder than she can make good, and she would climb for as long as they run.
+        /// So while she keeps her altitude they are eased bit by bit, until she comes back to it. On a voyage the steersman has the valve.
+        /// </summary>
+        public double Eased { get; private set; } = 1;
+        internal double Steam => Throttle * (Flying && Balloon ? Eased : 1);
 
         double landLook, land = 200;          // how much air there is under her, looked up twice a second while she sinks
 
@@ -747,6 +753,8 @@ namespace HorizonsHulls
                     want = Math.Max(want, -Math.Max(lands && Land() < 4 ? GameMath.Clamp(.7 * up / Math.Max(1e-9, fades), .05, .5) : .05, MostSink(room, up, fades, resist / heavy, -want)));
                 }
                 double borrowed = Math.Max(0, PushedUp - MadeGood * up * heavy); gives = up * heavy / G;
+                if (Trip.Running || Math.Abs(Throttle) < .1) Eased = 1;
+                else if (Climb == 0 && rise == 0) Eased = GameMath.Clamp(Eased + (borrowed > 0 && y > hold + 3 ? -.02 : borrowed <= 0 && y < hold + 1 ? .002 : 0) * dt, .3, 1);
                 double left = Math.Max(.1 * up, up - fades * Math.Max(0, Math.Max(-vy, -want)));          // what the burners add in a second while she sinks
                 double now = (known + felt - borrowed) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? left : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? left : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));
                 double small = Math.Min(.02, 3 * up); if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -small, small);          // never more than the burners give in three seconds
@@ -947,7 +955,7 @@ namespace HorizonsHulls
 
         void SetFlying(bool on)
         {
-            Flying = on;
+            Flying = on; Eased = 1;
             landing = bias = felt = 0;
             asked = 0;
             lastClimb = Body.LinearVelocity.Y;
@@ -963,7 +971,7 @@ namespace HorizonsHulls
         {
             var wash = new List<(Vec3d, Vec3d, double)>();
             // In the air a balloon ship swings like a pendulum, so the second half of the steam comes on slowly; winged planes get crisp throttle.
-            double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Throttle) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Throttle - steam, -open * dt, open * dt);
+            double open = Flying && Balloon && Math.Abs(steam) >= .5 && Math.Abs(Steam) > Math.Abs(steam) ? .05 : .6; steam += GameMath.Clamp(Steam - steam, -open * dt, open * dt);
             Thrust = PushedUp = Raised = Shakes = 0; Level(dt);
             if (IsHelicopter) BeginHeliTick(dt, ba);
             foreach (var shaft in Drive.All)

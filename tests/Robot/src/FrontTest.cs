@@ -27,6 +27,8 @@ namespace HullsRobot
             var look = new Outlook(); for (int t = 0; t < 30; t++) look.Read(t, 15, 50); double worst = 0, felt = 15;
             for (double t = 30; t < 90; t += .15) { double up = 50 + 2 * Math.Clamp(t - 35, 0, 25); felt += (15 - .158 * (up - 50) - felt) * .15 / 4; look.Read(t, felt, up); worst = Math.Max(worst, Math.Abs(look.PerMinute)); }          // up at 2 a second for 25 seconds, the air around her four seconds behind
             look.Forget(); for (int t = 0; t < 30; t++) look.Read(t, 15, 50); double climbing = worst;
+            look.Forget(); worst = 0; for (double t = 0; t < 40; t += .15) { double down = 80 - 2 * t; look.Read(t, 15 - .158 * (down + 2 * 4 - 50), down); worst = Math.Max(worst, Math.Abs(look.PerMinute)); }          // somebody takes the helm while she sinks at 2 a second
+            Check("whoever takes the helm while she sinks is told of no front", worst < Outlook.Fast, $"at most {N(worst)} degrees a minute");
             look.Forget(); for (int t = 0; t < 5; t++) look.Read(t, 10 + t, 50); double few = look.PerMinute; for (int t = 5; t < 30; t++) look.Read(t, 10 + t * 16 / 56.0, 50); look.Forget();
             for (int t = 0; t < 30; t++) look.Read(t, 10 + t * 16 / 56.0, 50); double front = look.PerMinute; for (int t = 30; t < 60; t++) look.Read(t, 10 + 30 * 16 / 56.0, 50); double past = look.PerMinute;
             for (int t = 60; t < 90; t++) look.Read(t, 20 - t * 16 / 56.0, 50); double colder = look.PerMinute;
@@ -72,6 +74,16 @@ namespace HullsRobot
                     if (groundAt >= 0) break;
                     for (int i = 0; i < 24; i++) { Run(5, () => Keep(s)); if (i % 4 == 0) yield return .02; }
                 }
+            }
+            // ---- two engines on one burner, at full steam. By the sum they lift her by 9 blocks, run at half after that, and when they stop she sinks by less than one. If nothing eases them she is 50 blocks higher after three minutes.
+            {
+                celsius = 14; Clear(); Calm(); yield return .2; var s = Flyer(45, h.Surface, 0, 1.5); s.Climb = 1; Run(2); Up(s, 40);
+                foreach (var p in s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:burner").Skip(1).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "horizonshulls:planking-ebony");
+                double one = s.MostThrust; s.Body.SetBlock(-4, 1, 0, "horizonshulls:crossgear"); s.Body.SetBlock(-5, 1, 0, "horizonshulls:engine-west");
+                s.Climb = 0; for (int i = 0; i < 60; i++) { Run(5, () => Keep(s)); if (i % 4 == 0) yield return .02; if (i > 8 && Math.Abs(s.Body.LinearVelocity.Y) < .02) break; }
+                int engines = s.Drive.All.Sum(d => d.Engines.Count); double two = s.MostThrust, y0 = s.Body.Position.Y, high = 0, eased = 1; s.SetSteam(1); for (int i = 0; i < 360; i++) { Run(1, () => Keep(s)); high = Math.Max(high, s.Body.Position.Y - y0); eased = Math.Min(eased, s.Eased); if (i % 10 == 0) yield return .02; }
+                double held = s.Body.Position.Y - y0, low = held; s.SetSteam(0); for (int i = 0; i < 150; i++) { Run(1, () => Keep(s)); low = Math.Min(low, s.Body.Position.Y - y0); if (i % 10 == 0) yield return .02; }
+                Check("two engines on one burner do not carry her off, and when they stop she does not fall", engines == 2 && two > 1.5 * one && high is > 1.5 and < 20 && eased < .9 && Math.Abs(held) < 4 && low > -4, $"{engines} engines with {two / 1000:0.0} kN, one had {one / 1000:0.0}; {N(high)} blocks up at most, eased to {eased:0.00}, after six minutes {N(held)}, engines off {N(low)} at the lowest");
             }
             celsius = usual; Blow(null); Clear();
         }

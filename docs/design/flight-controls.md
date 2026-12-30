@@ -22,6 +22,8 @@ Letting go of the helm changes nothing either.
 
 **Why she does not trust the push of her engine.** The engine hangs far below the balloon. While it pushes it tips her, ahead her bow goes up, astern it goes down, and both times a part of the push points up. The governor lets out hot air for that only as far as the burners put it back within three seconds. For all of it, the lift would be missing as soon as the engine stops, and a large balloon with few burners never made that good again.
 
+**Why more engines than her burners can bear run slower.** What the governor does not make good carries her up. With one engine that is less than two blocks. Two engines on one burner would lift her for as long as they run, by 50 to 240 blocks in four minutes. So while she holds her altitude and is more than three blocks above it, they are eased by two hundredths a second until she comes back down to it, never below three tenths. She keeps her altitude then, and when the engines stop she sinks less than a block. The steam gauge shows what the engines get, and its mark where the lever stands. On a voyage the steersman has the valve and nothing is eased.
+
 ## Holds
 
 | Hold | Works with | Cannot when |

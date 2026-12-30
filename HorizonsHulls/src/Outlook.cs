@@ -27,7 +27,7 @@ namespace HorizonsHulls
         const double Every = 1, Back = 20;
         readonly Queue<(double At, double Celsius)> seen = new();
         const double Follows = 4;          // seconds: the air around a body changes only as fast as Atlas Core lets it
-        double last = double.NegativeInfinity, asked, followed = double.NaN;
+        double last = double.NegativeInfinity, asked, begun, followed = double.NaN;
 
         /// <summary>How many degrees a minute it gets warmer, seen over the last twenty seconds. Less than nothing: colder.</summary>
         public double PerMinute { get; private set; }
@@ -41,9 +41,11 @@ namespace HorizonsHulls
         public void Read(double seconds, double celsius, double altitude)
         {
             if (seconds < last || seconds - last > 5) Forget();
-            followed = double.IsNaN(followed) ? altitude : followed + (altitude - followed) * (1 - Math.Exp(-(seconds - asked) / Follows)); asked = seconds;
+            if (double.IsNaN(followed)) (followed, begun) = (altitude, seconds);
+            followed = followed + (altitude - followed) * (1 - Math.Exp(-(seconds - asked) / Follows)); asked = seconds;
             if (seconds - last < Every) return;
             last = seconds;
+            if (seconds - begun < 2 * Follows) return;          // how fast she sank before somebody took the helm is not known, and the air around her still tells of it
             seen.Enqueue((seconds, celsius + Air.Cooler * followed));
             while (seen.Peek().At < seconds - Back) seen.Dequeue();
             if (seen.Count < 6) { PerMinute = 0; return; }
