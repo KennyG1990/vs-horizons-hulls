@@ -38,16 +38,20 @@ namespace HullsRobot
                 for (int i = 0; i < 80; i++) { Run(5, () => { Keep(s); if (++n % 5 == 0) low = Math.Min(low, s.Clearance(ba)); }); if (took == 0 && Math.Abs(s.Clearance(ba) - 3) < 1 && Math.Abs(s.Body.LinearVelocity.Y) < .15) took = i * 5 + 5; yield return .02; }
                 Check($"sent down to three blocks as at the end of a voyage, she does not touch down ({ship})", low > .5 && took > 0, $"lowest {low:0.0} blocks, there after {took:0} s");
 
-                // The steersman must not take a slow ship for one that is stuck. She is at her place long before she is down, and it is near, or coming nearer would count as getting on.
-                foreach (var w in Settle(56)) yield return w;
-                s.Body.SetPose(new Vec3d(h.O.X, s.Body.Position.Y, h.O.Z), s.Trip.UprightQuat(0)); s.Body.LinearVelocity = new Vec3d(); Run(2); double keel = s.Body.Position.Y - s.Keel, sec = 0;
-                var go = yard.GoThere(s.Body.Id, new Vec3d(h.O.X + 10, keel - 42, h.O.Z), 0); double quick = 0, along = 0; void Watch() { var v = s.Body.LinearVelocity; if (v.Y < quick) (quick, along) = (v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)); }
-                while (s.Trip.Running && sec < 500) { Run(1, Watch); if (++sec % 10 == 0) yield return .02; }
-                // How she comes to rest there is written down and not judged: speeding up and braking lift her and press her down, and few burners cannot make up for that.
-                bool arrived = s.Trip.State == HorizonsHulls.VoyageState.Arrived; double still = s.Body.LinearVelocity.Y, off = s.Body.Position.Y - s.Keel - keel + 42, least2 = 99, bump = 0;
-                for (int i = 0; i < 30; i++) { Run(5, () => { if (++n % 5 == 0) { double air = s.Clearance(ba); least2 = Math.Min(least2, air); if (air > .3) bump = s.Body.LinearVelocity.Y; } }); if (i % 4 == 0) yield return .02; if (least2 < .3) break; }
-                Check($"on a voyage to a place 10 blocks away and 42 lower she arrives, however slowly she sinks ({ship})", go[0] == "underway" && arrived, $"{string.Join("/", go)}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s, {off:0.0} above it and sinking {-still:0.00}. Sank {-quick:0.00} at most, at {along:0.0} along. Afterwards {(least2 < .3 ? $"she came down to the ground at {-bump:0.00}" : $"never lower than {least2:0.0} over the ground")}");
-                s.Trip.CancelVoyage(); s.Man.Release(HorizonsHulls.Holds.Heading | HorizonsHulls.Holds.Speed | HorizonsHulls.Holds.Place); s.Body.LinearVelocity = new Vec3d(); s.Throttle = 0; s.Steer = 0;
+                // Three blocks away: the steersman must not take a slow ship for one that is stuck. She is at her place long before she is down, and coming nearer would count as getting on.
+                // Eighty blocks away: how fast she sinks while she flies.
+                foreach (int away in new[] { 3, 80 })
+                {
+                    foreach (var w in Settle(56)) yield return w;
+                    s.Body.SetPose(new Vec3d(h.O.X, s.Body.Position.Y, h.O.Z), s.Trip.UprightQuat(0)); s.Body.LinearVelocity = new Vec3d(); Run(2); double keel = s.Body.Position.Y - s.Keel, sec = 0;
+                    var go = yard.GoThere(s.Body.Id, new Vec3d(h.O.X + away, keel - 42, h.O.Z), 0); double quick = 0, along = 0; void Watch() { var v = s.Body.LinearVelocity; if (v.Y < quick) (quick, along) = (v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)); }
+                    while (s.Trip.Running && sec < 500) { Run(1, Watch); if (++sec % 10 == 0) yield return .02; }
+                    // How she comes to rest there is written down and not judged: speeding up and braking lift her and press her down, and few burners cannot make up for that.
+                    bool arrived = s.Trip.State == HorizonsHulls.VoyageState.Arrived; double still = s.Body.LinearVelocity.Y, off = s.Body.Position.Y - s.Keel - keel + 42, least2 = 99, bump = 0;
+                    for (int i = 0; i < 30; i++) { Run(5, () => { if (++n % 5 == 0) { double air = s.Clearance(ba); least2 = Math.Min(least2, air); if (air > .3) bump = s.Body.LinearVelocity.Y; } }); if (i % 4 == 0) yield return .02; if (least2 < .3) break; }
+                    Check($"on a voyage to a place {away} blocks away and 42 lower she arrives, however slowly she sinks ({ship})", go[0] == "underway" && arrived, $"{string.Join("/", go)}, {s.Trip.State} {s.Trip.LastError} after {sec:0} s, {off:0.0} above it and sinking {-still:0.00}. Sank {-quick:0.00} at most, at {along:0.0} along. Afterwards {(least2 < .3 ? $"she came down to the ground at {-bump:0.00}" : $"never lower than {least2:0.0} over the ground")}");
+                    s.Trip.CancelVoyage(); s.Man.Release(HorizonsHulls.Holds.Heading | HorizonsHulls.Holds.Speed | HorizonsHulls.Holds.Place); s.Body.LinearVelocity = new Vec3d(); s.Throttle = 0; s.Steer = 0;
+                }
                 s.Body.SetPose(new Vec3d(h.O.X + 45, s.Body.Position.Y, h.O.Z), s.Trip.UprightQuat(0)); Run(2);          // back over the open water: elsewhere the balloon may lie on the shore
 
                 foreach (var w in Settle(40)) yield return w;
