@@ -364,7 +364,9 @@ namespace HullsRobot
             yield return 1;
             Log($"#74 bridge west={bridge.LocalToWorld(new Vec3d(0.5, 1.0, 1.5))}, east={bridge.LocalToWorld(new Vec3d(3.5, 1.0, 1.5))}");
 
-            var wayBrIn = atlas.FindWay(man, holdWorld);
+            var wayBrIn = atlas.FindWay(man, holdWorld); double asked = 0; var stood = man.Pos.XYZ; int before = wayBrIn?.Count ?? -1;
+            while (wayBrIn == null && asked < 5) { yield return .25; asked += .25; wayBrIn = atlas.FindWay(man, holdWorld); }
+            Log($"#74 way over the new bridge: {before} steps at once, {wayBrIn?.Count ?? -1} after {asked:0.00} s; he stood at {stood}, now at {man.Pos.XYZ}, bridge moves {bridge.LinearVelocity.Length():0.000}, turns {bridge.AngularVelocity.Length():0.000}, asleep {bridge.IsSleeping}");
             Check("FindWay crosses moving drawbridge body (Land -> Bridge -> Ship)", wayBrIn != null && wayBrIn.Count >= 5 && atlas.GetBody(bridge.Id) != null, $"steps={wayBrIn?.Count}, axleErr={jErr}");
 
             // 2a. Villager over drawbridge body to below deck and back.

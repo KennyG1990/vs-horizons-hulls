@@ -49,6 +49,7 @@ namespace HorizonsHulls
         public bool Flying { get; private set; }
         public bool TooHeavy { get; private set; }
         public double Speed, Thrust, Flame, Vent, Rudder, WindAlong, WindSpeed;
+        bool easy;          // the altitude she holds is the one she was carried on to when the climb key was let go: she comes to it gently, or she would overshoot it and fall back
         double steam, hold = double.NaN, bias, landing, brace, capstan, lastClimb, felt, resist, unsaved, clock, wheelSpin;
         int asked;
         string set = "";
@@ -91,7 +92,7 @@ namespace HorizonsHulls
         /// <summary>True when wind or thrust exceeds what this ship's single capstan anchor can hold.</summary>
         public bool AnchorDragging { get; private set; }
         double anchorDragTime;
-        internal double HoldHeight { get => hold; set => hold = heliAltHold = value; }          // a helicopter keeps its own
+        internal double HoldHeight { get => hold; set { hold = heliAltHold = value; easy = false; } }          // a helicopter keeps its own
         internal void EnsureFlying() { if (!Flying) SetFlying(true); }
         internal void PrepareZeroJoltRelease() { hold = Body.Position.Y - Keel; landing = bias = felt = 0; lastClimb = 0; asked = 0; eased = 0; }
 
@@ -145,6 +146,7 @@ namespace HorizonsHulls
             Alarm = new ShipAlarm(this);
             Look(); version = -1;          // wings are measured from the live blocks, which only the first step can reach
             if (body.Tags.TryGetValue(SetTag, out set)) Recall(set);
+            if (body.Tags.TryGetValue(TurnsTag, out var turned)) RecallTurns(turned);
             if (body.Tags.TryGetValue(BerthTag, out var br)) Trip.RestoreBerthTag(br);
             if (body.Tags.TryGetValue(VoyageTag, out var vg)) Trip.RestoreVoyageTag(vg);
             if (!Trip.Running && !(Trip.ActiveBerth && !Trip.Clamped) && body.Tags.ContainsKey("atlas.keepChunks")) body.SetTag("atlas.keepChunks", null);
@@ -237,12 +239,33 @@ namespace HorizonsHulls
             if ((unsaved += dt) < 2) return;
             unsaved = 0;
             if (HasBallast) FlushTankNbt();
+            RememberTurns();
             var now = string.Join(";", new[] { Man.On.HasFlag(Holds.Heading) || Man.Place != null ? 0 : Steer, Man.Place != null ? 0 : Man.Speed != null ? Math.Round(Throttle, 1) : Throttle, Trim, hold, Man.Heading ?? double.NaN, Man.Speed ?? double.NaN, Man.Place?.X ?? double.NaN, Man.Place?.Z ?? double.NaN, Flaps, holdDepth }
                 .Select(d => d.ToString("0.###", CultureInfo.InvariantCulture)));
             if (now == set) return;
             set = now;
             Body.SetTag(SetTag, now);
         }
+
+        /// <summary>How fast each shaft turns, so that a helicopter in the air goes on flying after a restart and does not drop until her rotor is up to speed. Written down again only when it has changed by a twentieth of the most.</summary>
+        void RememberTurns()
+        {
+            if (shafts.Count == 0 && turnsSaved.Count == 0) return;
+            bool same = shafts.Count == turnsSaved.Count; if (same) foreach (var (k, s) in shafts) if (!turnsSaved.TryGetValue(k, out double was) || Math.Abs(was - s.Speed) > Fastest / 20 || was != 0 && s.Speed == 0) { same = false; break; }
+            if (same) return;
+            turnsSaved.Clear(); foreach (var (k, s) in shafts) turnsSaved[k] = s.Speed;
+            Body.SetTag(TurnsTag, shafts.Values.All(s => s.Speed == 0) ? null : string.Join(";", shafts.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Key}={s.Value.Speed:0.#}"))));
+        }
+        void RecallTurns(string s)
+        {
+            foreach (string part in s.Split(';'))
+            {
+                int at = part.LastIndexOf('='); if (at < 1 || !double.TryParse(part.AsSpan(at + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out double w) || !double.IsFinite(w)) continue;
+                shafts[part[..at]] = (GameMath.Clamp(w, -Fastest, Fastest), 0); turnsSaved[part[..at]] = w;
+            }
+        }
+        readonly Dictionary<string, double> turnsSaved = new();
+        public const string TurnsTag = "horizonshulls.turns";
 
         public static double Wrap(double a) => GameMath.Mod(a + Math.PI, GameMath.TWOPI) - Math.PI;
 
@@ -295,14 +318,15 @@ namespace HorizonsHulls
             }
         }
         /// <summary>How fast the rudders, hard over, can change the turn right now, in radians a second each second.</summary>
-        public double TurnPower
-        {
-            get
-            {
-                double arm = 0; foreach (var p in rudders) { double dx = p.X + .5 - Body.LocalCenterOfMass.X, dz = p.Z + .5 - Body.LocalCenterOfMass.Z; arm += Math.Abs(dx * Bow.Normali.X + dz * Bow.Normali.Z); }
-                double part = Body.SubmergedBlocks > 0 && !Flying ? 1000.0 / Blade.Length : Body.AirDensity, turns = Body.Inertia.Y; foreach (var b in balloons) turns += b.Inertia.Y; return .5 * part * RudderArea * RudderFlow * RudderFlow * 1.2 * arm / Math.Max(1, turns);
-            }
-        }
+        public double TurnPower => RudderBite * RudderFlow * RudderFlow;
+        /// <summary>The same in a stream of one block a second.</summary>
+        internal double RudderBite { get { double part = Body.SubmergedBlocks > 0 && !Flying ? 1000.0 / Blade.Length : Body.AirDensity; return .5 * part * RudderArea * 1.2 * RudderArms / Math.Max(1, YawInertia); } }
+        /// <summary>What turns her with the rudder also pushes her aside, by so many blocks a second each second for every radian a second each second.</summary>
+        internal double RudderShove => rudders.Count == 0 ? 0 : YawInertia * rudders.Count / Math.Max(1, RudderArms * Moves);
+        double RudderArms { get { double arm = 0; foreach (var p in rudders) { double dx = p.X + .5 - Body.LocalCenterOfMass.X, dz = p.Z + .5 - Body.LocalCenterOfMass.Z; arm += Math.Abs(dx * Bow.Normali.X + dz * Bow.Normali.Z); } return arm; } }
+        double YawInertia { get { double turns = Body.Inertia.Y; foreach (var b in balloons) turns += b.Inertia.Y; return turns; } }
+        /// <summary>How fast her bow comes up, in radians a second.</summary>
+        internal double Nodding { get { var side = Body.DirectionToWorld(new Vec3d(-Bow.Normali.Z, 0, Bow.Normali.X)); var w = Body.AngularVelocity; return w.X * side.X + w.Y * side.Y + w.Z * side.Z; } }
         public double MostLift => Bags.Sum(b => b.MostLiftKg);
         /// <summary>How much warmer than the air around the burners can keep the balloon.</summary>
         public double Warmer => Bags.Count == 0 ? 0 : BurnerPower * burners.Count / Math.Max(1, Bags.Sum(b => b.LossPerDegree));
@@ -675,11 +699,11 @@ namespace HorizonsHulls
                     if (rise != 0) hold = double.NaN;
                     else if (double.IsNaN(hold))
                     {
-                        hold = y + vy * 11; double air = Height(ba);
-                        if (air < 1.5 && asked > 0) hold = y + 3 - air;
+                        hold = y + vy * 12; easy = true; double air = Height(ba);
+                        if (air < 1.5 && asked > 0) { hold = y + 3 - air; easy = false; }
                         else if (air < .5 && asked < 0) { SetFlying(false); return; }
                     }
-                    want = rise != 0 ? rise : GameMath.Clamp((hold - y) * .12, -1.2, 1.2);
+                    want = rise != 0 ? rise : GameMath.Clamp((hold - y) * (easy ? .08 : .12), -1.2, 1.2);
                 }
                 double up = Math.Max(1e-4, (BurnerPower * heatedBurners - leaks) / warms * per * G / moves), down = Math.Max(1e-4, (Opening * (Celsius - Body.OutsideCelsius) + leaks / warms) * per * G / moves);
                 double now = (known + felt) / moves, lacks = want - vy - now * Math.Abs(now) / (2 * (now < 0 ? up : down)), push = Math.Sign(lacks) * Math.Min(.2, Math.Min(Math.Sqrt(1.6 * (lacks > 0 ? up : down) * Math.Abs(lacks)), .8 * Math.Abs(lacks)));

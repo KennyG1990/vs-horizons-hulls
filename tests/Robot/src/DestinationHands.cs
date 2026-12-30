@@ -22,7 +22,7 @@ namespace HullsRobot
         void HotbarGets(string code)
         {
             var p = Robot.Server.World.PlayerByUid(capi.World.Player.PlayerUID); var slot = p.InventoryManager.GetHotbarInventory()[0]; p.InventoryManager.ActiveHotbarSlotNumber = 0; capi.World.Player.InventoryManager.ActiveHotbarSlotNumber = 0;
-            slot.Itemstack = code == null ? null : new ItemStack(Robot.Server.World.GetBlock(new AssetLocation(code)), 1); slot.MarkDirty();
+            slot.Itemstack = code == null ? null : Robot.Server.World.GetBlock(new AssetLocation(code)) is { } block ? new ItemStack(block, 1) : new ItemStack(Robot.Server.World.GetItem(new AssetLocation(code)), 1); slot.MarkDirty();
         }
 
         /// <summary>Opens the list at the helm the way a player does: F, then the button.</summary>

@@ -42,5 +42,26 @@ namespace HorizonsHulls
             Steer(want, dt);
             Thrust(GameMath.Clamp(push, -.5 * most, .9 * most) * heavy, dt);
         }
+
+        /// <summary>The same without a wind to lean on: see <see cref="Foresight"/>.</summary>
+        void InStillAir(double dx, double dz, Vec3d v, Vec3d wind, double dt)
+        {
+            if (ship.MostThrust < 1) { ship.Throttle = 0; return; }
+            var (steam, turn) = ahead.Next(() =>
+            {
+                double heavy = Math.Max(1, ship.Moves), most = ship.MostThrust / heavy, push = ship.Thrust / heavy, flow = Math.Abs(ship.RudderFlow), side = ship.RudderShove;
+                if (Math.Abs(push) > .1 * most && flow > 1) streams += (GameMath.Clamp(flow / Math.Sqrt(Math.Abs(push)), 15, 200) - streams) * .2;
+                return new Foresight.Copy
+                {
+                    X = dx, Z = dz, VX = v.X, VZ = v.Z, Bow = ship.Bearing, Turning = ship.Turning, WindX = wind.X, WindZ = wind.Z, Valve = ship.Throttle, Spin = Math.Sign(push) * Math.Sqrt(Math.Min(1, Math.Abs(push) / most)),
+                    Pitch = Math.Asin(GameMath.Clamp(ship.Forward.Y, -1, 1)) * GameMath.RAD2DEG, Swing = ship.Nodding * GameMath.RAD2DEG, Leans = GameMath.RAD2DEG / 9.81 * heavy / Math.Max(1, ship.Mass),
+                    Most = most, Bite = .8 * ship.RudderBite, Aside = side, Stream = streams, Sleek = sleek
+                };
+            }, dt);
+            ship.Throttle += GameMath.Clamp(steam - ship.Throttle, -.5 * dt, .5 * dt);
+            ship.Steer += GameMath.Clamp(turn * (ship.RudderFlow < 0 ? -1 : 1) - ship.Steer, -1.5 * dt, 1.5 * dt);
+        }
+        readonly Foresight ahead = new();
+        double streams = 58;                    // the stream behind the propellers at a push of one newton for each kilogram that moves, learned as they push
     }
 }

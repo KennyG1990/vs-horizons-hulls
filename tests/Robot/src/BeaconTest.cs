@@ -366,7 +366,7 @@ namespace HullsRobot
                 flyer.Man.Hold(Holds.Heading);
                 flyer.SetSteam(1.0);
 
-                bool arrived = false;
+                bool arrived = false; int comes = 0;
                 double simElapsed = 0;
                 for (int step = 0; step < 650; step++) // up to 650 s of real flight
                 {
@@ -387,11 +387,13 @@ namespace HullsRobot
                     if (step % 25 == 0) yield return .02;
                 }
 
-                // Immediately engage station-hold within <= 16 b of the beacon and descend smoothly in the crosswind!
+                // As a pilot would: hold the place in the crosswind, wait until she has come round into it and is back, then descend.
                 if (arrived)
                 {
                     flyer.Man.Release(Holds.Heading);
                     flyer.Man.Hold(Holds.Place);
+                    var hold = flyer.Man.Place.Clone(); double Off() => Math.Sqrt(Math.Pow(flyer.Body.Position.X - hold.X, 2) + Math.Pow(flyer.Body.Position.Z - hold.Z, 2));
+                    for (int calm = 0; calm < 20 && comes < 260; comes++) { Run(1); calm = Off() < 8 ? calm + 1 : 0; if (comes % 20 == 0) yield return .02; }
                     flyer.Trim = -1.2;
                     for (int s = 0; s < 160 && flyer.Flying; s++)
                     {
@@ -406,9 +408,9 @@ namespace HullsRobot
                 foreach (var p in new[] { homePos, farGear4, midAxle4, millPos4, axleTop4, millBase4 }) ba.SetBlock(0, p);
                 yard.Beacons.Remove(homeBid);
 
-                Check("unloaded base beacon persists at 1,500 b, NavTag persists, and robot airship homes 1,500 b by the needle alone and lands within 30 blocks",
-                    unloadedPersisted && navTagPersisted && startDist >= 1500.0 && arrived && !flyer.Flying && finalDist < 30.0,
-                    $"unloadedOk={unloadedPersisted} (unloadedChunk={chunkIsUnloaded}, d={unloadedNav.Distance:0}), navTag={navTagPersisted}, startDist={startDist:0}b, arrived={arrived} in {simElapsed:0}s, landed={!flyer.Flying}, finalDist={finalDist:0.0}b");
+                Check("unloaded base beacon persists at 1,500 b, NavTag persists, and robot airship homes 1,500 b by the needle alone, holds her place in the wind and lands where the needle took her",
+                    unloadedPersisted && navTagPersisted && startDist >= 1500.0 && arrived && !flyer.Flying && comes < 260 && finalDist < 26.0,
+                    $"unloadedOk={unloadedPersisted} (unloadedChunk={chunkIsUnloaded}, d={unloadedNav.Distance:0}), navTag={navTagPersisted}, startDist={startDist:0}b, arrived={arrived} in {simElapsed:0}s, back over her place after {comes} s, landed={!flyer.Flying}, finalDist={finalDist:0.0}b");
                 Blow(_ => new Vec3d());
                 Clear();
             }

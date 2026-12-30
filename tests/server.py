@@ -1,6 +1,6 @@
 """Run robot parts on stock 1.22.7 dedicated servers, in parallel. Build first. Usage: server.py a b c d, or no letters for all.
-Parts q and ovc measure cost, so run them alone. N sets how many servers run at once (4), PORT the first port, for a second run beside it."""
-import json, os, re, shutil, subprocess, sys, time
+A part with @ and a number runs with that many degrees outside, for example w@-20; without it is 20. Parts q and ovc measure cost, so run them alone. N sets how many servers run at once (4), PORT the first port, for a second run beside it."""
+import json, os, re, shutil, socket, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 T = Path(__file__).resolve().parents[1] / "run/test"; EXE = Path(os.environ["APPDATA"]) / "Vintagestory/VintagestoryServer.exe"
@@ -33,9 +33,19 @@ def fresh(data, port):
     p = data / "serverconfig.json"; c = json.loads(p.read_text("utf-8-sig")); c.update(VerifyPlayerAuth=False, AdvertiseServer=False, Port=port, Ip="127.0.0.1"); c["WorldConfig"].update(WorldName="atlas-ship-test", PlayStyle="creativebuilding", WorldType="superflat"); p.write_text(json.dumps(c, indent=2), "utf-8")
 def envof(data):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("VSLIVE_", "DOTNET_STARTUP", "DOTNET_MODIF"))}; env["APPDATA"] = env["LOCALAPPDATA"] = str(data); return env
+def free(port):
+    """Whether nobody listens there. A server that finds its port taken ends at once and says nothing about why."""
+    with socket.socket() as s:
+        try: s.bind(("127.0.0.1", port)); return True
+        except OSError: return False
+def ports(first):
+    while True:
+        if free(first): yield first
+        first += 1
 def go(part, port):
-    data = T / ("server-" + part); out = []; t0 = time.time()
-    env = envof(data); copy(data)
+    data = T / ("server-" + part); out = []; t0 = time.time(); name = part
+    env = envof(data); copy(data); part, _, degrees = part.partition("@")
+    if degrees: env["HULLSROBOT_CELSIUS"] = degrees
     once(data, port, env, (["/atlas selftest"] if part == "a" else []) + ["/robot " + part], "[robot] DONE", 280, out)
     if part == "k": once(data, port, env, ["/robot aloft"], "[robot] DONE", 40, out)
     if part == "dr5": once(data, port, env, ["/robot dr5b"], "[robot] DONE", 40, out)
@@ -62,7 +72,7 @@ def go(part, port):
     if part == "rb": once(data, port, env, ["/robot rbb"], "[robot] DONE", 40, out)
     if part == "t": once(data, port, env, ["/robot aboard"], "[robot] DONE", 40, out)
     if part == "d": once(data, port, env, ["/robot restart"], "[robot] DONE", 40, out)
-    return f"=== {part} {time.time() - t0:.0f}s\n" + "\n".join(dict.fromkeys(out))
+    return f"=== {name} {time.time() - t0:.0f}s\n" + "\n".join(dict.fromkeys(out))
 TEMPLATE = T / "server-template"
 def template():
     if (TEMPLATE / "ready").exists(): return
@@ -75,4 +85,4 @@ def copy(data):
 if __name__ == "__main__":
     template(); parts = sys.argv[1:] or [*"abcdefghijklmnoprstuvw", "w1", "y0", "y1", "y2", "z0", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z8", "z9", "z10", "hvh", "zp", "bh", "bhr", "norope", "noroper", "sl", "wt", "wtr", "mb", "mbr", "anc", "ancr", "lft", "lftr", "spn", "spnr", "hzp", "hzpr", "btk", "btkr", "wv", "wng", "wngr", "sub", "subr", "dft", "dftr", "alm", "bcn", "sew", "ra", "rb", "rc", "rd", "re", "rf", "rg", "rh", "ri", "rj", "rk", "wn", "wr", "wa", "mh", "ml", "bl", "al", "kg", "co", "ov", "ovr", "ovw", "ovb", "ovc", "cgo", "cgor", "voy", "voyr", "base10k", "lb", "brch", "brchr", "hl", "hlb", "hlp", "hlr", "hls", "lin", "lif", "bhg", "dst", "dsn", "dstr", "vw", "wf", "impr", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr10", "dr11", "na", "nb", "nc", "nd", "ne", "pl", "gr"]
     with ThreadPoolExecutor(int(os.environ.get("N", 4))) as ex:
-        for f in as_completed([ex.submit(go, p, int(os.environ.get("PORT", 47941)) + i) for i, p in enumerate(parts)]): print(f.result(), flush=True)
+        for f in as_completed([ex.submit(go, p, at) for p, at in zip(parts, ports(int(os.environ.get("PORT", 47941))))]): print(f.result(), flush=True)

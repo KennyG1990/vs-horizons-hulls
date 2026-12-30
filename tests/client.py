@@ -43,7 +43,7 @@ try:
         if part in ("ropes", "rappel", "crew"): h.api("command", {"text": "/robot " + dict(ropes="tower", rappel="park", crew="crew")[part]})
         if part == "show": h.api("command", {"text": "/robot show"})
         if part == "tour": h.api("command", {"text": "/robot tour"})
-        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide", "dest") else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
+        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide", "dest", "keeps") else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
         while time.time() < end and not done:
             lines = [l for l in log.read_text("utf-8", "replace").splitlines() if "[hands]" in l]
             for l in lines[seen:]:

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using HorizonsHulls;
@@ -60,6 +61,14 @@ namespace HullsRobot
             Clear(); foreach (var p in built) ba.SetBlock(0, p);
         }
 
+        /// <summary>What the look ahead makes of the land, seen from her keel.</summary>
+        static string Sees(Ship s)
+        {
+            object Of(string f) => typeof(Voyage).GetField(f, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(s.Trip); double keel = s.Body.Position.Y - s.Keel;
+            string Alt(string f) => Of(f) is double d && Math.Abs(d) < 1e6 ? $"{d - keel:0.0}" : "-";
+            return $"over {Alt("over")} under {Alt("under")} too high in {(Of("tooHigh") is double t && t < 1e6 ? t : 999):0} sinks {Of("sinks")}";
+        }
+
         /// <summary>What an independent reading of the change found: a ridge at full speed, a roof, the wrong side of a pier, a place just above the ground, a helicopter and a boat at the lines, and a berth that must not grab again.</summary>
         IEnumerable<double> BerthsAndLand()
         {
@@ -72,12 +81,12 @@ namespace HullsRobot
             // a ridge that is much too high and has a niche at her altitude, at full speed
             int ridge = (int)home.X + 330, top = (int)keel + 60; for (int x = 0; x < 3; x++) for (int z = -30; z <= 30; z++) for (int y = top - 75; y <= top; y++) if (x == 2 || Math.Abs(z) > 5 || y < keel - 3 || y > keel + 2 * wide + 6) Build(ridge + x, y, (int)home.Z + z); yield return .5;          // with a niche that she fits in
             Here(s); Run(2); yard.GoThere(s.Body.Id, new Vec3d(home.X + 390, keel, home.Z), 0); double gap = 99, over = 99, fast = 0; int sec = 0;
-            while (s.Trip.Running && sec < 600) { Run(1, () => { double x = s.Body.Position.X, low = s.Body.Position.Y - s.Keel - top - 1; fast = Math.Max(fast, s.Body.LinearVelocity.X); if (x < ridge && low < 0) gap = Math.Min(gap, ridge - x - wide); if (Math.Abs(x - ridge - 1.5) < 4) over = Math.Min(over, low); }); if (++sec % 20 == 0) yield return .02; }
+            while (s.Trip.Running && sec < 600) { Run(1, () => { double x = s.Body.Position.X, low = s.Body.Position.Y - s.Keel - top - 1; fast = Math.Max(fast, s.Body.LinearVelocity.X); if (x < ridge && low < 0) gap = Math.Min(gap, ridge - x - wide); if (Math.Abs(x - ridge - 1.5) < 4) over = Math.Min(over, low); }); if (tell) Log($"R {sec} s: bow {ridge - s.Body.Position.X - wide:0.0} from the rock, keel {s.Body.Position.Y - s.Keel - top - 1:0.0} over it, {s.Body.LinearVelocity.X:0.00} ahead {s.Body.LinearVelocity.Y:0.00} up, throttle {s.Throttle:0.00}, bow {Heading(s):0}, nose {Pitch(s):0.0}, {s.Trip.State} waits {s.Trip.Waits}"); if (++sec % 20 == 0) yield return .02; }
             Check("at full speed she stops in front of a ridge that is much too high, and goes on when she is above it", gap > .5 && over > .3 && s.Trip.State == VoyageState.Arrived, $"{gap:0.0} blocks between bow and rock, {over:0.0} above it, up to {fast:0.0} blocks a second, {s.Trip.State} {s.Trip.LastError} after {sec} s"); Raze(); yield return .2;
 
             // a berth in a hall
             var at = new BlockPos(h.O.X - 40, h.Surface + 18, h.O.Z - 14, 0); Quay(at, 2); yield return .2; var pose = s.Trip.PoseForBerth(at, BlockFacing.SOUTH); int roof = (int)(pose.KeelY + 2 * wide + 4); for (int x = -12; x <= 12; x++) for (int z = -4; z <= 14; z++) Build(at.X + x, roof, at.Z + z); yield return .3;
-            s.Trip.CancelVoyage(); s.Body.SetPose(pose.CenterWorld.AddCopy(50, 0, 6), level); Here(s); Run(2); yard.GoToBerth(s.Body.Id, at); sec = 0; double high = 0; while (sec < 300 && (s.Trip.Running || s.Berthed && !s.Trip.Clamped)) { Run(1); high = Math.Max(high, s.Body.Position.Y - pose.CenterWorld.Y); if (++sec % 20 == 0) yield return .02; }
+            s.Trip.CancelVoyage(); s.Body.SetPose(pose.CenterWorld.AddCopy(50, 0, 6), level); Here(s); Run(2); yard.GoToBerth(s.Body.Id, at); sec = 0; double high = 0; while (sec < 300 && (s.Trip.Running || s.Berthed && !s.Trip.Clamped)) { Run(1); high = Math.Max(high, s.Body.Position.Y - pose.CenterWorld.Y); if (tell) Log($"B {sec} s: {s.Body.Position.X - pose.CenterWorld.X:0.0} {s.Body.Position.Z - pose.CenterWorld.Z:0.0} from her place, {s.Body.Position.Y - pose.CenterWorld.Y:0.0} above it, moves {s.Body.LinearVelocity.X:0.0} {s.Body.LinearVelocity.Y:0.0} {s.Body.LinearVelocity.Z:0.0}, {Sees(s)} waits {s.Trip.Waits} {s.Trip.State}"); if (++sec % 20 == 0) yield return .02; }
             Check("a berth under a roof is reached under the roof", s.Trip.Clamped && high < 5, $"{s.Trip.State} {s.Trip.LastError} after {sec} s, never more than {high:0.0} above her place"); s.Trip.Undock(0);
             s.Body.SetPose(pose.CenterWorld.AddCopy(70, 2 * wide + 12, 6), level); Here(s); Run(2); yard.GoToBerth(s.Body.Id, at); sec = 0; while (sec < 600 && (s.Trip.Running || s.Berthed && !s.Trip.Clamped)) { Run(1); if (++sec % 20 == 0) yield return .02; }
             Check("and from above the roof, by coming down in front of it", s.Trip.Clamped, $"{s.Trip.State} {s.Trip.LastError} after {sec} s"); s.Trip.Undock(0);
@@ -85,7 +94,7 @@ namespace HullsRobot
             Check("and left under the roof", s.Trip.State == VoyageState.Arrived && high < 5, $"{s.Trip.State} {s.Trip.LastError} after {sec} s, never more than {high:0.0} above her place"); foreach (var p in built) if (p.Y == roof) ba.SetBlock(0, p); yield return .2;
 
             // from the wrong side of the pier
-            s.Trip.CancelVoyage(); s.Body.SetPose(pose.CenterWorld.AddCopy(0, 0, -9.5), level); Here(s); Run(2); yard.GoToBerth(s.Body.Id, at); sec = 0; double skim = 99; while (sec < 600 && (s.Trip.Running || s.Berthed && !s.Trip.Clamped)) { Run(1, () => { if (Math.Abs(s.Body.Position.X - at.X - .5) < s.HullHalfWidth + 2 && s.Body.Position.Z > at.Z - 3 && s.Body.Position.Z < at.Z + 1) skim = Math.Min(skim, s.Body.Position.Y - s.Keel - at.Y - 1); }); if (++sec % 20 == 0) yield return .02; }
+            s.Trip.CancelVoyage(); s.Body.SetPose(pose.CenterWorld.AddCopy(0, 0, -9.5), level); Here(s); Run(2); yard.GoToBerth(s.Body.Id, at); sec = 0; double skim = 99; while (sec < 600 && (s.Trip.Running || s.Berthed && !s.Trip.Clamped)) { Run(1, () => { if (Math.Abs(s.Body.Position.X - at.X - .5) < s.HullHalfWidth + 2 && s.Body.Position.Z > at.Z - 3 && s.Body.Position.Z < at.Z + 1) skim = Math.Min(skim, s.Body.Position.Y - s.Keel - at.Y - 1); }); if (tell) Log($"P {sec} s: {s.Body.Position.X - at.X - .5:0.0} {s.Body.Position.Z - at.Z - .5:0.0} from the berth, keel {s.Body.Position.Y - s.Keel - at.Y - 1:0.0} over it, moves {s.Body.LinearVelocity.X:0.0} {s.Body.LinearVelocity.Y:0.0} {s.Body.LinearVelocity.Z:0.0}, bow {Heading(s):0}, {Sees(s)} {s.Trip.State}{(skim < 98 ? $" skim {skim:0.0}" : "")}"); if (++sec % 20 == 0) yield return .02; }
             Check("from the wrong side of a pier she goes round it, or over it with room", s.Trip.Clamped && skim > .3, $"{s.Trip.State} {s.Trip.LastError} after {sec} s, {(skim > 98 ? "never over it" : $"{skim:0.0} above the berth")}"); s.Trip.Undock(0);
 
             // a berth that had to let go leaves her alone, until somebody sends her there again

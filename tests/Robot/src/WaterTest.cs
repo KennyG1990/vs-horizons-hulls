@@ -655,7 +655,10 @@ namespace HullsRobot
                     for (int sy = 0; sy <= 1; sy++)
                         for (int sz = -2; sz <= 1; sz++)
                             ba.BreakBlock(site.AddCopy(-7, sy, sz), null);
-                    yield return 12.0;
+                    // A busy computer runs fewer ticks in a second, so wait for the water and not for the clock.
+                    double settled = 0, last = lockBasin.Level;
+                    for (double t = 0; t < 90 && settled < 4; t += .5) { yield return .5; settled = lockBasin.Level - last < .002 && lockBasin.Level > lockLvlLow + .5 ? settled + .5 : 0; last = lockBasin.Level; }
+                    yield return 2;
 
                     double yHigh = lockShip.Body.Position.Y;
                     double lockLvlHigh = lockBasin.Level;

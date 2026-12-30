@@ -17,7 +17,7 @@ namespace HorizonsHulls
         public Vec3d Place;
         double helm, valve, sideTrim;
         double offCourse, tooSlow, adrift;
-        bool windy, fetching, turning, astern;
+        bool windy, astern;
 
         public Steersman(Ship ship) => this.ship = ship;
 
@@ -33,7 +33,7 @@ namespace HorizonsHulls
             if (what != Holds.Place) return;
             Heading = Speed = null;
             Place = ship.Body.Position.Clone();
-            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = astern = false; ahead.Forget();
         }
         void Begin() { helm = 0; offCourse = 0; }
 
@@ -65,7 +65,7 @@ namespace HorizonsHulls
         /// <summary>Resets internal station-keeping integrators before a voyage hands terminal approach to <see cref="DriveTo"/>.</summary>
         internal void ResetDrive()
         {
-            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = fetching = turning = astern = false;
+            Begin(); valve = 0; sideTrim = 0; adrift = 0; leftX = leftZ = 0; windy = astern = false; ahead.Forget();
         }
 
         /// <summary>Uses the steersman's proven wind-crabbed / still-air station-keeping controller to bring the ship smoothly onto <paramref name="target"/> without mutating player holds.</summary>
@@ -174,61 +174,10 @@ namespace HorizonsHulls
             double blows = Math.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
             bool wasWindy = windy;
             windy = blows > (windy ? .8 : 1);
-            if (windy != wasWindy) { turning = fetching = astern = false; valve = 0; }
-            if (!windy) { InStillAir(dx, dz, far, v, wind, dt, voyage); return; }
+            if (windy != wasWindy) { astern = false; valve = 0; ahead.Forget(); }
+            if (!windy) { InStillAir(dx, dz, v, wind, dt); return; }
 
             InWind(dx, dz, far, blows, v, wind, dt);
-        }
-
-        /// <summary>
-        /// Without a steady wind to lean on, brake drift and compensate for any light breeze along the bow.
-        /// When the ship has drifted off, pivot gently on the spot using small ahead/astern wash pulses and glide smoothly back.
-        /// </summary>
-        void InStillAir(double dx, double dz, double far, Vec3d v, Vec3d wind, double dt, bool voyage = false)
-        {
-            double bow = ship.Bearing, fx = Math.Cos(bow), fz = -Math.Sin(bow), goes = v.X * fx + v.Z * fz, wF = wind.X * fx + wind.Z * fz;
-            double pace = 0, tx = 0, tz = 0;
-            fetching = far > (fetching ? 2 : 5);
-            if (fetching)
-            {
-                double maxPace = voyage ? Math.Min(1.6, Math.Sqrt(2 * .03 * Math.Max(0, far - 1.5)) + .25) : Math.Min(.65, .035 * far);
-                (pace, tx, tz) = (maxPace, -dx / far, -dz / far);
-                bool ahead = tx * fx + tz * fz >= 0;
-                double wantHead = Math.Atan2(-tz, tx) + (ahead ? 0 : Math.PI);
-                double off;
-                // Do not throw hard rudder into reverse braking wash while gliding ahead or pivoting during a voyage:
-                // strong reverse slipstream on a stern rudder shoves a low-drag airship sideways off its approach corridor.
-                if (voyage && ship.RudderFlow < -0.5 && (ahead || turning))
-                {
-                    off = Ship.Wrap(wantHead - ship.Bearing);
-                    ship.Steer += GameMath.Clamp(-ship.Steer, -1.5 * dt, 1.5 * dt);
-                }
-                else
-                    off = Steer(wantHead, dt);
-                bool wasTurning = turning;
-                double lo = voyage ? .06 : .14, hi = voyage ? .14 : .32;
-                double perp = Math.Abs(dx * fz - dz * fx);
-                turning = !(voyage && far < 25.0 && perp < 3.0) && Math.Abs(off) > (turning ? lo : hi);
-                if (turning)
-                {
-                    astern = goes > .10 || (goes >= -.10 && astern);
-                    double wash = (astern ? -.22 : .26) * ship.MostThrust;
-                    Thrust(wash, dt);
-                    return;
-                }
-                if (wasTurning) valve = 0;
-            }
-            else
-            {
-                if (turning) { turning = false; valve = 0; }
-                double power = GameMath.Clamp(ship.TurnPower, 1e-4, .3);
-                double want = GameMath.Clamp(-ship.Turning / (3 * power), -1, 1) * GameMath.Clamp(ship.RudderFlow / .3, -1, 1);
-                ship.Steer += GameMath.Clamp(want - ship.Steer, -1.5 * dt, 1.5 * dt);
-            }
-            double wantGround = pace * (tx * fx + tz * fz);
-            double wantAir = (wantGround - wF) + 1.4 * (wantGround - goes);
-            double airCap = voyage ? 2.5 : 1.5;
-            Push(GameMath.Clamp(wantAir, -airCap, airCap), dt, 0);
         }
     }
 }

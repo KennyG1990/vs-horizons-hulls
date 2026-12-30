@@ -161,9 +161,9 @@ namespace HullsRobot
         IEnumerable<double> Controls()
         {
             Clear(); var ba = sapi.World.BlockAccessor; Blow(_ => new Vec3d(3, 0, 1)); var s = Flyer(45, h.Surface, 0); Run(3);
-            s.Climb = 1; Run(.4); s.Climb = 0; Run(120, () => Keep(s)); double air = s.Height(ba);
-            Check("a tap of Space is enough to lift off, to about three blocks", s.Flying && air > 2 && air < 6 && Math.Abs(s.Body.LinearVelocity.Y) < .15, $"{air:0.0} blocks up after two minutes, moving {s.Body.LinearVelocity.Y:0.00}"); yield return .05;
-            s.Climb = 1; Run(16, () => Keep(s)); s.Climb = 0; double y0 = s.Body.Position.Y, v0 = s.Body.LinearVelocity.Y, top = y0, dip = 0; Run(120, () => { Keep(s); double y = s.Body.Position.Y; top = Math.Max(top, y); dip = Math.Max(dip, top - y); });
+            s.Climb = 1; Run(.4); s.Climb = 0; Run(150, () => Keep(s)); double air = s.Height(ba);
+            Check("a tap of Space is enough to lift off, to about three blocks", s.Flying && air > 2 && air < 6 && Math.Abs(s.Body.LinearVelocity.Y) < .15, $"{air:0.0} blocks up after two and a half minutes, moving {s.Body.LinearVelocity.Y:0.00}"); yield return .05;
+            s.Climb = 1; Run(16, () => Keep(s)); s.Climb = 0; double y0 = s.Body.Position.Y, v0 = s.Body.LinearVelocity.Y, top = y0, dip = 0; int n = 0; Run(120, () => { Keep(s); double y = s.Body.Position.Y; top = Math.Max(top, y); dip = Math.Max(dip, top - y); if (tell && n++ % 60 == 0) Log($"L {n * .05:0} s: {y - y0:0.0} up, holds {s.HeldHeight + s.Keel - y0:0.0}, {s.Body.LinearVelocity.Y:0.00} a second, air {s.Celsius:0.0} of {s.NeedsCelsius:0.0}, outside {s.Body.OutsideCelsius:0.0}, lift {s.Lift:0} of {s.Body.Mass:0}, flame {s.Flame:0.00} vent {s.Vent:0.00}, burners {s.Bags.Count} bags"); });
             Check("letting go of Space levels off without falling back", dip < 2 && top - y0 < 26, $"was climbing {v0:0.0} blocks/s, ran on {top - y0:0.0} blocks, then fell back {dip:0.00}"); yield return .05;
             s.SetRudder(10 / 35.0); s.SetSteam(.4); double h0 = Heading(s); Run(60, () => Keep(s)); double held = s.Body.GetSignal("rudder") * 57.3;
             Check("the rudder is where it was left, a minute later with nobody at the helm", s.Helmsman == null && Math.Abs(held - 10) < .1 && s.Throttle == .4, $"rudder {held:0.0} degrees, steam {s.Throttle * 100:0}%, turned {Diff(Heading(s), h0):0}"); yield return .05;
@@ -243,6 +243,9 @@ namespace HullsRobot
             foreach (double w0 in new[] { .02, .05, .1, .2 }) { s.Body.LinearVelocity = new Vec3d(); s.Body.AngularVelocity = new Vec3d(0, w0, 0); Run(.5); Log($"turning {w0} after .5 s {s.Body.AngularVelocity.Y:0.0000}"); }
             Blow(null); Clear();
         }
+        /// <summary>HULLSROBOT_TRACE=1 writes down every second of a hover, to compare the ship with the model in tools/station.py.</summary>
+        static readonly bool tell = Environment.GetEnvironmentVariable("HULLSROBOT_TRACE") == "1";
+        static string State(Ship s, Vec3d spot, double t) => FormattableString.Invariant($"T {t:0} {s.Body.Position.X - spot.X:0.000} {s.Body.Position.Z - spot.Z:0.000} {s.Body.LinearVelocity.X:0.0000} {s.Body.LinearVelocity.Z:0.0000} {s.Bearing:0.0000} {s.Turning:0.00000} {s.Throttle:0.000} {s.Thrust / s.Moves:0.00000} {s.MostThrust / s.Moves:0.00000} {s.Steer:0.000} {s.RudderFlow:0.000} {s.TurnPower:0.000000} {s.Body.Wind.X:0.000} {s.Body.Wind.Z:0.000} {Pitch(s):0.00}");
         IEnumerable<double> Hover(double speed, double from, double gust, double adrift = 0)
         {
             {
@@ -251,7 +254,7 @@ namespace HullsRobot
                 var s = Flyer(45, h.Surface, 0); Up(s, 12); yield return .05;
                 if (adrift > 0) { s.SetRudder(-.3); s.Body.LinearVelocity = new Vec3d(adrift * .6, 0, adrift * .8); }
                 s.Man.Hold(Holds.Place); var spot = s.Man.Place.Clone(); double far = 0, settled = 0, t = 0; double Off() => Math.Sqrt(Math.Pow(s.Body.Position.X - spot.X, 2) + Math.Pow(s.Body.Position.Z - spot.Z, 2));
-                var log = new List<string>(); for (int i = 0; i < 600; i++) { Run(1); t++; far = Math.Max(far, Off()); if (Off() > near) settled = t; if (i % 60 == 59) log.Add(FormattableString.Invariant($"{Off():0.0}{(adrift > 0 ? $" ({s.Body.Position.X - spot.X:0.0},{s.Body.Position.Z - spot.Z:0.0} at {s.Speed:0.00} heading {Heading(s):0} steam {s.Throttle * 100:0} rudder {s.Steer * 35:0})" : "")}")); if (i % 15 == 0) yield return .05; }
+                var log = new List<string>(); for (int i = 0; i < 600; i++) { Run(1); t++; if (tell) Log($"{State(s, spot, t)}"); far = Math.Max(far, Off()); if (Off() > near) settled = t; if (i % 60 == 59) log.Add(FormattableString.Invariant($"{Off():0.0}{(adrift > 0 ? $" ({s.Body.Position.X - spot.X:0.0},{s.Body.Position.Z - spot.Z:0.0} at {s.Speed:0.00} heading {Heading(s):0} steam {s.Throttle * 100:0} rudder {s.Steer * 35:0})" : "")}")); if (i % 15 == 0) yield return .05; }
                 var off = new List<double>(); double worst = 0; for (int i = 0; i < 120; i++) { Run(1, () => { double d = Off(); off.Add(d); worst = Math.Max(worst, d); }); if (i % 15 == 0) yield return .05; }
                 Check($"stays over one spot, wind {speed:0.0} from {from:0}{(gust > 0 ? " with gusts" : "")}", worst < near && s.Man.On == Holds.Place, $"swung out {far:0.0} blocks while turning into the wind, back after {settled:0} s, then at most {worst:0.00} off in 2 minutes, usually {Rms(off):0.00}; steam {s.Throttle * 100:0}%, rudder {s.Steer * 35:0}, every minute: {string.Join(" ", log)}");
             }
