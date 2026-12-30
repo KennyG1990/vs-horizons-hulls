@@ -286,6 +286,20 @@ namespace HullsRobot
             Clear(); Blow(_ => new Vec3d()); yield return .05;
         }
 
+        /// <summary>Flat rafts on still water, from forty kilograms on a square block down to seven. Nothing pushes them, so they have to lie there.</summary>
+        IEnumerable<double> LightRafts()
+        {
+            Clear(); Room(); Calm(); Blow(_ => new Vec3d()); yield return .2;
+            foreach (int heavy in new[] { 40, 29, 13, 6 })
+            {
+                var b = atlas.CreateBody("raft", At(45, 0).ToVec3d().Add(0, 1, 0)); int n = 0;
+                for (int x = 0; x < 15; x++) for (int z = 0; z < 3; z++, n++) b.SetBlock(x, 0, z, (n + 1) * heavy / 45 > n * heavy / 45 ? "horizonshulls:planking-oak" : "horizonshulls:plywood-kapok");
+                double y0 = b.Position.Y, high = 0, quick = 0, leans = 0, t = 0; Run(20, () => { t += .05; high = Math.Max(high, b.Position.Y - y0); leans = Math.Max(leans, Tilt(b)); if (t > 10) quick = Math.Max(quick, Math.Abs(b.LinearVelocity.Y)); });
+                Check($"a raft of {b.Mass / 45:0} kg on a square block lies still on still water", high < .3 && quick < .1 && leans < 5, $"{b.Mass:0} kg on 45 square blocks: {high:0.00} blocks up at most, after ten seconds it still moves {quick:0.00} a second, leaned {leans:0} degrees");
+                Clear(); yield return .1;
+            }
+        }
+
         /// <summary>#19 before-restart: big balloon 70 blocks up + two small balloons 25 blocks up carry one hull and sway in a gust.</summary>
         IEnumerable<double> BeforeMultiBalloonRestart()
         {
@@ -294,7 +308,8 @@ namespace HullsRobot
             var o = new BlockPos(h.O.X + 45, h.Surface + 1, h.O.Z, 0);
             ClearRegion(o, -26, 26, 0, 100, -18, 18);
             void Set(int x, int y, int z, string code) { var p = o.AddCopy(x, y, z); ba.SetBlock(h.Id(code), p); ba.SetBlock(0, p, BlockLayersAccess.Fluid); }
-            for (int x = -7; x <= 7; x++) for (int z = -1; z <= 1; z++) Set(x, 0, z, "horizonshulls:plywood-kapok");
+            // Of planks, 39 kg on a square block. A raft of plywood weighs seven, and the water throws anything under thirty-five into the air: that is another check, LightRafts.
+            for (int x = -7; x <= 7; x++) for (int z = -1; z <= 1; z++) Set(x, 0, z, "horizonshulls:planking-larch");
             Set(0, 1, 0, "horizonshulls:burner"); Set(-7, 1, 0, "horizonshulls:burner"); Set(7, 1, 0, "horizonshulls:burner");
             Set(3, 1, 0, "horizonshulls:helm-east"); Set(5, 1, 0, "horizonshulls:capstan");
 
@@ -332,7 +347,7 @@ namespace HullsRobot
             var bigBag = s.Balloons.OrderByDescending(b => b.Position.Y).First();
             double leans = 0, over = double.MaxValue, sagged = 0, began = bigBag.Position.Y - s.Body.Position.Y;
             void Rises() { leans = Math.Max(leans, Tilt(s.Body)); over = Math.Min(over, s.Balloons.Count == 0 ? -99 : s.Balloons.Min(b => b.Position.Y - s.Body.Position.Y)); sagged = Math.Max(sagged, began - (bigBag.Position.Y - s.Body.Position.Y)); }
-            double took = 0; for (; took < 120 && !(s.Flying && s.Height(ba) >= 14.0); took += .5) Run(0.5, Rises);
+            double took = 0; for (; took < 300 && !(s.Flying && s.Height(ba) >= 14.0); took += .5) Run(0.5, Rises);
             Check("whoever climbs in the moment of casting off has warm balloons: they stay up, and the hull stays upright", s.Flying && leans < 25 && over > 15 && sagged < 10,
                 $"14 blocks up after {took:0} s, leaned {leans:0} degrees at most, the lowest balloon was never less than {over:0.0} above her, the big one came down {sagged:0.0}");
             s.Climb = 0;

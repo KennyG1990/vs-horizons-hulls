@@ -201,7 +201,7 @@ namespace HullsRobot
         IEnumerable<double> InSomebodysHarbour()
         {
             Clear(); Room(); Calm(); var ba = sapi.World.BlockAccessor; var (owner, _, stranger, master) = Company(); foreach (var p in new[] { owner, stranger, master }) Known(p); var here = At(35, -8); yield return .2;
-            var s = CastBy(owner, 30, -8); var claim = new LandClaim { OwnedByPlayerUid = master.Player.PlayerUID, LastKnownOwnerName = "harbour-owner", ProtectionLevel = 1, Areas = { new Cuboidi(here.X - 20, here.Y - 6, here.Z - 12, here.X + 12, here.Y + 14, here.Z + 12) } }; sapi.World.Claims.Add(claim);
+            var s = CastBy(owner, 30, -8); var claim = new LandClaim { OwnedByPlayerUid = master.Player.PlayerUID, LastKnownOwnerName = "harbour-owner", ProtectionLevel = 1, Areas = { new Cuboidi(here.X - 20, here.Y - 6, here.Z - 12, here.X + 12, here.Y + 14, here.Z + 12) } }; sapi.World.Claims.Add(claim); void Unclaimed(Action what) { sapi.World.Claims.Remove(claim); what(); sapi.World.Claims.Add(claim); }
             bool strange = Works(stranger, s, "capstan"), held = s.Anchored, weighs = Works(master, s, "capstan") && !s.Anchored, steers = Steers(master, s), sails = Works(master, s, "sail"), laid = Works(master, s, "capstan", true) || atlas.GetBody(s.Body.Id) == null;
             Check("in a claimed harbour its owner weighs the anchor of a strange ship, but does not steer her, set her sails or lay her up", !strange && held && weighs && !steers && !sails && !laid, $"another stranger works the capstan {strange}; the owner of the harbour weighs the anchor {weighs}, steers {steers}, sets sails {sails}, lays her up {laid}");
             if (atlas.GetBody(s.Body.Id) == null) { Clear(); sapi.World.Claims.Remove(claim); yield break; }
@@ -214,7 +214,7 @@ namespace HullsRobot
             Run(1); yard.LayUp(null, s); yield return .1; cap = Ashore("capstan", here).First(); var theirs = CastBy(master, 30, -1); yard.LayUp(master.Player, theirs); yield return .1; var two = Ashore("capstan", here).Where(p => !p.Equals(cap)).FirstOrDefault(); int beam = 0;
             if (two != null) for (int z = cap.Z + 1; z < two.Z; z++) { var p = new BlockPos(cap.X, cap.Y - 1, z, 0); if (ba.GetBlock(p, BlockLayersAccess.Solid).Id == 0) { ba.SetBlock(h.Id("horizonshulls:planking-oak"), p); beam++; } }
             bool pair = two != null && yard.CastOff(master.Player, two, out s); if (pair) Run(2); Check("cast off from their own boat joined to her, she still belongs to her owner", pair && beam > 0 && s.Body.GetBlockPositions().Count(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan") == 2 && !Steers(master, s) && Steers(owner, s), $"joined with {beam} planks, cast off {pair}, told {string.Join(", ", master.Told)}");
-            Clear(); yield return .1; s = CastBy(owner, 30, -8);
+            Clear(); yield return .1; Unclaimed(() => s = CastBy(owner, 30, -8));          // in a claimed harbour only its owner casts off
 
             // The same ship on the bottom, with a keel of iron. Three rows of it weigh twice what she pushes aside when she is under to the rail.
             int deck = Named(s, "capstan").Y - 1, row = Named(s, "capstan").Z, iron = 0; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == deck && Math.Abs(p.Z - row) <= 1).ToList()) { s.Body.SetBlock(p.X, p.Y, p.Z, "game:metalblock-new-plain-iron"); iron++; }
@@ -228,7 +228,7 @@ namespace HullsRobot
             {
                 Clear(); yield return .1; var c = At(34, 1); int oak = h.Id("horizonshulls:planking-oak"); void Set(int x, int y, int z, int id) { var p = c.AddCopy(x, y, z); ba.SetBlock(id, p); ba.SetBlock(0, p, BlockLayersAccess.Fluid); }
                 for (int x = -4; x <= 4; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 4; y++) if (y == 0 || x <= 1) Set(x, y, z, y is 0 or 3 || x is -4 or 1 || Math.Abs(z) == 2 ? oak : 0);
-                Set(-1, 1, 0, h.Id("horizonshulls:helm-east")); Set(3, 1, 0, h.Id("horizonshulls:capstan")); bool cast = yard.CastOff(owner.Player, c.AddCopy(3, 1, 0), out s);
+                Set(-1, 1, 0, h.Id("horizonshulls:helm-east")); Set(3, 1, 0, h.Id("horizonshulls:capstan")); bool cast = false; Unclaimed(() => cast = yard.CastOff(owner.Player, c.AddCopy(3, 1, 0), out s));
                 if (cast)
                 {
                     Run(1); int floor = Named(s, "capstan").Y - 1; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == floor).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "game:metalblock-new-plain-iron"); s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(10);

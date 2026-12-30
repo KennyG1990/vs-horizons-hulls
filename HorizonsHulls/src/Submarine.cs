@@ -205,6 +205,7 @@ namespace HorizonsHulls
         int[] cabinPeople = Array.Empty<int>();
         double[] cabinFireEquiv = Array.Empty<double>();
         double holdDepth = double.NaN;
+        bool stopping;          // the key was let go and she still runs on: where she comes to rest is where she stays
         int subAsked;
         double subPlaneCmd;
         double pumpWheelAngle;
@@ -237,7 +238,7 @@ namespace HorizonsHulls
         public void SetHeldDepth(double depth)
         {
             if (!CanDive) return;
-            holdDepth = double.IsFinite(depth) ? Math.Max(0.0, depth) : double.NaN;
+            holdDepth = double.IsFinite(depth) ? Math.Max(0.0, depth) : double.NaN; stopping = false;
             if (!double.IsNaN(holdDepth)) Submerged = true;
             Body.Wake();
         }
@@ -616,9 +617,11 @@ namespace HorizonsHulls
                                 holdDepth = double.NaN;
                                 wantVy = 0;
                             }
-                            else holdDepth = Math.Max(1.0, est);
+                            else (holdDepth, stopping) = (Math.Max(1.0, est), true);
                         }
-                        wantVy = double.IsNaN(holdDepth) ? 0 : GameMath.Clamp((depth - holdDepth) * Math.Min(.25, Math.Sqrt(quickens)), -0.8, 0.8);          // no faster than the pumps can follow
+                        // A heavy boat with one pump needs a while until she weighs nothing again. She brakes as hard as her pumps can and stays where that ends, instead of climbing back to where somebody let go of the key.
+                        if (stopping && !double.IsNaN(holdDepth)) { holdDepth = Math.Max(1.0, depth - vy * 1.8); if (Math.Abs(vy) < .1) stopping = false; }
+                        wantVy = stopping || double.IsNaN(holdDepth) ? 0 : GameMath.Clamp((depth - holdDepth) * Math.Min(.25, Math.Sqrt(quickens)), -0.8, 0.8);          // no faster than the pumps can follow
                     }
 
                     if (Submerged)
@@ -632,7 +635,8 @@ namespace HorizonsHulls
                         double netBuoyKg = Body.SubmergedBlocks * Air.Water - totalWeightKg;
                         double now = netBuoyKg * G / Math.Max(1, Body.Moves), errVy = wantVy - vy - now * Math.Abs(now) / (2 * quickens);          // what she will still gain until the pumps have brought her back to even
                         double capLimit = Math.Max(2000.0, BallastCapacity * 0.28);
-                        double wantBuoyKg = GameMath.Clamp(errVy * Math.Max(450.0, Body.Mass * 0.055), -capLimit, capLimit);
+                        double heaviest = Math.Min(capLimit, Math.Max(500, 4 * Math.Max(PumpsAtBest(depth), PoweredPumpRate(false))));          // going down she takes in no more than her pumps lift out again in four seconds, or she cannot stop
+                        double wantBuoyKg = GameMath.Clamp(errVy * Math.Max(450.0, Body.Mass * 0.055), -heaviest, capLimit);
                         double deltaBallastKg = netBuoyKg - wantBuoyKg; // >0 flood IN (heavier), <0 pump OUT (lighter)
 
                         if (Math.Abs(deltaBallastKg) > 15.0)

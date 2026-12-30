@@ -345,6 +345,7 @@ namespace HullsRobot
                 double noEngRateOut = subNoEng?.PoweredPumpRate(floodIn: false) ?? -1;
                 double handMovedIn = subNoEng != null ? subNoEng.HandPump(floodIn: true) : 0;
                 double kgAfterHandIn = subNoEng?.BallastKg ?? 0;
+                double handShould = Math.Min(600, 1200 / (1 + (subNoEng?.Depth ?? 0)));          // one stroke has so much work in it, so it lifts less out of deeper water
                 double handMovedOut = subNoEng != null ? subNoEng.HandPump(floodIn: false) : 0;
                 double kgAfterHandOut = subNoEng?.BallastKg ?? 0;
                 // Removing the ballastpump must immediately set CanDive == false
@@ -387,13 +388,13 @@ namespace HullsRobot
                 }
                 Check("what a pump lifts out of the depth is no more than its engine gives", deep > 6 && lifted > 15 && lifted < 150, $"{drags:0} kg in the best second from {deep:0.0} blocks down: {lifted:0} kW with the losses, one engine gives 112 and its flywheel some more for a moment, the shaft turns {slows:0} radians a second");
                 bool axleFaster = poweredRateOut > handRatePerSec * 3.0 && poweredRateIn > handRatePerSec * 3.0;
-                bool handWorks = handMovedIn >= 500 && kgAfterHandIn >= 500 && handMovedOut <= -400 && kgAfterHandOut < kgAfterHandIn - 350;
+                bool handWorks = handMovedIn >= 500 && kgAfterHandIn >= 500 && Math.Abs(handMovedOut + handShould) < 40 && kgAfterHandOut < kgAfterHandIn - .8 * handShould;
                 bool noEngZeroPowered = noEngRateIn == 0 && noEngRateOut == 0;
 
                 Check("ballast tank & pump honor claims/Rests()/block-hold, require pump for CanDive, hand-pump works with 0 engine, and axle pump is >3x faster",
                     pumpHoldFalse && hatchHoldFalse && strangerPumpBlocked && strangerHatchBlocked && ownerHatchToggled && ownerHatchClosedBack
                     && restsBlocks && castNoEng && noEngZeroPowered && handWorks && pumplessCantDive && cast1 && axleFaster,
-                    $"hold=({pumpHoldFalse},{hatchHoldFalse}), claim=({strangerPumpBlocked},{strangerHatchBlocked}), ownerHatch=({ownerHatchToggled},{ownerHatchClosedBack}), rests={restsBlocks}, noEngRate=({noEngRateIn:0},{noEngRateOut:0}), noPumpCanDive={!pumplessCantDive}, handIn={handMovedIn:0}kg, handOut={handMovedOut:0}kg, axleOut={poweredRateOut:0}kg/s, axleIn={poweredRateIn:0}kg/s");
+                    $"hold=({pumpHoldFalse},{hatchHoldFalse}), claim=({strangerPumpBlocked},{strangerHatchBlocked}), ownerHatch=({ownerHatchToggled},{ownerHatchClosedBack}), rests={restsBlocks}, noEngRate=({noEngRateIn:0},{noEngRateOut:0}), noPumpCanDive={!pumplessCantDive}, handIn={handMovedIn:0}kg, handOut={handMovedOut:0}kg of {handShould:0}, axleOut={poweredRateOut:0}kg/s, axleIn={poweredRateIn:0}kg/s");
 
                 Clear();
                 foreach (var w in BuildSubOcean(poolCx, poolCz, floorY)) yield return w;
@@ -423,12 +424,15 @@ namespace HullsRobot
                 double surfDepth0 = sub?.Depth ?? 99;
 
                 // 2c. Dive >= 10 blocks deep via Climb = -1
+                double dived = 0, letGo = 0, stops = 0, ranOn = 0;
                 if (sub != null)
                 {
                     sub.Climb = -1;
-                    for (int i = 0; i < 60 && sub.Depth < 12.0; i++) Run(0.5);
-                    sub.Climb = 0;
-                    Run(8.0); // let dive momentum arrest cleanly onto locked HeldDepth
+                    for (; dived < 40 && sub.Depth < 12.0; dived += .5) Run(0.5);
+                    sub.Climb = 0; letGo = sub.Depth;
+                    // Worked out for 240 t with one pump: she needs 12 to 15 seconds and 4 to 7 blocks until she lies still, and then she does not climb back.
+                    for (; stops < 30 && Math.Abs(sub.Body.LinearVelocity.Y) > .08; stops += .5) { Run(.5); ranOn = Math.Max(ranOn, sub.Depth - letGo); }
+                    Run(2);
                 }
                 double lockedDepth = sub?.HeldDepth ?? double.NaN;
                 double maxDepthErr = 0, maxAbsVy = 0;
@@ -442,7 +446,7 @@ namespace HullsRobot
                         maxAbsVy = Math.Max(maxAbsVy, Math.Abs(sub.Body.LinearVelocity.Y));
                     }
                 }
-                bool holdOk = !double.IsNaN(lockedDepth) && lockedDepth >= 10.0 && maxDepthErr < 1.0 && maxAbsVy < 0.30;
+                bool holdOk = !double.IsNaN(lockedDepth) && lockedDepth >= 10.0 && maxDepthErr < 1.0 && maxAbsVy < 0.30 && stops < 30 && ranOn < 8 && lockedDepth > letGo;
 
                 // 2d. Submerged Elevator diving planes + underwater rudder steering while moving forward
                 double planePitchUp = 0, planePitchDown = 0, yawTurned = 0;
@@ -540,7 +544,7 @@ namespace HullsRobot
 
                 Check("submarine refuses dry land, dives >=10b, holds HeldDepth +-1b for 15s, responds to diving planes & rudder, surfaces, and preserves parts on rotated LayUp",
                     dryRefused && cast2 && flagsOk && surfDepth0 < 4.0 && holdOk && planesOk && steerOk && depthAfterSurface < 3.6 && layUpOk,
-                    $"dryRef={dryRefused}, flags={flagsOk}, surf0={surfDepth0:0.0}m, hold={lockedDepth:0.0}m(err={maxDepthErr:0.00}m,vy={maxAbsVy:0.00}), planes=({planesLeft},up={planePitchUp:0.0}d,dn={planePitchDown:0.0}d), yaw={yawTurned:0.0}d, surfEnd={depthAfterSurface:0.0}m, {layUpDiag}");
+                    $"dryRef={dryRefused}, flags={flagsOk}, surf0={surfDepth0:0.0}m, dived {dived:0.0} s, let go at {letGo:0.0}m with {sub?.Body.Mass / 1000:0}t, ran on {ranOn:0.0}m in {stops:0.0} s, hold={lockedDepth:0.0}m(err={maxDepthErr:0.00}m,vy={maxAbsVy:0.00}), planes=({planesLeft},up={planePitchUp:0.0}d,dn={planePitchDown:0.0}d), yaw={yawTurned:0.0}d, surfEnd={depthAfterSurface:0.0}m, {layUpDiag}");
 
                 Clear();
                 foreach (var w in BuildSubOcean(poolCx, poolCz, floorY)) yield return w;
