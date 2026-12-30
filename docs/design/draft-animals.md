@@ -44,3 +44,14 @@ What an animal can pull is a few lines of data, so an animal from another mod ca
 - Cut one of two traces: the other animal carries on, slower.
 - Leave the world and come back: still in harness, nothing jumps.
 - Ten teams at rest cost nothing. Each team at work costs less than 0.2 ms a tick.
+
+## Beside SledWerks
+
+[SledWerks](https://github.com/KennyG1990/vs-sledwerks) owns animals in harness. The system here stays for worlds without it and gets repairs only. Which of the two looks after an animal is one question that both ask, on the server: `atlas.whopulls` in the object cache, `Func<long, Guid, string>`, given the animal and the body. It answers with the id of a mod, or with nothing when the animal is to be left alone. With animal 0 it answers for the body.
+
+1. An animal pulls on one body only, also when ropes lead to two: on the one that another mod has marked as its own, else on the first.
+2. A body with `atlasTeamOwner` belongs to that mod, when it is there. A mark for a missing mod counts for nothing.
+3. Otherwise a mod that has written its id into `atlas.teams` and `<id>.reins`, `Func<IServerPlayer, Guid, BlockPos, bool>`, looks after everything. One of the two alone changes nothing.
+4. Otherwise the system here does.
+
+Nothing of it is saved. When the other mod is taken out, the same cart goes on with the same rope and harness.
