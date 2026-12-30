@@ -6,6 +6,7 @@ using AtlasCore.Api;
 using HorizonsHulls;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 
@@ -42,12 +43,19 @@ namespace HullsRobot
             }
             HotbarGets(null); yield return .5;
 
+            // a hen aboard, for #37: she must not be left standing in the planks or in the water when the ship becomes blocks
+            Entity hen = null; var perch = Cell(2, 1, -1).ToVec3d().Add(.5, .05, .5);
+            Robot.Server.Event.EnqueueMainThreadTask(() => { hen = Robot.Server.World.ClassRegistry.CreateEntity(Robot.Server.World.GetEntityType(new AssetLocation("game:chicken-hen"))); hen.Pos.SetPos(perch); Robot.Server.World.SpawnEntity(hen); }, "hullsrobot-hen"); yield return 1.5;
+
             // a hole, as a rock makes it, in the side towards the jetty
             foreach (var w in Capstan(false)) yield return w; var s = Afloat(yard); if (s == null) { Check("she is launched", false, $"no ship"); yield break; }
             var plank = s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:plywood-pine" && s.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z))).OrderByDescending(p => p.Z).ThenBy(p => Math.Abs(World(s.Body, p, 0, 0, 0).X - Rel(1, 0).X)).First();
             s.Body.Cavities.First(c => !c.IsTank && c.Borders(plank.X, plank.Y, plank.Z)).AddLeak(new Vec3d(plank.X + .5, plank.Y + .1, plank.Z + .5), .02); yield return 3; double was = s.TotalLeakArea;
             foreach (var w in Shot("k0-with-a-hole", true)) yield return w;
-            foreach (var w in Capstan(true)) yield return w; bool blocks = atlas.GetAllBodies().Count == 0; foreach (var w in Capstan(false)) yield return w; s = Afloat(yard); yield return 2;
+            foreach (var w in Capstan(true)) yield return w; bool blocks = atlas.GetAllBodies().Count == 0; yield return 1; var stands = hen == null ? new Vec3d() : hen.Pos.XYZ - Cell(0, 1, 0).ToVec3d().Add(.5, 0, .5);
+            Check("a hen aboard stands on the deck when the ship is blocks again", blocks && hen is { Alive: true } && Math.Abs(stands.X) < 8 && Math.Abs(stands.Z) < 2.6 && stands.Y > -.1 && stands.Y < 1.5, $"alive {hen?.Alive}, {stands.X:0.0} {stands.Y:0.0} {stands.Z:0.0} from the middle of the deck");
+            if (hen != null) { Look(hen.Pos.XYZ.Add(0, .3, 0)); foreach (var w in Shot("k0b-a-hen-on-the-deck")) yield return w; }
+            foreach (var w in Capstan(false)) yield return w; s = Afloat(yard); yield return 2;
             Check("laid up and cast off again by hand, she still has her hole", blocks && s != null && was > 0 && Math.Abs(s.TotalLeakArea - was) < 1e-4, $"blocks again {blocks}, hole {was:0.000} then {s?.TotalLeakArea:0.000} m2");
             foreach (var w in Capstan(true)) yield return w;
 
