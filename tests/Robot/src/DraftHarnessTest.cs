@@ -446,6 +446,71 @@ namespace HullsRobot
             }
 
             // ============================================================
+            // CHECK 3b: Another mod looks after the teams (#76). One question for both, so an animal has one puller, never two and never none.
+            // ============================================================
+            {
+                BuildFlatTrack(tx, ty, tz, 46, 8, "game:stonepath-free");
+                yield return 0.1;
+                const string Other = "hullsrobot", Gone = "nosuchmod", Us = "horizonshulls";          // the robot stands in for the other mod, because it has to be one that is there
+                string Who(long animal, Guid body) => (sapi.ObjectCache.TryGetValue("atlas.whopulls", out var q) ? q as System.Func<long, Guid, string> : null)?.Invoke(animal, body) ?? "no answer";
+
+                var cells = new List<(int, int, int, string)>();
+                for (int lx = 0; lx < 3; lx++) for (int lz = 0; lz < 3; lz++) cells.Add((lx, 0, lz, "horizonshulls:planking-oak"));
+                cells.Add((2, 1, 1, "horizonshulls:driverseat-east"));
+                var cart = MakeBlockLoad("dft-who", new Vec3d(tx + 3.0, ty + 1.55, tz + 0.5), cells.ToArray());
+                var load = MakeBlockLoad("dft-load", new Vec3d(tx + 7.0, ty + 1.55, tz + 6.5), (0, 0, 0, "horizonshulls:planking-oak"));
+                var elk = SpawnDraftAnimal("game:tameddeer-elk-male-adult", tx + 7.2, ty + 1.05, tz + 0.5);
+                spawned.Add(elk);
+                draft.EquipHarness(null, null, elk);
+                var trace = draft.HitchTrace(null, elk, cart, new Vec3d(3.0, 0.5, 1.5), length: 3.1, spec: flaxCoil.Spec);
+                yield return 0.2;
+                double x0 = 0; string Brake() => cart.Tags.TryGetValue(DraftSystem.DraftBrakeTag, out var b) ? b : "none";
+
+                // Nobody else is there: it is ours, and it pulls.
+                string alone = $"{Who(elk.EntityId, cart.Id)}/{Who(0, cart.Id)}";
+                draft.CommandTeam(cart.Id, pace: 1, headingRad: 0.0); x0 = cart.Position.X;
+                foreach (var w in StepLiveWorld(2.5)) yield return w;
+                double before = cart.Position.X - x0;
+                Check("alone, the harness system here looks after a cart and pulls it", alone == Us + "/" + Us && before > .75, $"asked for the elk and for the cart: {alone}, {before:0.00} blocks in 2.5 s");
+
+                // The name without the reins would leave nobody at the seat, so it changes nothing.
+                sapi.ObjectCache["atlas.teams"] = Other; string half = Who(elk.EntityId, cart.Id);
+                var seat = new List<(string Uid, Guid Body, BlockPos Cell)>();
+                sapi.ObjectCache[Other + ".reins"] = (System.Func<IServerPlayer, Guid, BlockPos, bool>)((p, b, c) => { seat.Add((p.PlayerUID, b, c)); return true; });
+                string both = $"{Who(elk.EntityId, cart.Id)}/{Who(0, cart.Id)}", brake = Brake();
+                foreach (var w in StepLiveWorld(2.5)) yield return w;          // the question is asked again within a second, then she rolls out
+                x0 = cart.Position.X; foreach (var w in StepLiveWorld(2.0)) yield return w; double asleep = cart.Position.X - x0;
+                bool noTeam = draft.GetTeam(cart.Id) == null && draft.CommandTeam(cart.Id, pace: 2, headingRad: 0.0) == null;
+                Check("when another mod says that it looks after the teams, nothing pulls from here", half == Us && both == Other + "/" + Other && noTeam && asleep < .3 && Brake() == brake && elk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed),
+                    $"its name alone: {half}, with its reins: {both}, no team here {noTeam}, {asleep:0.00} blocks in 2 s, brake {brake} then {Brake()}");
+
+                var seatCell = new BlockPos(2, 1, 1, 0); owner.Player.Entity.ServerPos.SetPos(cart.Position.X, cart.Position.Y + 1.5, cart.Position.Z); owner.Player.Entity.Pos.SetPos(owner.Player.Entity.ServerPos);
+                draft.UseSeatAboard(owner.Player, cart, seatCell, sneak: false);
+                Check("the driver's seat hands the reins to that mod", seat.Count == 1 && seat[0].Uid == owner.Player.PlayerUID && seat[0].Body == cart.Id && seat[0].Cell.Equals(seatCell) && draft.GetTeam(cart.Id) == null, $"asked {seat.Count} times{(seat.Count > 0 ? $", for cell {seat[0].Cell}" : "")}");
+
+                // The other mod is taken out: nothing of its word is saved, so the same cart goes on with the same rope and harness.
+                sapi.ObjectCache.Remove("atlas.teams"); sapi.ObjectCache.Remove(Other + ".reins"); string again = Who(elk.EntityId, cart.Id);
+                var team = draft.CommandTeam(cart.Id, pace: 1, headingRad: 0.0); x0 = cart.Position.X;
+                foreach (var w in StepLiveWorld(2.5)) yield return w;
+                double woken = cart.Position.X - x0;
+                Check("when that mod is gone, the same cart is pulled from here again", again == Us && team?.Traces.Count == 1 && team.Traces[0].RopeId == trace.Id && woken > .75, $"asked: {again}, {team?.Traces.Count} in the team, {woken:0.00} blocks in 2.5 s");
+
+                // An animal on two ropes pulls on one body only, and a mark for a mod that is not there counts for nothing.
+                draft.CommandTeam(cart.Id, pace: 0);
+                var second = atlas.AddRope(flaxCoil.Spec, RopeEnd.ToEntity(elk.EntityId, new Vec3d(0, 1.15, 0), 0), RopeEnd.ToBody(load.Id, new Vec3d(.5, .5, .5), new BlockPos(0, 0, 0, 0)), 20, 20);
+                string two = $"{Who(elk.EntityId, cart.Id)}/{Who(elk.EntityId, load.Id)}";
+                load.SetTag(DraftSystem.TeamOwnerTag, Other); string theirs = $"{Who(elk.EntityId, cart.Id)}/{Who(elk.EntityId, load.Id)}"; int left = draft.CommandTeam(cart.Id, pace: 0)?.Traces.Count ?? -1;
+                load.SetTag(DraftSystem.TeamOwnerTag, Gone); string nobodys = $"{Who(elk.EntityId, cart.Id)}/{Who(elk.EntityId, load.Id)}"; int back = draft.CommandTeam(cart.Id, pace: 0)?.Traces.Count ?? -1;
+                Check("an animal on two ropes has one body and one mod to pull for", second != null && two == Us + "/" && theirs == "/" + Other && left == 0 && nobodys == Us + "/" && back == 1 && Who(0, load.Id) == Us,
+                    $"cart/load: {two}, load marked for a mod that is there: {theirs} with {left} left here, for one that is not: {nobodys} with {back} here");
+
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
+                atlas.RemoveBody(cart.Id); atlas.RemoveBody(load.Id);
+                DespawnEntities(spawned); spawned.Clear();
+                yield return 0.1;
+            }
+
+            // ============================================================
             // CHECK 4: Driver's seat launch, reins, wide turning, 1-block narrow-gap avoidance, brake & rotated ParkVehicle
             // ============================================================
             {

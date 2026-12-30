@@ -326,6 +326,11 @@ namespace HorizonsHulls
         public const double AwayDays = 30;
         public const string AttrHarnessItem = "atlasHarnessItem";
         public const string TeamOwnerTag = "atlasTeamOwner";
+        const string Us = "horizonshulls";
+        /// <summary>What another mod writes into the server's object cache when it looks after all teams: its id here, and under its id with ".reins" a Func that takes and lets go the reins at a driver's seat. One of the two alone counts for nothing.</summary>
+        public const string LeadKey = "atlas.teams", ReinsKey = ".reins";
+        /// <summary>The one question that every mod with animals in harness asks: Func of animal and body, see <see cref="WhoPulls"/>.</summary>
+        public const string WhoKey = "atlas.whopulls";
         public const string DraftTag = "horizonshulls.draft";
         public const string DraftBrakeTag = "horizonshulls.draftbrake";
         public const string SeatBowTag = "horizonshulls.draftbow";
@@ -399,6 +404,7 @@ namespace HorizonsHulls
             atlas = api.ObjectCache.TryGetValue("atlasphysics.api", out var raw) ? raw as IAtlasPhysicsApi : null;
             if (atlas == null) return;
             atlas.RegisterForceProvider(this);
+            api.ObjectCache[WhoKey] = (System.Func<long, Guid, string>)WhoPulls;
             atlas.RopeBroke += OnRopeChanged;
             atlas.RopeCameOff += OnRopeDetached;
             net = api.Network.GetChannel("horizonshulls");
@@ -605,6 +611,39 @@ namespace HorizonsHulls
             return true;
         }
 
+        /// <summary>
+        /// The mod that looks after this animal on this body, by its id. Empty when nobody does. With animal 0 it answers for the body alone.
+        /// Both systems ask here and take an animal only when their own name comes back, so it is never pulled along by both and never left standing:
+        /// nothing of the other mod's word is saved, and a body marked for a mod that is not there counts as unmarked.
+        /// </summary>
+        public string WhoPulls(long animal, Guid bodyId)
+        {
+            if (atlas?.GetBody(bodyId) is not { } body) return "";
+            string marked = Marked(body);
+            if (animal != 0)
+            {
+                // It pulls on one body only, also when ropes lead to two: on the one that another mod has marked as its own, else on the first.
+                Guid home = Guid.Empty; bool fixedHome = false;
+                foreach (var r in atlas.Ropes)
+                {
+                    var (tied, other) = r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body ? (r.A, r.B) : r.B.Tie == RopeTie.Entity && r.A.Tie == RopeTie.Body ? (r.B, r.A) : (null, null);
+                    if (tied == null || tied.EntityId != animal || atlas.GetBody(other.BodyId) is not { } b) continue;
+                    bool theirs = Marked(b) is { } m && m != Us;
+                    if (home == Guid.Empty || theirs && !fixedHome) (home, fixedHome) = (other.BodyId, theirs);
+                }
+                if (home != bodyId) return "";
+            }
+            return marked ?? Lead() ?? Us;
+        }
+
+        /// <summary>The mod a body is marked for, or null. A mod that is not there does not count.</summary>
+        string Marked(ISubGridBody body) =>
+            body.Tags.TryGetValue(TeamOwnerTag, out var owner) && !string.IsNullOrEmpty(owner) && (owner = owner.ToLowerInvariant()) is { } o && (o == Us || sapi.ModLoader.IsModEnabled(o)) ? o : null;
+
+        /// <summary>The mod that looks after all teams, or null.</summary>
+        string Lead() => sapi.ObjectCache.TryGetValue(LeadKey, out var raw) && raw is string { Length: > 0 } who && who != Us && Reins(who) != null ? who : null;
+        System.Func<IServerPlayer, Guid, BlockPos, bool> Reins(string who) => sapi.ObjectCache.TryGetValue(who + ReinsKey, out var raw) ? raw as System.Func<IServerPlayer, Guid, BlockPos, bool> : null;
+
         bool IsHitchedToAnyBody(long entityId)
         {
             if (atlas == null) return false;
@@ -699,6 +738,7 @@ namespace HorizonsHulls
                 ParkVehicle(by, body);
                 return;
             }
+            if (WhoPulls(0, body.Id) is var who && who != Us) { Reins(who)?.Invoke(by, body.Id, cell.Copy()); return; }
             RefreshTopology();
             var team = GetOrCreateTeam(body);
             team.HasSeat = true;
@@ -895,7 +935,7 @@ namespace HorizonsHulls
         {
             RefreshTopology();
             var body = atlas?.GetBody(bodyId);
-            if (body == null) return null;
+            if (body == null || WhoPulls(0, bodyId) != Us) return null;
             var team = GetOrCreateTeam(body);
             if (braked.HasValue) SetBrake(team, body, braked.Value);
             team.Pace = team.Braked ? 0 : GameMath.Clamp(pace, 0, 3);
@@ -1039,14 +1079,13 @@ namespace HorizonsHulls
                 if (!aEnt && !bEnt) continue;
                 long eid = aEnt ? r.A.EntityId : r.B.EntityId;
                 Guid bid = aEnt ? r.B.BodyId : r.A.BodyId;
-                var targetBody = atlas.GetBody(bid);
-                if (targetBody == null) continue;
-                if (targetBody.Tags.TryGetValue(TeamOwnerTag, out var teamOwner) && !string.Equals(teamOwner, "horizonshulls", StringComparison.OrdinalIgnoreCase)) continue;
+                if (atlas.GetBody(bid) == null) continue;
                 if (sapi.World.GetEntityById(eid) is not { Alive: true } ent) continue;
                 if (!ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
                 var spec = Registry.GetById(ent.WatchedAttributes.GetString(AttrDraftId, ""));
                 if (spec == null && !Registry.Match(ent, out spec, out _)) continue;
-                // Deduplicate by EntityId across all teams so tying multiple ropes from one animal can never duplicate pull, stamina, or cross-team clobbering.
+                if (WhoPulls(eid, bid) != Us) continue;
+                // A second rope from the same animal to the same body adds nothing.
                 if (!hitchedEntities.Add(eid)) continue;
                 if (!rebuildBuf.TryGetValue(bid, out var list)) rebuildBuf[bid] = list = new List<TraceLink>(2);
                 double synced = ent.WatchedAttributes.GetDouble(AttrStamina, 1.0);
@@ -1062,6 +1101,15 @@ namespace HorizonsHulls
                 {
                     if (t.DriverUid != null) ReleaseReins(t, null);
                     ClearTeamSimState(t);
+                    teams.Remove(bid);
+                    continue;
+                }
+                if (WhoPulls(0, bid) != Us)
+                {
+                    // Another mod looks after it from now on. It gets the animals standing still, not in our last stride.
+                    if (t.DriverUid != null) ReleaseReins(t, null);
+                    ClearTeamSimState(t);
+                    foreach (var link in t.Traces) if (sapi.World.GetEntityById(link.EntityId) is EntityAgent walker) { walker.Controls.StopAllMovement(); walker.Controls.WalkVector.Set(0, 0, 0); }
                     teams.Remove(bid);
                     continue;
                 }
