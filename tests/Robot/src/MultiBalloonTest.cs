@@ -326,13 +326,20 @@ namespace HullsRobot
                 $"ok={ok}, balloons={s?.Balloons.Count}, ropes={ropesBefore}, maxLen={maxRopeLen:0.0}");
             if (!ok || s == null) yield break;
 
+            // Space in the same moment: the balloons must be warm all the same, or they fall on the hull and turn her over
             s.RaiseAnchor();
             s.Climb = 1;
-            for (int t = 0; t < 240 && !(s.Flying && s.Height(ba) >= 14.0); t++) Run(0.5);
-            s.Climb = 0;
-            Run(15);
-            double hCalm = s.Height(ba);
             var bigBag = s.Balloons.OrderByDescending(b => b.Position.Y).First();
+            double leans = 0, over = double.MaxValue, sagged = 0, began = bigBag.Position.Y - s.Body.Position.Y;
+            void Rises() { leans = Math.Max(leans, Tilt(s.Body)); over = Math.Min(over, s.Balloons.Count == 0 ? -99 : s.Balloons.Min(b => b.Position.Y - s.Body.Position.Y)); sagged = Math.Max(sagged, began - (bigBag.Position.Y - s.Body.Position.Y)); }
+            double took = 0; for (; took < 120 && !(s.Flying && s.Height(ba) >= 14.0); took += .5) Run(0.5, Rises);
+            Check("whoever climbs in the moment of casting off has warm balloons: they stay up, and the hull stays upright", s.Flying && leans < 25 && over > 15 && sagged < 10,
+                $"14 blocks up after {took:0} s, leaned {leans:0} degrees at most, the lowest balloon was never less than {over:0.0} above her, the big one came down {sagged:0.0}");
+            s.Climb = 0;
+            // at rest at the altitude she is to hold, before the wind comes
+            double calm = 0; for (double t = 0; t < 180 && calm < 5; t += .5) { Run(.5); calm = Math.Abs(s.Body.Position.Y - s.Keel - s.HeldHeight) < 1.5 ? calm + .5 : 0; }
+            Check("let go of the key, she comes to rest at her altitude", calm >= 5, $"to hold {s.HeldHeight - h.Surface - 1:0.0} over the water, is at {s.Body.Position.Y - s.Keel - h.Surface - 1:0.0}");
+            double hCalm = s.Height(ba);
             double relZ0 = bigBag.Position.Z - s.Body.Position.Z;
             // Apply crosswind gust and reversal (stays inside loaded harbour so no artificial body-only teleport) and verify sway without snapping any ropes
             Blow(_ => new Vec3d(0, 0, 5.0));
@@ -359,7 +366,7 @@ namespace HullsRobot
             yield return .5;
             var body = atlas.GetAllBodies().FirstOrDefault(b => b.Tags.ContainsKey(Ship.BowTag));
             var s = body == null ? null : yard.Get(body.Id);
-            if (s != null) Run(12, () => Both(s));
+            if (s != null) Run(12);          // not moved back into the harbour on the way: that leaves the ropes behind, and they tear
             double hAfter = s == null ? 0 : s.Height(sapi.World.BlockAccessor);
             if (s != null)
             {

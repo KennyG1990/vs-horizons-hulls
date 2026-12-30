@@ -199,11 +199,14 @@ namespace HullsRobot
         IEnumerable<double> OverCost()
         {
             Blow(_ => new Vec3d()); yield return .2; sapi.World.BlockAccessor.WalkBlocks(new BlockPos(h.O.X - 40, h.Surface + 6, h.O.Z - 30, 0), new BlockPos(h.O.X + 60, h.Surface + 40, h.O.Z + 30, 0), (b, x, y, z) => { if (b.Id != 0) sapi.World.BlockAccessor.SetBlock(0, new BlockPos(x, y, z, 0)); });          // the airship at the jetty is in the way of a large one
+            bool warm = false;
             foreach (var (grow, roped) in new[] { (1.25, false), (2.1, false), (2.1, true) })
             {
                 Clear(); var c = new BlockPos(h.O.X + 45, h.Surface, h.O.Z, 0); h.Airship(c, grow, 0, roped); Run(.1); var cap = c.AddCopy(6, 1, 0); double Ms(Action a) { long t = Stopwatch.GetTimestamp(); a(); return Stopwatch.GetElapsedTime(t).TotalMilliseconds; } static double Mid(List<double> d) { d.Sort(); return d[d.Count / 2]; }
                 Gather.Build build = null; double look = Ms(() => build = Gather.Take(sapi, atlas, cap, out _)), ready = Ms(() => yard.Ready(cap, "en", build.Blocks, build.BalloonSeeds.ToList())), beside = Ms(() => Over.Report(build)); yield return .05; look = Math.Min(look, Ms(() => build = Gather.Take(sapi, atlas, cap, out _))); beside = Math.Min(beside, Ms(() => Over.Report(build)));
                 if (!yard.CastOff(null, cap, out var s)) { Check($"a ship of size {grow} casts off", false, $""); continue; } s.RaiseAnchor(); Run(1); var fresh = new List<double>(); var again = new List<double>(); var put = new List<double>(); OverviewReport r = null; int size = 0;
+                // The first ship would pay for code that has never run before, and the smallest one comes first: forty rounds that do not count.
+                if (!warm) { warm = true; for (int i = 0; i < 40; i++) { s.Body.SetBlock(1, 0, 0, i % 2 == 0 ? "horizonshulls:plywood-pine" : null); Run(.05); Over.Report(s); if (i % 10 == 9) yield return .3; } }
                 for (int i = 0; i < 9; i++) { s.Body.SetBlock(1, 0, 0, i % 2 == 0 ? "horizonshulls:plywood-pine" : null); Run(.2); fresh.Add(Ms(() => r = Over.Report(s))); again.Add(Ms(() => Over.Report(s))); put.Add(Ms(() => Over.Places(Gather.Of(atlas, s), new OverviewAsk { Piece = 50, Air = true }))); yield return .02; }
                 using (var m = new System.IO.MemoryStream()) { r.Ship = s.Body.Id.ToString("N"); ProtoBuf.Serializer.Serialize(m, r); size = (int)m.Length; }
                 Check($"{r.Blocks} blocks{(roped ? ", balloon on ropes" : "")}: one answer is cheap", Mid(fresh) < 10 && Mid(again) < 10 && size < 1024, $"{Mid(fresh):0.0} ms after a block has changed, {Mid(again):0.0} ms otherwise, ballast {Mid(put):0.0} ms, {size} bytes. Not launched yet: {look:0.0} ms to read the blocks and {ready:0.0} ms to ask whether she is ready in the game's own turn, {beside:0} ms beside it"); yield return .05;

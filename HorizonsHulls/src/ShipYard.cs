@@ -457,10 +457,10 @@ namespace HorizonsHulls
             var body = atlas.Assemble("ship", found.Blocks);
             if (body == null) { by?.SendIngameError("horizonshulls-scan", "Nothing to assemble here."); return false; }
             body.SetTag(Ship.BowTag, bow);
-            foreach (var b in found.Balloons) if (atlas.TryAssembleFromWorld("balloon", b, Reach, out var bag, out _)) { bag.SetTag(Ship.BalloonTag, body.Id.ToString("N")); bag.SetTag(Ship.OverTag, $"{b.X - capstan.X};{b.Y - capstan.Y};{b.Z - capstan.Z}"); }
+            int tied = 0; foreach (var b in found.Balloons) if (atlas.TryAssembleFromWorld("balloon", b, Reach, out var bag, out _)) { tied++; bag.SetTag(Ship.BalloonTag, body.Id.ToString("N")); bag.SetTag(Ship.OverTag, $"{b.X - capstan.X};{b.Y - capstan.Y};{b.Z - capstan.Z}"); }
             ship = Get(body.Id); ship.Owner = owner;
             foreach (var (at, wear, holes) in kept) ship.TakeUp(body.WorldToLocal(at.ToVec3d().Add(.5, .5, .5)), wear, holes);
-            ship.Fill();
+            ship.Fill(tied);
             ship.DropAnchor(ba, 32);            // the wind takes a free ship at once, so it lies at anchor until the crew is ready
             StepBeacons();
             Sound("effect/latch", body.Position);

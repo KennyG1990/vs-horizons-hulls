@@ -692,6 +692,7 @@ namespace HorizonsHulls
                 else if (Flying) SetFlying(false);
                 return;
             }
+            if (filling) FillUp(dt);
             if (!Flying) { Aloft(dt); bagKeep.Clear(); }
             var mapped = MapBurners();
             var heated = mapped.Where(m => m.Burners > 0).ToList();
@@ -922,16 +923,33 @@ namespace HorizonsHulls
                     if (double.IsNaN(bag.Celsius)) continue;
                     double part = bag.Volume / HotAir.Of(b).Sum(x => x.Volume), degrees = (b.Mass * 1.25 * part - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
                     if (degrees < -.5) { bag.Vent(Opening * GameMath.Clamp(-degrees / 8, 0, 1) * dt); Vent = 1; continue; }
-                    // The crew fills it before they cast off, so the first time it is warm at once.
-                    double watts = bag.JoulesPerDegree * degrees / .5 + bag.LossWatts, most = filling ? double.MaxValue : BurnerPower * burners.Count * part;
-                    bag.AddHeat(filling ? bag.JoulesPerDegree * Math.Max(0, degrees) : GameMath.Clamp(watts, 0, most) * dt);
+                    double watts = bag.JoulesPerDegree * degrees / .5 + bag.LossWatts, most = BurnerPower * burners.Count * part;
+                    bag.AddHeat(GameMath.Clamp(watts, 0, most) * dt);
                     Flame = Math.Max(Flame, filling ? .3 : GameMath.Clamp(watts / most, 0, 1));
                 }
-            if (filling && balloons.Any(b => HotAir.Of(b).Any(g => !double.IsNaN(g.Celsius)))) filling = --fillFor > 0;
         }
-        bool filling; int fillFor;
+
+        /// <summary>
+        /// The crew fills the balloons on ropes before they cast off, so the first time they are warm at once. What the air in one of them is like is only known a moment later, and not for all of them in the same one.
+        /// So it goes on until each of them has been filled, also when the pilot climbs already: a cold balloon falls out of the sky and turns the hull over.
+        /// </summary>
+        void FillUp(double dt)
+        {
+            bool all = balloons.Count >= fillAll;
+            foreach (var b in balloons)
+                foreach (var bag in HotAir.Of(b))
+                {
+                    if (double.IsNaN(bag.Celsius)) { all = false; continue; }
+                    double degrees = (b.Mass * 1.25 * bag.Volume / HotAir.Of(b).Sum(x => x.Volume) - bag.LiftKg) / Math.Max(.1, bag.LiftPerDegreeKg);
+                    if (degrees > 0) bag.AddHeat(bag.JoulesPerDegree * degrees);
+                }
+            if (all ? --fillFor <= 0 : (fillWait -= dt) <= 0) filling = false;
+        }
+        bool filling; int fillFor, fillAll; double fillWait;
         /// <summary>Just cast off: the balloons on its ropes are full of warm air already.</summary>
-        public void Fill() => (filling, fillFor) = (true, 20);
+        public void Fill() => Fill(balloons.Count);
+        /// <summary>The same with so many balloons, also when not all of them have been found yet.</summary>
+        internal void Fill(int tied) => (filling, fillFor, fillAll, fillWait) = (true, 20, tied, 15);
 
         /// <summary>
         /// The burners give all they have, she sinks all the same, and the air carries no more of her from one moment to the next: it has grown too warm or too thin around her, or she is too heavy.
