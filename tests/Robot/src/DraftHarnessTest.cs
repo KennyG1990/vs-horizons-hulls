@@ -179,6 +179,13 @@ namespace HullsRobot
                     && Math.Abs(bredWolf2.WatchedAttributes.GetDouble(DraftSystem.AttrMassKg) - 76) < 1
                     && owner.Slot.StackSize == 2;
 
+                // On open land, where no claim helps: what somebody has put on an animal, nobody else takes off or clips to a cart
+                var openLoad = MakeBlockLoad("dft-notyours", new Vec3d(tx + 6.5, ty + 1.5, tz + 2.5), (0, 0, 0, "game:planks-oak-ud"));
+                bool theftTrace = draft.HitchTrace(stranger.Player, tamedElk, openLoad, new Vec3d(0.5, 0.5, 0.5)) != null, theft = draft.Unharness(stranger.Player, tamedElk);
+                if (theft) draft.EquipHarness(owner.Player, null, tamedElk);
+                atlas.RemoveBody(openLoad.Id);
+                Check("a harness on open land is taken off and hitched only by whoever put it on", !theft && !theftTrace && tamedElk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed), $"a stranger takes it off: {theft}, hitches it to a cart: {theftTrace}");
+
                 // Land claim guard: stranger cannot unharness or tie inside owner's claim
                 var claim = new LandClaim
                 {

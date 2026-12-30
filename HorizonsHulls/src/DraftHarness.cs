@@ -319,7 +319,7 @@ namespace HorizonsHulls
         public const string AttrMassKg = "atlasMassKg";
         public const string AttrHitchY = "atlasHitchY";
         public const string AttrStamina = "atlasHarnessStamina";
-        public const string AttrOwner = "atlasHarnessOwner";
+        public const string AttrOwner = "atlasHarnessOwner", AttrGroups = "atlasHarnessGroups";
         public const string AttrHarnessItem = "atlasHarnessItem";
         public const string TeamOwnerTag = "atlasTeamOwner";
         public const string DraftTag = "horizonshulls.draft";
@@ -445,7 +445,7 @@ namespace HorizonsHulls
             target.WatchedAttributes.SetDouble(AttrHitchY, spec.HitchY);
             target.WatchedAttributes.SetDouble(AttrStamina, 1.0);
             target.WatchedAttributes.SetString(AttrHarnessItem, "horizonshulls:harness");
-            if (by != null) target.WatchedAttributes.SetString(AttrOwner, by.PlayerUID);
+            if (by != null) { target.WatchedAttributes.SetString(AttrOwner, by.PlayerUID); target.WatchedAttributes.SetString(AttrGroups, string.Join(",", BeaconRegistry.GroupsOf(by))); }
             target.WatchedAttributes.MarkPathDirty(AttrHarnessed);
             target.WatchedAttributes.MarkPathDirty(AttrDraftId);
             target.WatchedAttributes.MarkPathDirty(AttrMassKg);
@@ -463,10 +463,21 @@ namespace HorizonsHulls
             return true;
         }
 
+        /// <summary>A harness is handled by whoever put it on, by their group, and by anybody in creative mode. On an animal without an owner, or from before owners counted, by everybody.</summary>
+        bool Handles(IServerPlayer by, Entity animal)
+        {
+            string owner = animal.WatchedAttributes.GetString(AttrOwner);
+            if (by == null || string.IsNullOrEmpty(owner) || owner == by.PlayerUID || by.WorldData.CurrentGameMode == EnumGameMode.Creative) return true;
+            var groups = BeaconRegistry.GroupsOf(by);
+            if (groups.Count > 0 && (animal.WatchedAttributes.GetString(AttrGroups) ?? "").Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id))) return true;
+            Tell(by, "harness-not-yours", sapi.PlayerData?.GetPlayerDataByUid(owner)?.LastKnownPlayername ?? "?");
+            return false;
+        }
+
         public bool Unharness(IServerPlayer by, Entity target)
         {
             if (sapi == null || target == null || !target.Alive) return false;
-            if (!target.WatchedAttributes.GetBool(AttrHarnessed)) return false;
+            if (!target.WatchedAttributes.GetBool(AttrHarnessed) || !Handles(by, target)) return false;
             if (by != null && !sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return false;
 
             // Detach any traces attached to this animal cleanly.
@@ -492,7 +503,7 @@ namespace HorizonsHulls
             target.WatchedAttributes.RemoveAttribute(AttrHitchY);
             target.WatchedAttributes.RemoveAttribute(AttrStamina);
             target.WatchedAttributes.RemoveAttribute(AttrHarnessItem);
-            target.WatchedAttributes.RemoveAttribute(AttrOwner);
+            target.WatchedAttributes.RemoveAttribute(AttrOwner); target.WatchedAttributes.RemoveAttribute(AttrGroups);
             target.WatchedAttributes.MarkAllDirty();
             target.Attributes?.SetDouble("atlasPullFx", 0);
             target.Attributes?.SetDouble("atlasPullFz", 0);
@@ -517,7 +528,7 @@ namespace HorizonsHulls
         public void BeginStandaloneTrace(IServerPlayer by, Entity target)
         {
             if (by == null || target == null || !target.Alive || !target.WatchedAttributes.GetBool(AttrHarnessed)) return;
-            if (!sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return;
+            if (!sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, target)) return;
             pendingTraces[by.PlayerUID] = (target.EntityId, sapi.World.ElapsedMilliseconds);
             Tell(by, "harness-trace-start");
         }
@@ -533,7 +544,7 @@ namespace HorizonsHulls
             pendingTraces.Remove(by.PlayerUID);
             if (sapi.World.GetEntityById(pending.EntityId) is not { Alive: true } animal || !animal.WatchedAttributes.GetBool(AttrHarnessed))
                 return false;
-            if (!sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return false;
+            if (!sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, animal)) return false;
 
             var hit = sel.HitPosition ?? new Vec3d(0.5, 0.5, 0.5);
             var eye = atlas.PosInWorld(by.Entity).XYZ.AddCopy(0, by.Entity.LocalEyePos?.Y ?? 1.6, 0);
@@ -581,7 +592,7 @@ namespace HorizonsHulls
         {
             if (atlas == null || animal == null || !animal.Alive || body == null) return null;
             if (!animal.WatchedAttributes.GetBool(AttrHarnessed)) return null;
-            if (by != null && !sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return null;
+            if (by != null && (!sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, animal))) return null;
             if (IsHitchedToAnyBody(animal.EntityId))
             {
                 if (by != null) Tell(by, "harness-already-hitched");
