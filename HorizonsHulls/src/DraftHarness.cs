@@ -500,12 +500,33 @@ namespace HorizonsHulls
         {
             string owner = animal.WatchedAttributes.GetString(AttrOwner);
             if (by == null || string.IsNullOrEmpty(owner) || by.WorldData.CurrentGameMode == EnumGameMode.Creative || Master(animal) == by.PlayerUID) return true;
-            var groups = BeaconRegistry.GroupsOf(by);
-            if (owner == by.PlayerUID || groups.Count > 0 && (animal.WatchedAttributes.GetString(AttrGroups) ?? "").Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id))) return true;
+            var groups = BeaconRegistry.GroupsOf(by); string noted = animal.WatchedAttributes.GetString(AttrGroups);
+            // a harness from before the groups were written down goes by the groups its owner is in now
+            if (owner == by.PlayerUID || (noted == null ? Friends(by, owner) : groups.Count > 0 && noted.Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id)))) return true;
             if (string.IsNullOrEmpty(Master(animal)) && LongAway(owner)) return true;
             Tell(by, "harness-not-yours", NameOf(owner));
             return false;
         }
+
+        /// <summary>
+        /// Whether this player may handle every harness on the ropes of this body. Where no animal hangs, anybody may.
+        /// Asked by whoever takes the reins, and by whoever hitches one more: a stranger's animal in the team would keep its people from the seat.
+        /// </summary>
+        bool HandlesTeam(IServerPlayer by, Guid bodyId)
+        {
+            if (by == null) return true;
+            foreach (var r in atlas.Ropes)
+            {
+                var (tied, other) = AnimalAndBody(r);
+                if (tied == null || other.BodyId != bodyId || sapi.World.GetEntityById(tied.EntityId) is not { Alive: true } ent || !ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
+                if (!Handles(by, ent)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The end at an animal and the end at a body, or nothing when the rope joins something else.</summary>
+        static (RopeEnd Animal, RopeEnd Body) AnimalAndBody(IRope r) =>
+            r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body ? (r.A, r.B) : r.B.Tie == RopeTie.Entity && r.A.Tie == RopeTie.Body ? (r.B, r.A) : (null, null);
 
         /// <summary>The game writes down when somebody joins, by the real calendar. Of somebody it knows nothing about, nobody can say that they are gone.</summary>
         bool LongAway(string uid) => !sapi.World.AllOnlinePlayers.Any(p => p.PlayerUID == uid) && DateTime.TryParse(sapi.PlayerData?.GetPlayerDataByUid(uid)?.LastJoinDate, out var last) && (DateTime.UtcNow - last).TotalDays > AwayDays;
@@ -626,7 +647,7 @@ namespace HorizonsHulls
                 Guid home = Guid.Empty; bool fixedHome = false;
                 foreach (var r in atlas.Ropes)
                 {
-                    var (tied, other) = r.A.Tie == RopeTie.Entity && r.B.Tie == RopeTie.Body ? (r.A, r.B) : r.B.Tie == RopeTie.Entity && r.A.Tie == RopeTie.Body ? (r.B, r.A) : (null, null);
+                    var (tied, other) = AnimalAndBody(r);
                     if (tied == null || tied.EntityId != animal || atlas.GetBody(other.BodyId) is not { } b) continue;
                     bool theirs = Marked(b) is { } m && m != Us;
                     if (home == Guid.Empty || theirs && !fixedHome) (home, fixedHome) = (other.BodyId, theirs);
@@ -667,6 +688,7 @@ namespace HorizonsHulls
                 if (by != null) Tell(by, "harness-already-hitched");
                 return null;
             }
+            if (!HandlesTeam(by, body.Id)) return null;
             double hy = GameMath.Clamp(animal.WatchedAttributes.GetDouble(AttrHitchY, 0.9), 0.25, 3.0);
             var endA = RopeEnd.ToEntity(animal.EntityId, new Vec3d(0, hy, 0), 0);
             var endB = RopeEnd.ToBody(body.Id, localAt, cell);
@@ -752,6 +774,7 @@ namespace HorizonsHulls
                 Tell(by, "driverseat-taken");
                 return;
             }
+            if (!HandlesTeam(by, body.Id)) return;
             foreach (var other in teams.Values) if (other.DriverUid == by.PlayerUID) ReleaseReins(other, by);
             team.DriverUid = by.PlayerUID;
             team.Driver = by;

@@ -511,6 +511,45 @@ namespace HullsRobot
             }
 
             // ============================================================
+            // CHECK 3c: Whose team it is. Whoever takes the reins, and whoever hitches one more, may handle every harness in it.
+            // ============================================================
+            {
+                BuildFlatTrack(tx, ty, tz, 46, 8, "game:stonepath-free");
+                yield return 0.1;
+                var record = (IServerPlayerData)sapi.PlayerData.GetType().GetMethod("GetOrCreateServerPlayerData").Invoke(sapi.PlayerData, new object[] { owner.Player.PlayerUID, "owner" });
+                var today = DateTime.UtcNow; record.LastJoinDate = today.ToShortDateString() + " " + today.ToShortTimeString();          // else the harness is forgotten and anybody's
+                var cells = new List<(int, int, int, string)>();
+                for (int lx = 0; lx < 3; lx++) for (int lz = 0; lz < 3; lz++) cells.Add((lx, 0, lz, "horizonshulls:planking-oak"));
+                cells.Add((2, 1, 1, "horizonshulls:driverseat-east"));
+                var cart = MakeBlockLoad("dft-whose", new Vec3d(tx + 3.0, ty + 1.55, tz + 0.5), cells.ToArray()); var seatCell = new BlockPos(2, 1, 1, 0);
+                var mine = SpawnDraftAnimal("game:tameddeer-elk-male-adult", tx + 7.2, ty + 1.05, tz - 0.5); var theirs = SpawnDraftAnimal("game:tameddeer-elk-male-adult", tx + 7.2, ty + 1.05, tz + 1.5);
+                spawned.Add(mine); spawned.Add(theirs); yield return 0.2;
+                owner.Group = 7; stranger.Group = 9; draft.EquipHarness(owner.Player, null, mine); draft.EquipHarness(stranger.Player, null, theirs);
+                bool Sits(Somebody p) { p.Player.Entity.ServerPos.SetPos(cart.Position.X, cart.Position.Y + 1.5, cart.Position.Z); p.Player.Entity.Pos.SetPos(p.Player.Entity.ServerPos); draft.UseSeatAboard(p.Player, cart, seatCell, sneak: false); return draft.GetTeam(cart.Id)?.DriverUid == p.Player.PlayerUID; }
+                bool Hitches(Somebody p, EntityAgent e, double z) => draft.HitchTrace(p.Player, e, cart, new Vec3d(3.0, 0.5, z), length: 3.1, spec: flaxCoil.Spec) != null;
+
+                bool empty = Sits(stranger), up = !Sits(stranger);          // no animals: like a boat, anybody's. The second time lets go.
+                bool own = Hitches(owner, mine, .5), joined = Hitches(stranger, theirs, 2.5), stolen = Sits(stranger);
+                if (stolen) Sits(stranger);
+                bool drives = Sits(owner), lets = !Sits(owner), back = Sits(owner); Sits(owner);
+                Check("a cart without animals is anybody's, a team is driven by its own people", empty && up && own && !stolen && drives && lets && back, $"stranger without a team {empty}, with one {stolen}; whoever put the harness on drives {drives}, lets go {lets}, gets back on {back}");
+                stranger.Group = 7; bool friend = Sits(stranger); if (friend) Sits(stranger); bool friendHitches = Hitches(stranger, theirs, 2.5); stranger.Group = 9;
+                Check("nobody hitches an animal into a stranger's team, a friend does", !joined && friendHitches, $"stranger {joined}, somebody of the same group {friendHitches}"); 
+                Check("somebody of the same group drives", friend, $"{friend}");
+
+                // from before the groups were written down
+                mine.WatchedAttributes.RemoveAttribute(DraftSystem.AttrGroups); record.PlayerGroupMemberships[7] = new PlayerGroupMembership { GroupUid = 7 };
+                bool oldWrong = draft.Unharness(stranger.Player, mine); stranger.Group = 7; bool oldFriend = draft.Unharness(stranger.Player, mine);
+                record.PlayerGroupMemberships.Remove(7); stranger.Group = 9; foreach (var s in stranger.Bar) s.Itemstack = null;
+                Check("a harness without groups on it goes by the groups its owner is in now", !oldWrong && oldFriend, $"another group {oldWrong}, the same {oldFriend}");
+
+                foreach (var r in atlas.Ropes.ToList()) atlas.RemoveRope(r.Id);
+                atlas.RemoveBody(cart.Id);
+                DespawnEntities(spawned); spawned.Clear();
+                yield return 0.1;
+            }
+
+            // ============================================================
             // CHECK 4: Driver's seat launch, reins, wide turning, 1-block narrow-gap avoidance, brake & rotated ParkVehicle
             // ============================================================
             {
