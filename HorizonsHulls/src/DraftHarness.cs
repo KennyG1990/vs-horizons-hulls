@@ -332,6 +332,8 @@ namespace HorizonsHulls
         /// <summary>The one question that every mod with animals in harness asks: Func of animal and body, see <see cref="WhoPulls"/>.</summary>
         public const string WhoKey = "atlas.whopulls";
         public const string DraftTag = "horizonshulls.draft";
+        /// <summary>Who readied a cart or took its reins last.</summary>
+        public const string LastDriverTag = "horizonshulls.lastdriver";
         public const string DraftBrakeTag = "horizonshulls.draftbrake";
         public const string SeatBowTag = "horizonshulls.draftbow";
         public const string TraceKind = "horizonshulls:trace";
@@ -487,11 +489,22 @@ namespace HorizonsHulls
         /// <summary>Whose animal it is, as the game itself keeps it for elks and other mounts. Nothing for animals that nobody can own.</summary>
         static string Master(Entity animal) => animal.WatchedAttributes.GetTreeAttribute("ownedby")?.GetString("uid");
         string NameOf(string uid) => Players.NameOf(sapi, uid);
-        bool Friends(IServerPlayer by, string uid)
+        bool Friends(IServerPlayer by, string uid, string written = null) => Players.Friends(sapi, by, uid, written?.Split(',').Select(g => int.TryParse(g, out int id) ? id : 0));
+
+        /// <summary>
+        /// Whether the land lets this player see to the animal. Their own animal in their own harness asks nobody: whoever drives through a town where they have no rights would else sit there with a team that they cannot unhitch.
+        /// </summary>
+        bool LandAllows(IServerPlayer by, Entity animal)
         {
-            var mine = BeaconRegistry.GroupsOf(by); if (mine.Count == 0) return false;
-            return sapi.World.PlayerByUid(uid) is IServerPlayer { Groups: not null } there ? BeaconRegistry.GroupsOf(there).Any(mine.Contains) : sapi.PlayerData?.GetPlayerDataByUid(uid)?.PlayerGroupMemberships?.Keys.Any(mine.Contains) == true;
+            if (by == null) return true;
+            if (animal.WatchedAttributes.GetBool(AttrHarnessed) && animal.WatchedAttributes.GetString(AttrOwner) == by.PlayerUID && (Master(animal) is not { Length: > 0 } master || master == by.PlayerUID)) return true;
+            return sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use);
         }
+
+        ShipYard Yard => sapi.ModLoader.GetModSystem<ShipYard>();
+        /// <summary>Whether this player may hitch an animal to it. A ship has an owner. A cart has none, so on somebody else's land it has to be one that they readied or drove last, or their elk would pull the town's own cart away.</summary>
+        bool TakesTrace(IServerPlayer by, ISubGridBody body) => by == null || Yard?.Handles(by, body) != false
+            && (Yard?.Theirs(by, body) == true || body.Tags.TryGetValue(LastDriverTag, out var last) && last == by.PlayerUID || sapi.World.Claims.TryAccess(by, body.Position.AsBlockPos, EnumBlockAccessFlags.Use));
 
         /// <summary>
         /// A harness is handled by whoever put it on, by their group, by the owner of the animal, and by anybody in creative mode. By everybody when nobody's name is on it, or when the animal has no owner and whoever put it on has not been here for a month.
@@ -500,9 +513,7 @@ namespace HorizonsHulls
         {
             string owner = animal.WatchedAttributes.GetString(AttrOwner);
             if (by == null || string.IsNullOrEmpty(owner) || by.WorldData.CurrentGameMode == EnumGameMode.Creative || Master(animal) == by.PlayerUID) return true;
-            var groups = BeaconRegistry.GroupsOf(by); string noted = animal.WatchedAttributes.GetString(AttrGroups);
-            // a harness from before the groups were written down goes by the groups its owner is in now
-            if (owner == by.PlayerUID || (noted == null ? Friends(by, owner) : groups.Count > 0 && noted.Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id)))) return true;
+            if (owner == by.PlayerUID || Friends(by, owner, animal.WatchedAttributes.GetString(AttrGroups))) return true;
             if (string.IsNullOrEmpty(Master(animal)) && LongAway(owner)) return true;
             Tell(by, refusal, NameOf(owner));
             return false;
@@ -534,7 +545,7 @@ namespace HorizonsHulls
         {
             if (sapi == null || target == null || !target.Alive) return false;
             if (!target.WatchedAttributes.GetBool(AttrHarnessed) || !Handles(by, target)) return false;
-            if (by != null && !sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use)) return false;
+            if (!LandAllows(by, target)) return false;
 
             // Detach any traces attached to this animal cleanly.
             if (atlas != null)
@@ -584,7 +595,7 @@ namespace HorizonsHulls
         public void BeginStandaloneTrace(IServerPlayer by, Entity target)
         {
             if (by == null || target == null || !target.Alive || !target.WatchedAttributes.GetBool(AttrHarnessed)) return;
-            if (!sapi.World.Claims.TryAccess(by, target.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, target)) return;
+            if (!LandAllows(by, target) || !Handles(by, target)) return;
             pendingTraces[by.PlayerUID] = (target.EntityId, sapi.World.ElapsedMilliseconds);
             Tell(by, "harness-trace-start");
         }
@@ -600,7 +611,7 @@ namespace HorizonsHulls
             pendingTraces.Remove(by.PlayerUID);
             if (sapi.World.GetEntityById(pending.EntityId) is not { Alive: true } animal || !animal.WatchedAttributes.GetBool(AttrHarnessed))
                 return false;
-            if (!sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, animal)) return false;
+            if (!LandAllows(by, animal) || !Handles(by, animal)) return false;
 
             var hit = sel.HitPosition ?? new Vec3d(0.5, 0.5, 0.5);
             var eye = atlas.PosInWorld(by.Entity).XYZ.AddCopy(0, by.Entity.LocalEyePos?.Y ?? 1.6, 0);
@@ -681,7 +692,7 @@ namespace HorizonsHulls
         {
             if (atlas == null || animal == null || !animal.Alive || body == null) return null;
             if (!animal.WatchedAttributes.GetBool(AttrHarnessed)) return null;
-            if (by != null && (!sapi.World.Claims.TryAccess(by, animal.ServerPos.AsBlockPos, EnumBlockAccessFlags.Use) || !Handles(by, animal))) return null;
+            if (!LandAllows(by, animal) || !Handles(by, animal) || !TakesTrace(by, body)) return null;
             if (IsHitchedToAnyBody(animal.EntityId))
             {
                 if (by != null) Tell(by, "harness-already-hitched");
@@ -735,10 +746,10 @@ namespace HorizonsHulls
                 return false;
             }
             if (by != null && blocks.Any(p => !sapi.World.Claims.TryAccess(by, p, EnumBlockAccessFlags.BuildOrBreak))) return false;
-            if (sapi.ModLoader.GetModSystem<ShipYard>()?.MayTake(by, blocks) == false) return false;          // a ship that lies laid up is not to be had with a seat
+            if (Yard?.MayTake(by, blocks) == false) return false;          // a ship that lies laid up is not to be had with a seat
             var assembled = atlas.Assemble("vehicle", blocks);
             if (assembled == null) return false;
-            assembled.SetTag(DraftTag, "1");
+            assembled.SetTag(DraftTag, "1"); if (by != null) assembled.SetTag(LastDriverTag, by.PlayerUID);
             assembled.SetTag(SeatBowTag, seat.Side.Code);
             body = assembled;
             topologyDirty = true;
@@ -755,11 +766,14 @@ namespace HorizonsHulls
             var where = atlas.WhereAboard(by.Entity.EntityId, body.Id) ?? body.WorldToLocal(atlas.PosInWorld(by.Entity).XYZ);
             if (where.DistanceTo(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5)) > by.WorldData.PickingRange + 3.0) return;
 
+            // Whoever has the reins can always let go. Taking them, or parking, asks whose ship and whose team it is.
+            bool drives = teams.TryGetValue(body.Id, out var known) && known.DriverUid == by.PlayerUID;
             if (sneak)
             {
-                ParkVehicle(by, body);
+                if (drives || HandlesTeam(by, body.Id)) ParkVehicle(by, body);          // a ship asks for herself when she is laid up
                 return;
             }
+            if (!drives && Yard?.Handles(by, body) == false) return;
             if (WhoPulls(0, body.Id) is var who && who != Us) { Reins(who)?.Invoke(by, body.Id, cell.Copy()); return; }
             RefreshTopology();
             var team = GetOrCreateTeam(body);
@@ -776,7 +790,7 @@ namespace HorizonsHulls
             }
             if (!HandlesTeam(by, body.Id)) return;
             foreach (var other in teams.Values) if (other.DriverUid == by.PlayerUID) ReleaseReins(other, by);
-            team.DriverUid = by.PlayerUID;
+            team.DriverUid = by.PlayerUID; body.SetTag(LastDriverTag, by.PlayerUID);
             team.Driver = by;
             team.DriverWasOnline = sapi.World.PlayerByUid(by.PlayerUID) != null;
             team.SeatCell = cell.Copy();

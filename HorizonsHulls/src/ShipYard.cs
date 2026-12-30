@@ -126,6 +126,8 @@ namespace HorizonsHulls
             Berths.Load();
             api.Event.GameWorldSave += () => { Beacons?.Save(); Berths?.Save(); };
             api.ObjectCache["horizonshulls.ready"] = (System.Func<BlockPos, string, string[]>)((capstan, language) => Ready(capstan, language));
+            api.ObjectCache["horizonshulls.mayassemble"] = (System.Func<IServerPlayer, IReadOnlyCollection<BlockPos>, bool>)MayTake;
+            api.ObjectCache["horizonshulls.mayhandle"] = (System.Func<IServerPlayer, Guid, bool>)((by, id) => atlas.GetBody(id) is not { } body || Handles(by, body));
             api.ObjectCache["horizonshulls.go"] = (System.Func<Guid, Vec3d, double, string[]>)((id, pos, heading) => GoThere(id, pos, heading));
             api.ObjectCache["horizonshulls.goBerth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => GoToBerth(id, berthPos));
             api.ObjectCache["horizonshulls.status"] = (System.Func<Guid, string[]>)(id => StatusOf(id));
@@ -146,7 +148,7 @@ namespace HorizonsHulls
             BlockEntityPulley.BeltsChanged -= OnBeltsChanged;
             if (sapi != null) CapstanEntity.Holed.Clear();
             if (sapi?.ObjectCache != null)
-                foreach (string k in new[] { "horizonshulls.ready", "horizonshulls.go", "horizonshulls.goBerth", "horizonshulls.status", "horizonshulls.berth", "horizonshulls.undock" })
+                foreach (string k in new[] { "horizonshulls.ready", "horizonshulls.mayassemble", "horizonshulls.mayhandle", "horizonshulls.go", "horizonshulls.goBerth", "horizonshulls.status", "horizonshulls.berth", "horizonshulls.undock" })
                     sapi.ObjectCache.Remove(k);
             if (atlas != null)
             {
@@ -479,11 +481,11 @@ namespace HorizonsHulls
             if (code.StartsWith("horizonshulls:helm-"))
             {
                 if (ship.Helmsman == by.PlayerUID) { LetGo(ship); return; }
-                if (!Handles(by, ship.Owner)) return;
+                if (!Handles(by, ship)) return;
                 if (ship.Helmsman != null) { Tell(by, "helm-taken"); return; }
                 foreach (var s in ships.Values) if (s.Helmsman == by.PlayerUID) LetGo(s);
                 ship.Helmsman = by.PlayerUID;
-                if (ship.Owner is { } owner && owner.Uid == by.PlayerUID) ship.Owner = ShipOwner.Of(by, owner.Everybody);          // the groups they are in today
+                if (ship.Owner is { } owner && owner.Uid == by.PlayerUID) ship.Owner = ShipOwner.Of(by, owner.Everybody);          // the groups they are in today, for a server that does not know them
                 readers.Remove(by.PlayerUID);
                 ship.Helm = cell;
                 Sound("block/woodcreak_1", at);
@@ -517,7 +519,7 @@ namespace HorizonsHulls
             }
             else if (code.StartsWith("horizonshulls:sail-"))
             {
-                if (!Handles(by, ship.Owner)) return;
+                if (!Handles(by, ship)) return;
                 ship.SetSail(cell, Next(code.Split('-')[1]));
                 Sound("effect/ropestretch", at);
             }
@@ -577,7 +579,7 @@ namespace HorizonsHulls
         void UseWingRootCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
         {
             string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
-            if (code == null || !code.StartsWith("horizonshulls:wingroot-") || !Handles(by, ship.Owner)) return;
+            if (code == null || !code.StartsWith("horizonshulls:wingroot-") || !Handles(by, ship)) return;
             bool vertical = code.EndsWith("-up") || code.EndsWith("-down");
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
             var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
@@ -619,7 +621,7 @@ namespace HorizonsHulls
 
         void UseBallastPumpCell(IServerPlayer by, Ship ship, BlockPos cell, bool sneak)
         {
-            if (!Handles(by, ship.Owner)) return;
+            if (!Handles(by, ship)) return;
             var at = ship.Body.LocalToWorld(new Vec3d(cell.X + 0.5, cell.Y + 0.5, cell.Z + 0.5));
             if (!sneak && ship.BilgeWater > 0.01)
             {
@@ -681,7 +683,7 @@ namespace HorizonsHulls
         {
             if (Rests(sapi)) return;
             string code = ship.Body.GetBlockCode(cell.X, cell.Y, cell.Z);
-            if (code == null || !code.StartsWith("horizonshulls:revgear-") || !Handles(by, ship.Owner)) return;
+            if (code == null || !code.StartsWith("horizonshulls:revgear-") || !Handles(by, ship)) return;
             var side = BlockFacing.FromCode(code.Substring(code.LastIndexOf('-') + 1)) ?? BlockFacing.NORTH;
             var live = atlas.LivePos(ship.Body.Id, cell.X, cell.Y, cell.Z);
             var be = live != null ? sapi.World.BlockAccessor.GetBlockEntity(live) as BlockEntityRevGear : null;
@@ -701,7 +703,7 @@ namespace HorizonsHulls
 
         void UseSlingHookCell(IServerPlayer by, Ship ship, Vec3d at)
         {
-            if (Rests(sapi) || !Handles(by, ship.Owner)) return;
+            if (Rests(sapi) || !Handles(by, ship)) return;
             bool ok = ship.ToggleSling(out string reason, by);
             Sound(ok ? "effect/latch" : "effect/ropestretch", at);
             if (!string.IsNullOrEmpty(reason)) Tell(by, reason);
@@ -1311,7 +1313,7 @@ namespace HorizonsHulls
                 aboard.Add((e, new Vec3d(ox + 0.5 + x, oy + l.Y + 0.05, oz + 0.5 + z)));
             }
 
-            var (wear, holes, winch, owner) = (ship.HullWear, ship.HolesFrom(turns), ship.CapstanCell, ship.Owner);
+            var (wear, holes, winch, owner) = (ship.HullWear, ship.HolesFrom(turns), ship.CapstanCell, OwnerOf(ship));
             if (ship.Helmsman != null) LetGo(ship);
             ship.Trip.CancelVoyage();
             if (ship.Berthed) ship.Trip.Undock(0);

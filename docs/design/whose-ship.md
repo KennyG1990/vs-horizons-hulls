@@ -3,9 +3,20 @@
 Nobody drives off with somebody else's. A ship answers as a harness does. Card: [#82](https://github.com/KennyG1990/vs-horizons-hulls/issues/82).
 
 - **The owner** is whoever casts her off first, not whoever builds her. Otherwise the last plank would decide.
-- **Afloat the name is on the ship** (tag `horizonshulls.owner`), **laid up it is in her capstan**, the one block she cannot be cast off without. It holds the player, their groups and whether she is open to everybody.
+- **Afloat the name is on the ship** (tag `horizonshulls.owner`), **laid up it is in her capstan**, the one block she cannot be cast off without. It holds the player, their groups and whether she is open to everybody. A hull that another mod raises as a ship takes the name from her capstan.
 - **Who may handle her:** the owner, their groups, creative mode. Everybody, when there is no name, when the owner opened her, or when the owner has been away for 30 days. Opening and closing is never for "everybody".
-- **Asked** at the helm, capstan, sails, belts, reversing gears, ballast pumps, sling hook, wing roots and rotor hubs. Once for each click, never in between. Another mod that calls without a player is not asked.
+- **Asked** at the helm, capstan, sails, belts, reversing gears, ballast pumps, sling hook, wing roots, rotor hubs and driver's seat, and when an animal is hitched to her. Once for each click, never in between. Another mod that calls without a player is not asked.
+
+- **Groups count as they are now.** Whoever joins later is a friend, whoever has left is none. The groups written down only speak for an owner this server knows nothing about. Harnesses, SledWerks and RopeWerks go by the same rule.
+
+## For other mods
+
+On the server, in `api.ObjectCache`. When Horizons & Hulls is not there, there is no entry, and nothing has to be asked. Whoever is refused has been told whose ship it is.
+
+| Key | Type | Answer |
+|---|---|---|
+| `horizonshulls.mayassemble` | `System.Func<IServerPlayer, IReadOnlyCollection<BlockPos>, bool>` | whether they may make a body of these blocks. Ask before `Assemble` |
+| `horizonshulls.mayhandle` | `System.Func<IServerPlayer, Guid, bool>` | whether they may handle the ship with this id. For what is no ship: yes |
 
 ## Ways round it, and what closes them
 

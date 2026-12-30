@@ -20,11 +20,12 @@ namespace HullsRobot
     {
         const string NotYours = "horizonshulls-ship-not-yours";
 
-        /// <summary>The game knows this player by name, and that they were here so many days ago.</summary>
+        /// <summary>The game knows this player by name, by their group of now, and that they were here so many days ago.</summary>
         void Known(Somebody who, double daysAgo = 0)
         {
             var record = (IServerPlayerData)sapi.PlayerData.GetType().GetMethod("GetOrCreateServerPlayerData").Invoke(sapi.PlayerData, new object[] { who.Player.PlayerUID, who.Player.PlayerUID });
             var at = DateTime.UtcNow.AddDays(-daysAgo); record.LastJoinDate = at.ToShortDateString() + " " + at.ToShortTimeString();          // the way the game writes it
+            record.PlayerGroupMemberships.Clear(); if (who.Group != 0) record.PlayerGroupMemberships[who.Group] = new PlayerGroupMembership { GroupUid = who.Group };
         }
 
         BlockPos Named(Ship s, string code) => s.Body.GetBlockPositions().First(p => s.Body.GetBlockCode(p.X, p.Y, p.Z).StartsWith("horizonshulls:" + code));
@@ -99,9 +100,18 @@ namespace HullsRobot
             try { ba.GetBlock(spot).OnBlockInteractStart(sapi.World, stranger.Player, new BlockSelection { Position = spot, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, .5, .5) }); } catch (NullReferenceException) { }          // an older version goes on and looks into hands that nobody has
             Check("a stranger is refused at a rotor hub", stranger.Told.Contains(NotYours), $"block {ba.GetBlock(spot).Code}, told {string.Join(", ", stranger.Told)}"); s.Body.SetBlock(hub.X, hub.Y, hub.Z, null);
 
-            // Groups are the ones of the day the owner last had the helm.
-            owner.Group = 9; bool stale = Steers(stranger, s); Steers(owner, s); bool fresh = Steers(stranger, s), left = Steers(friend, s); owner.Group = 7; Steers(owner, s);
-            Check("the groups are written down again when the owner takes the helm", !stale && fresh && !left && !Steers(stranger, s), $"before that {stale}, the new group {fresh}, the old one {left}");
+            // Groups count as they are now, without anybody taking the helm: joined later, left since. What was written down only speaks for an owner whom the game knows nothing about.
+            owner.Group = 9; Known(owner); bool joined9 = Steers(stranger, s), left7 = Steers(friend, s); owner.Group = 0; Known(owner); bool none = Steers(stranger, s) || Steers(friend, s); owner.Group = 7; Known(owner); bool again7 = Steers(friend, s) && !Steers(stranger, s);
+            Steers(owner, s); records.Remove(owner.Player.PlayerUID); bool written = Steers(friend, s), notWritten = Steers(stranger, s); Known(owner);
+            Check("a group counts as it is now, and the one written on the ship only for an owner nobody knows any more", joined9 && !left7 && !none && again7 && written && !notWritten, $"joined later {joined9}, left since {left7}, no group {none}, back {again7}; owner unknown: written group {written}, another {notWritten}");
+
+            // What other mods ask, and the driver's seat of a ship, where no animal speaks for her yet.
+            var handle = sapi.ObjectCache.TryGetValue("horizonshulls.mayhandle", out var q1) ? q1 as System.Func<IServerPlayer, Guid, bool> : null; stranger.Told.Clear(); bool asksS = handle?.Invoke(stranger.Player, s.Body.Id) == false && stranger.Told.Contains(NotYours), asksF = handle?.Invoke(friend.Player, s.Body.Id) == true, asksNone = handle?.Invoke(stranger.Player, Guid.NewGuid()) == true;
+            Check("another mod that asks for the ship hears no for a stranger, yes for a friend, and yes for what is no ship", asksS && asksF && asksNone, $"stranger refused {asksS}, friend {asksF}, no ship {asksNone}");
+            var drive = sapi.ModLoader.GetModSystem<DraftSystem>(); var sit = new BlockPos(c.X - 4, c.Y, c.Z); s.Body.SetBlock(sit.X, sit.Y, sit.Z, "horizonshulls:driverseat-east"); Run(1);
+            bool Reins(Somebody who) { who.Told.Clear(); who.Body.Pos.SetPos(s.Body.LocalToWorld(new Vec3d(sit.X + .5, sit.Y + .2, sit.Z + .5))); who.Body.ServerPos.SetPos(who.Body.Pos); drive.UseSeatAboard(who.Player, s.Body, sit, false); bool has = drive.GetTeam(s.Body.Id)?.DriverUid == who.Player.PlayerUID; if (has) drive.UseSeatAboard(who.Player, s.Body, sit, false); return has; }
+            bool seatS = Reins(stranger), toldS = stranger.Told.Contains(NotYours), seatF = Reins(friend); s.Body.SetBlock(sit.X, sit.Y, sit.Z, null);
+            Check("the driver's seat aboard asks whose ship it is", !seatS && toldS && seatF, $"a stranger takes the reins {seatS}, told {toldS}; a friend {seatF}");
 
             // Afloat nobody takes the capstan out either.
             var live = atlas.LivePos(s.Body.Id, c.X, c.Y, c.Z); bool afloatS = Breaks(stranger, live), afloatF = Breaks(friend, live), plank = Breaks(stranger, atlas.LivePos(s.Body.Id, c.X, c.Y - 1, c.Z));
@@ -129,8 +139,13 @@ namespace HullsRobot
             if (!joined) ba.SetBlock(0, bridge); bool apart = !joined && yard.CastOff(stranger.Player, own, out both); if (apart) atlas.RemoveBody(both.Body.Id);
             Check("a stranger's boat joined to her with a plank does not take her along, without the plank it is theirs", !joined && apart, $"joined {joined}, apart {apart}"); yield return .1;
 
+            // A hull that another mod raises as a ship comes without a name on her. Her capstan knows it.
+            var may = sapi.ObjectCache.TryGetValue("horizonshulls.mayassemble", out var q2) ? q2 as System.Func<IServerPlayer, IReadOnlyCollection<BlockPos>, bool> : null; if (joined) { h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0); }
+            atlas.TryScanBuild(cap, 200, out var hull, out _); bool raiseS = may?.Invoke(stranger.Player, hull) == true, raiseO = may?.Invoke(owner.Player, hull) == true; var facing = Ashore("helm", here).Select(p => ba.GetBlock(p).Variant["side"]).FirstOrDefault(); var bare = atlas.Assemble("raised", hull); bare?.SetTag(Ship.BowTag, facing ?? "east"); Run(1); yield return .1; var raised = bare == null ? null : yard.Get(bare.Id);
+            Check("a hull raised by another mod keeps its owner, and that mod is told no for a stranger", !raiseS && raiseO && raised != null && !Steers(stranger, raised) && Steers(owner, raised), $"may be raised by a stranger {raiseS}, by the owner {raiseO}, is a ship {raised != null}");
+            if (raised != null) yard.LayUp(owner.Player, raised); yield return .1; cap = Ashore("capstan", here).First();
+
             // A driver's seat makes a cart of whatever it stands on. And the planks away from under her capstan do not make her nobody's.
-            if (joined) { h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0); }
             var draft = sapi.ModLoader.GetModSystem<DraftSystem>(); var seat = cap.AddCopy(-3, 0, 0); ba.SetBlock(h.Id("horizonshulls:driverseat-east"), seat); stranger.Told.Clear(); bool driven = draft.LaunchVehicle(stranger.Player, seat, out var cart), said = stranger.Told.Contains(NotYours);
             bool drives = driven || draft.LaunchVehicle(owner.Player, seat, out cart); yield return .1; var aboard = cart?.GetBlockPositions().FirstOrDefault(p => cart.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan"); bool loose = aboard != null && Breaks(stranger, atlas.LivePos(cart.Id, aboard.X, aboard.Y, aboard.Z)), hers = aboard != null && Breaks(owner, atlas.LivePos(cart.Id, aboard.X, aboard.Y, aboard.Z));
             Check("with a driver's seat only her owner makes a cart of her, and her capstan keeps its name on it", !driven && said && drives && aboard != null && !loose && hers, $"a stranger {driven}, told {said}, the owner {drives}, capstan on it {aboard}, breaks for a stranger {loose}, for the owner {hers}");
@@ -209,7 +224,7 @@ namespace HullsRobot
         {
             Calm(); yield return 1; var (owner, friend, stranger, _) = Company(); var raw = sapi.WorldManager.SaveGame.GetData("hulls.ownr"); var s = raw == null ? null : yard.Get(Guid.ParseExact(System.Text.Encoding.UTF8.GetString(raw), "N")); var cap = Ashore("capstan", At(35, 8)).FirstOrDefault();
             if (s == null || cap == null) { Check("the two ships are there after a restart", false, $"afloat {s != null}, laid up {cap != null}"); yield break; }
-            bool strange = Steers(stranger, s), mate = Steers(friend, s), hers = Steers(owner, s), stolen = yard.CastOff(stranger.Player, cap, out _), again = !stolen && yard.CastOff(friend.Player, cap, out _);
+            foreach (var p in new[] { owner, friend, stranger }) Known(p); bool strange = Steers(stranger, s), mate = Steers(friend, s), hers = Steers(owner, s), stolen = yard.CastOff(stranger.Player, cap, out _), again = !stolen && yard.CastOff(friend.Player, cap, out _);
             Check("after a restart a ship afloat and one laid up still know whose they are", !strange && mate && hers && !stolen && again, $"afloat: stranger {strange}, friend {mate}, owner {hers}; laid up: cast off by a stranger {stolen}, by a friend {again}"); Clear(); yield return .1;
         }
     }
