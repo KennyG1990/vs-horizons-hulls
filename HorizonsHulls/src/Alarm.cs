@@ -235,6 +235,8 @@ namespace HorizonsHulls
                     Consider(AlarmLevel.Danger, AlarmCause.SinkRate, 0.92, 0, "alarm-heli-vrs");
                 else if (ship.HeliRpmFrac > 0.05 && ship.HeliRpmFrac < 0.85)
                     Consider(AlarmLevel.Caution, AlarmCause.Lift, 0.84, 0, "alarm-heli-rpm");
+                else if (ship.TailAtStop)
+                    Consider(AlarmLevel.Caution, AlarmCause.Lift, 0.83, 0, "alarm-heli-tail");
             }
             if (ship.AnchorDragging)
                 Consider(AlarmLevel.Caution, AlarmCause.AnchorDrag, 0.7, 0, "alarm-anchor-caution");

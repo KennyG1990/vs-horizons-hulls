@@ -185,5 +185,7 @@ namespace HorizonsHulls
         [ProtoMember(76)] public bool Voyaging;
         [ProtoMember(77)] public string VoyageTo;
         [ProtoMember(78)] public float VoyageLeft;
+        /// <summary>The tail rotor has hardly anything left to hold the nose with.</summary>
+        [ProtoMember(79)] public bool TailWarning;
     }
 }

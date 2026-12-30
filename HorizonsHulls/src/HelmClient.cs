@@ -275,7 +275,7 @@ namespace HorizonsHulls
                 string modeTag = L(s.HeliManual ? "heli-mode-short-manual" : "heli-mode-short-assist");
                 string slingTag = s.HasSling ? "   ·   " + L(s.SlingAttached ? "hud-sling-on" : "hud-sling-off") : "";
                 string vrsTag = s.VrsWarning ? "   ·   " + L("hud-heli-vrs") : "";
-                string heliLine = L("hud-heli", L(layoutKey), Num(s.RotorRpmPct, "0"), Num(s.TorquePct, "0"), modeTag) + slingTag + vrsTag;
+                string heliLine = L("hud-heli", L(layoutKey), Num(s.RotorRpmPct, "0"), Num(s.TorquePct, "0"), modeTag) + slingTag + (s.TailWarning ? "   ·   " + L("hud-heli-tail") : "") + vrsTag;
                 return text + "\n" + heliLine + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));
             }
             if (!s.HasBalloon) return text + rotors + "\n" + (s.MostLift < s.Weight ? L("hud-heavy-rotors", Num(s.Weight), Num(s.MostLift)) : L("hud-air-rotors", Num(s.Weight), Num(Settings.AboveGround || Body == null ? s.Height : s.KeelAt(Body) - capi.World.SeaLevel, "0"), L(Settings.AboveGround || Body == null ? "unit-agl" : "unit-msl"), s.Climb.ToString("+0.0;-0.0;0.0")));

@@ -1086,7 +1086,7 @@ namespace HorizonsHulls
                 HasReceiver = ship.HasReceiver, NavState = (int)nav.State, NavName = nav.Name, NavBearing = (float)nav.BearingDeg, NavDistance = (float)nav.Distance, NavVorMode = nav.VorMode, NavCourse = (float)nav.CourseDeg, NavCdi = (float)nav.Cdi, NavToFrom = nav.ToFrom,
                 HasWings = ship.HasWings, HasFlaps = ship.HasFlaps, Flaps = (float)ship.Flaps,
                 CanDive = ship.CanDive, Submerged = ship.Submerged, Depth = (float)ship.Depth, BallastShare = (float)ship.BallastShare, CabinAir = (float)ship.CabinAir, HullStrain = (float)ship.HullStrain, CrushDepth = double.IsFinite(ship.CrushDepth) ? (float)ship.CrushDepth : 0f,
-                IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning,
+                IsHelicopter = ship.IsHelicopter, HeliLayout = (int)ship.HelicopterLayout, RotorRpmPct = (float)(ship.HeliRpmFrac * 100.0), TorquePct = (float)(ship.HeliTorqueFrac * 100.0), HeliManual = ship.HeliManual, HasSling = ship.HasSling, SlingAttached = ship.SlingAttached, VrsWarning = ship.HeliVrsWarning, TailWarning = ship.TailAtStop && ship.Flying,
                 Voyaging = ship.Trip.Running, VoyageTo = ship.Trip.Running ? Called(p, ship.Trip.Goal) : null, VoyageLeft = (float)ship.Trip.Left
             }, p);
         }
