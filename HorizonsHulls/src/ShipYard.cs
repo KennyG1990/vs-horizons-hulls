@@ -132,7 +132,7 @@ namespace HorizonsHulls
             api.ObjectCache["horizonshulls.berth"] = (System.Func<Guid, BlockPos, string[]>)((id, berthPos) => BerthShip(id, berthPos));
             api.ObjectCache["horizonshulls.undock"] = (System.Func<Guid, bool>)(id => UndockShip(id));
             api.Event.RegisterGameTickListener(WatchHelms, 150);
-            api.Event.BreakBlock += AskBeforeBreaking;
+            api.Event.BreakBlock += AskBeforeBreaking; api.Event.PlayerNowPlaying += OwnerIsBack;
             api.Event.DidBreakBlock += (_, _, at) => { if (CapstanEntity.Holed.Count > 0 && at?.Position != null) CapstanEntity.Broken(at.Position); };
             api.Event.PlayerDisconnect += p => { foreach (var s in ships.Values) if (s.Helmsman == p.PlayerUID) LetGo(s); readers.Remove(p.PlayerUID); };
             BlockEntityPulley.BeltsChanged += OnBeltsChanged;
@@ -381,14 +381,14 @@ namespace HorizonsHulls
 
         static string Next(string state) => state == "furled" ? "half" : state == "half" ? "full" : "furled";
 
-        /// <summary>What stands round a capstan, and what keeps it from casting off. Refused is null when nothing does.</summary>
-        sealed record Survey(BlockPos Helm, List<BlockPos> Blocks, List<BlockPos> Balloons, string Refused, params object[] With);
+        /// <summary>What stands round a capstan, and what keeps it from casting off. Refused is null when nothing does. All: the blocks of the balloons on ropes as well.</summary>
+        sealed record Survey(BlockPos Helm, List<BlockPos> Blocks, List<BlockPos> Balloons, HashSet<BlockPos> All, string Refused, params object[] With);
 
         /// <param name="by">Whose rights count. Without anybody only the ship itself does.</param>
         /// <param name="blocks">What is built onto it, and one block of each balloon on ropes, for whoever has looked already.</param>
         Survey Look(IServerPlayer by, BlockPos capstan, List<BlockPos> blocks = null, List<BlockPos> balloons = null)
         {
-            var ba = sapi.World.BlockAccessor; Survey No(string why, params object[] with) => new(null, null, null, why, with);
+            var ba = sapi.World.BlockAccessor; Survey No(string why, params object[] with) => new(null, null, null, null, why, with);
             if (ba.GetBlock(capstan).Code?.ToString() != "horizonshulls:capstan") return No("no-capstan");
             if (blocks == null && !atlas.TryScanBuild(capstan, Reach, out blocks, out var why)) return No("scan", why);
             var helm = blocks.FirstOrDefault(p => ba.GetBlock(p).Code.Path.StartsWith("helm-") && ba.GetBlock(p).Code.Domain == "horizonshulls");
@@ -428,7 +428,7 @@ namespace HorizonsHulls
             // Rotors that lift do as well as a balloon, and so do horizontal lifting wings, on something with an engine (except submarines with ballast tanks).
             bool hasBallast = blocks.Any(p => ba.GetBlock(p).Code?.ToString() == "horizonshulls:ballasttank");
             bool lifted = blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && ((!hasBallast && c.Path.StartsWith("wingroot-") && (c.Path.EndsWith("-left") || c.Path.EndsWith("-right"))) || (c.Path is "hub-up" or "hub-down" or "swashhub-up" or "swashhub-down") && ba.GetBlockEntity(p) is HubEntity { Pieces.Count: > 0 })) && blocks.Any(p => ba.GetBlock(p).Code is { Domain: "horizonshulls" } c && c.Path.StartsWith("engine-"));
-            return !airship && !lifted && wet * 3 < keel.Count ? No("not-in-water", wet, keel.Count) : new(helm, blocks, balloons, null);
+            return !airship && !lifted && wet * 3 < keel.Count ? No("not-in-water", wet, keel.Count) : new(helm, blocks, balloons, taken, null);
         }
 
         /// <summary>
@@ -447,7 +447,7 @@ namespace HorizonsHulls
             if (found.Refused != null) return false;
 
             var winches = found.Blocks.Select(p => ba.GetBlockEntity(p)).OfType<CapstanEntity>().ToList();
-            if (!CastsOff(by, capstan, winches, out var owner, out bool first)) return false;
+            if (!CastsOff(by, capstan, found.All, out var owner, out bool first)) return false;
 
             var bow = ba.GetBlock(found.Helm).Variant["side"];
             BoardingLadder.StowAshoreOnCells(found.Blocks, atlas);
@@ -1330,8 +1330,8 @@ namespace HorizonsHulls
                 be.FromTreeAttributes(tree, sapi.World);
                 be.MarkDirty(true);
             }
-            // One capstan keeps it. Any other forgets what it still knew from another time.
-            foreach (var (to, _, _) in plan) if (ba.GetBlockEntity(to) is CapstanEntity c) { if (winch != null && to.Equals(Cell(winch, 0, 0, 0))) c.Keep(wear, holes, owner); else if (c.Any || c.Owner != null) c.Keep(0, new List<(Vec3d, double)>(), null); }
+            // One capstan keeps it. Any other forgets what it still knew from another time, but not the name of somebody else: their boat was joined to her.
+            foreach (var (to, _, _) in plan) if (ba.GetBlockEntity(to) is CapstanEntity c) { if (winch != null && to.Equals(Cell(winch, 0, 0, 0))) c.Keep(wear, holes, owner); else if (c.Any || c.Owner != null) c.Keep(0, new List<(Vec3d, double)>(), c.Owner?.Uid == owner?.Uid ? null : c.Owner); }
             foreach (var (part, dx, dy, dz) in all) atlas.MoveRopesAshore(part.Id, p => Knot(p, dx, dy, dz), p => Cell(p, dx, dy, dz));
             // The stays are drawn tight again. Everything else keeps its length.
             foreach (var r in atlas.Ropes) if (r.Spec.Straight && r.A.Tie == RopeTie.World && r.B.Tie == RopeTie.World && r.A.At.DistanceTo(r.B.At) is var gap && Math.Abs(gap - r.Length) < 2.5) atlas.SetRopeLength(r.Id, gap, Math.Max(gap, r.Full));

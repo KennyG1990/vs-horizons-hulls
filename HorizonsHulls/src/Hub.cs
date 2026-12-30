@@ -124,6 +124,7 @@ namespace HorizonsHulls
             if (At(world, sel.Position) is not { } hub || !world.Claims.TryAccess(by, sel.Position, EnumBlockAccessFlags.BuildOrBreak)) return false;
             if (by is IServerPlayer sp)
             {
+                if (world.Api.ModLoader.GetModSystem<ShipYard>()?.Handles(sp, sel.Position) == false) return true;          // blades come off with one click
                 var held = sp.InventoryManager.ActiveHotbarSlot; bool shift = sp.Entity.Controls.ShiftKey;
                 if (hub.Pieces.Count == 0 && hub.Ring == 0) hub.Fit(sp); else if (shift && hub.Ring > 0) hub.Unring(sp); else if (shift) hub.TakeOff(sp); else if (hub.Ring == 0 && held?.Itemstack?.Collectible.Code.Path == "hoop") hub.Enclose(sp, held); else hub.Tighten(sp);
             }

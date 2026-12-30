@@ -38,8 +38,9 @@ namespace HorizonsHulls
         public const string OwnerTag = "horizonshulls.owner";
         internal ShipOwner Owner { get => Body.Tags.TryGetValue(OwnerTag, out var text) ? ShipOwner.Read(text) : null; set => Body.SetTag(OwnerTag, value?.Write()); }
 
-        /// <summary>She lies on the ground with her capstan under water. A submarine does so on purpose, so there a cabin has to be full of water as well.</summary>
-        internal bool Wrecked => !Flying && Body.OnGround && capstanAt != null && Hawse.Y + 1 < Body.WaterSurfaceY && (!CanDive || WorstFloodShare > .5);
+        /// <summary>She lies on the ground with her capstan under water, and either a cabin is full of water or her helm is under as well. A deep boat that has only run aground is dry inside and no wreck, and a submarine lies on the bottom on purpose.</summary>
+        internal bool Wrecked => !Flying && Body.OnGround && Under(capstanAt) && (WorstFloodShare > .5 || !CanDive && Under(helmCell));
+        bool Under(BlockPos cell) => cell != null && Body.LocalToWorld(new Vec3d(cell.X + .5, cell.Y + 1, cell.Z + .5)).Y < Body.WaterSurfaceY;
         internal Vec3d AnchorAt => anchor?.At;
     }
 
@@ -58,6 +59,7 @@ namespace HorizonsHulls
         bool May(IServerPlayer by, ShipOwner owner) => by == null || owner == null || owner.Everybody || Belongs(by, owner) || Players.LongAway(sapi, owner.Uid);
         /// <summary>The same for anything that floats or flies. What is no ship belongs to nobody.</summary>
         internal bool Handles(IServerPlayer by, ISubGridBody body) => Get(body.Id) is not { } ship || Handles(by, ship.Owner);
+        internal bool Handles(IServerPlayer by, BlockPos part) => atlas == null || !atlas.TryFindAboard(part, out var body, out _) || Handles(by, body);
 
         /// <summary>
         /// In a claimed harbour its owner works the capstan of a strange ship, or she could block it for good: weighs her anchor, and casts her off. It is their harbour where her capstan or her anchor lies on their land.
@@ -69,28 +71,49 @@ namespace HorizonsHulls
             sapi.World.Claims?.Get(land)?.Any(c => c.OwnedByPlayerUid == by.PlayerUID || c.OwnedByPlayerGroupUid != 0 && BeaconRegistry.GroupsOf(by).Contains((int)c.OwnedByPlayerGroupUid)) == true;
 
         /// <summary>
-        /// Every capstan in the hull is asked, or a second one would be the way round the first. Returns whose ship she is from now on: the name in the capstan she is cast off with, or in another one, and of whoever casts her off when there is none.
+        /// Every capstan in the hull and in the balloons on its ropes is asked, or a second one would be the way round the first. Returns whose ship she is from now on: of whoever casts her off when there is no name.
+        /// Somebody else's name goes before one's own, so that nobody makes a strange ship theirs by joining their own boat to it.
         /// </summary>
-        bool CastsOff(IServerPlayer by, BlockPos capstan, List<CapstanEntity> winches, out ShipOwner owner, out bool first)
+        bool CastsOff(IServerPlayer by, BlockPos capstan, IReadOnlyCollection<BlockPos> all, out ShipOwner owner, out bool first)
         {
-            owner = (winches.Find(c => c.Owner != null && c.Pos.Equals(capstan)) ?? winches.Find(c => c.Owner != null))?.Owner; first = owner == null && by != null;
+            var named = Named(all).OrderBy(c => c.Pos.Equals(capstan) ? 0 : 1).ToList(); first = false; owner = named.FirstOrDefault()?.Owner;
             if (by == null) return true;
-            foreach (var c in winches) if (!Owns(by, c.Pos) && !Handles(by, c.Owner)) return false;
+            foreach (var c in named) if (!Owns(by, c.Pos) && !Handles(by, c.Owner)) return false;
+            owner = named.Find(c => !Belongs(by, c.Owner))?.Owner ?? owner; first = owner == null;
             if (first || owner.Uid == by.PlayerUID) owner = ShipOwner.Of(by, owner?.Everybody == true);
             return true;
         }
+
+        /// <summary>
+        /// The capstans with a name in them among these blocks. When there is none, those within two blocks of them count as well: whoever takes the planks away from under a capstan has not made the ship nobody's.
+        /// The game keeps a list of such blocks for every chunk, so nothing is searched block by block.
+        /// </summary>
+        List<CapstanEntity> Named(IReadOnlyCollection<BlockPos> all)
+        {
+            const int near = 2; int size = GlobalConstants.ChunkSize; var ba = sapi.World.BlockAccessor; var set = all as HashSet<BlockPos> ?? new HashSet<BlockPos>(all); var (within, beside) = (new List<CapstanEntity>(), new List<CapstanEntity>());
+            if (set.Count == 0) return within;
+            int Low(System.Func<BlockPos, int> of) => (set.Min(of) - near) / size; int High(System.Func<BlockPos, int> of) => (set.Max(of) + near) / size;
+            for (int x = Low(p => p.X); x <= High(p => p.X); x++) for (int y = Math.Max(0, Low(p => p.InternalY)); y <= High(p => p.InternalY); y++) for (int z = Low(p => p.Z); z <= High(p => p.Z); z++)
+                foreach (var be in ba.GetChunk(x, y, z)?.BlockEntities?.Values.ToArray() ?? Array.Empty<BlockEntity>())
+                    if (be is CapstanEntity { Owner: not null } c) { if (set.Contains(c.Pos)) within.Add(c); else if (Close(c.Pos)) beside.Add(c); }
+            return within.Count > 0 ? within : beside;
+            bool Close(BlockPos p) { for (int x = -near; x <= near; x++) for (int y = -near; y <= near; y++) for (int z = -near; z <= near; z++) if (set.Contains(p.AddCopy(x, y, z))) return true; return false; }
+        }
+
+        /// <summary>Whether this player may make something else than a ship of these blocks, a cart for one.</summary>
+        internal bool MayTake(IServerPlayer by, IReadOnlyCollection<BlockPos> blocks) => by == null || Named(blocks).All(c => Handles(by, c.Owner));
 
         /// <summary>Once for each ship. Whoever has always been alone in the world need not hear of owners.</summary>
         void TellOwner(IServerPlayer by) { if (sapi.PlayerData.PlayerDataByUid.Count > 1) by.SendMessage(GlobalConstants.GeneralChatGroup, Lang.GetL(by.LanguageCode, "horizonshulls:ship-yours"), EnumChatType.Notification); }
 
         /// <summary>
-        /// The capstan has the name in it, so nobody takes it out who may not handle the ship, ashore or afloat. Not even when she is open to everybody: with a new one she would be theirs. The game puts it back before the player's eyes.
+        /// The capstan has the name in it, so nobody takes it out who may not handle the ship, ashore, afloat or on a cart. Not even when she is open to everybody: with a new one she would be theirs. The game puts it back before the player's eyes.
         /// On their own land the owner of a claim may once her helm is gone: that is the end of clearing a wreck away.
         /// </summary>
         void AskBeforeBreaking(IServerPlayer by, BlockSelection sel, ref float drops, ref EnumHandling handling)
         {
             var ba = sapi.World.BlockAccessor; if (by == null || sel?.Position is not { } at || ba.GetBlock(at) is not BlockShipPart { Part: "capstan" }) return;
-            bool aboard = atlas.TryFindAboard(at, out var body, out _); var owner = aboard ? Get(body.Id)?.Owner : (ba.GetBlockEntity(at) as CapstanEntity)?.Owner;
+            bool aboard = atlas.TryFindAboard(at, out var body, out _); var owner = aboard && Get(body.Id) is { } ship ? ship.Owner : (ba.GetBlockEntity(at) as CapstanEntity)?.Owner;
             if (owner is { Everybody: true }) owner = owner with { Everybody = false };
             if (May(by, owner) || !aboard && Owns(by, at) && atlas.TryScanBuild(at, Reach, out var hull, out _) && !hull.Any(p => ba.GetBlock(p) is BlockShipPart { Part: "helm" })) return;
             Handles(by, owner); handling = EnumHandling.PreventDefault;
@@ -101,8 +124,12 @@ namespace HorizonsHulls
         {
             if (ship.Owner is not { } owner || owner.Everybody == open || !Belongs(by, owner)) return;
             ship.Owner = owner with { Everybody = open }; Sound("effect/latch", ship.Body.Position);
-            if (!open && ship.Helmsman != null && (sapi.World.PlayerByUid(ship.Helmsman) is not IServerPlayer steers || !Handles(steers, ship.Owner))) LetGo(ship);
+            if (!open) AskHelmsman(ship);
         }
+
+        void AskHelmsman(Ship ship) { if (ship.Helmsman != null && (sapi.World.PlayerByUid(ship.Helmsman) is not IServerPlayer steers || !Handles(steers, ship.Owner))) LetGo(ship); }
+        /// <summary>After a long time away the owner is back. Whoever had their ship meanwhile gives the helm back.</summary>
+        void OwnerIsBack(IServerPlayer owner) { foreach (var ship in ships.Values) if (ship.Owner?.Uid == owner.PlayerUID) AskHelmsman(ship); }
 
         /// <summary>What the overview says about it: the owner's name, whether she is open to everybody, and whether this player may change that.</summary>
         internal (string Name, bool Everybody, bool Switches) OwnerFor(IServerPlayer by, Ship ship) => ship.Owner is { } o ? (Players.NameOf(sapi, o.Uid), o.Everybody, Belongs(by, o)) : (null, false, false);

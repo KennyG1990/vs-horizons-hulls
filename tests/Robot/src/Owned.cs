@@ -94,6 +94,11 @@ namespace HullsRobot
             stranger.Mode = EnumGameMode.Creative; if (!Steers(stranger, s)) wrong.Add("the helm refuses creative mode"); stranger.Mode = EnumGameMode.Survival;
             Check("the owner, a friend of the group and creative mode work everything", wrong.Count == 0, $"{(wrong.Count == 0 ? "as it should be" : string.Join(", ", wrong))}");
 
+            // Blades come off a hub with one click, and it is a block of its own that answers.
+            var hub = new BlockPos(c.X - 4, c.Y, c.Z); s.Body.SetBlock(hub.X, hub.Y, hub.Z, "horizonshulls:hub-up"); Run(1); yield return .1; var spot = atlas.LivePos(s.Body.Id, hub.X, hub.Y, hub.Z); stranger.Told.Clear();
+            try { ba.GetBlock(spot).OnBlockInteractStart(sapi.World, stranger.Player, new BlockSelection { Position = spot, Face = BlockFacing.UP, HitPosition = new Vec3d(.5, .5, .5) }); } catch (NullReferenceException) { }          // an older version goes on and looks into hands that nobody has
+            Check("a stranger is refused at a rotor hub", stranger.Told.Contains(NotYours), $"block {ba.GetBlock(spot).Code}, told {string.Join(", ", stranger.Told)}"); s.Body.SetBlock(hub.X, hub.Y, hub.Z, null);
+
             // Groups are the ones of the day the owner last had the helm.
             owner.Group = 9; bool stale = Steers(stranger, s); Steers(owner, s); bool fresh = Steers(stranger, s), left = Steers(friend, s); owner.Group = 7; Steers(owner, s);
             Check("the groups are written down again when the owner takes the helm", !stale && fresh && !left && !Steers(stranger, s), $"before that {stale}, the new group {fresh}, the old one {left}");
@@ -110,6 +115,8 @@ namespace HullsRobot
             // A month away.
             Known(owner, 29); bool lately = Steers(stranger, s); Known(owner, 31); bool away = Steers(stranger, s); yield return .7; ForEverybody(stranger, s, true); Known(owner); bool back = Steers(stranger, s);
             Check("anybody works her when her owner has not been here for a month, and nobody keeps her open for later", !lately && away && !back, $"away 29 days {lately}, 31 days {away}, owner back {back}");
+            var comes = typeof(ShipYard).GetMethod("OwnerIsBack", BindingFlags.NonPublic | BindingFlags.Instance); s.Helmsman = stranger.Player.PlayerUID; comes?.Invoke(yard, new object[] { friend.Player }); bool stays = s.Helmsman != null; comes?.Invoke(yard, new object[] { owner.Player });
+            Check("whoever had the helm meanwhile gives it back when the owner comes, and not when somebody else does", stays && s.Helmsman == null, $"after somebody else {stays}, after the owner '{s.Helmsman}'"); s.Helmsman = null;
             Clear(); yield return .1;
 
             // Laid up the name is in the capstan.
@@ -122,9 +129,29 @@ namespace HullsRobot
             if (!joined) ba.SetBlock(0, bridge); bool apart = !joined && yard.CastOff(stranger.Player, own, out both); if (apart) atlas.RemoveBody(both.Body.Id);
             Check("a stranger's boat joined to her with a plank does not take her along, without the plank it is theirs", !joined && apart, $"joined {joined}, apart {apart}"); yield return .1;
 
-            // A new capstan knows no name.
+            // A driver's seat makes a cart of whatever it stands on. And the planks away from under her capstan do not make her nobody's.
             if (joined) { h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0); }
-            ba.SetBlock(0, cap); ba.SetBlock(winch, cap); bool passed = yard.CastOff(stranger.Player, cap, out s); if (passed) Run(2);
+            var draft = sapi.ModLoader.GetModSystem<DraftSystem>(); var seat = cap.AddCopy(-3, 0, 0); ba.SetBlock(h.Id("horizonshulls:driverseat-east"), seat); stranger.Told.Clear(); bool driven = draft.LaunchVehicle(stranger.Player, seat, out var cart), said = stranger.Told.Contains(NotYours);
+            bool drives = driven || draft.LaunchVehicle(owner.Player, seat, out cart); yield return .1; var aboard = cart?.GetBlockPositions().FirstOrDefault(p => cart.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan"); bool loose = aboard != null && Breaks(stranger, atlas.LivePos(cart.Id, aboard.X, aboard.Y, aboard.Z)), hers = aboard != null && Breaks(owner, atlas.LivePos(cart.Id, aboard.X, aboard.Y, aboard.Z));
+            Check("with a driver's seat only her owner makes a cart of her, and her capstan keeps its name on it", !driven && said && drives && aboard != null && !loose && hers, $"a stranger {driven}, told {said}, the owner {drives}, capstan on it {aboard}, breaks for a stranger {loose}, for the owner {hers}");
+            Clear(); yield return .1; s = CastBy(owner, 30, -8); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First(); foreach (var p in new[] { cap.DownCopy(), cap.NorthCopy(), cap.SouthCopy(), cap.EastCopy(), cap.WestCopy() }) ba.SetBlock(0, p);
+            other = cap.AddCopy(-2, 0, 0); ba.SetBlock(winch, other); stranger.Told.Clear(); bool cut = yard.CastOff(stranger.Player, other, out s); string news = string.Join(", ", stranger.Told); if (cut) { Run(1); yard.LayUp(null, s); yield return .1; } bool stands = ba.GetBlock(cap).Code.Path == "capstan";
+            Check("with the planks gone from around her capstan a new one does not make her a stranger's", !cut && stands && news.Contains(NotYours), $"cast off {cut}, told {news}, the old capstan stands {stands}"); if (!cut) yard.CastOff(null, other, out _); foreach (var x in Ashore("capstan", here)) ba.SetBlock(0, x); Clear(); yield return .1;
+
+            // A rope from one's own boat to the balloon of an airship that lies laid up: she would come along as a balloon.
+            var ac = new BlockPos(h.O.X + 40, h.Surface, h.O.Z, 0); h.Airship(ac, 1, 0, false); bool up = yard.CastOff(owner.Player, ac.AddCopy(6, 1, 0), out s); if (up) { Run(3); yard.LayUp(owner.Player, s); } yield return .1; var ah = Ashore("helm", ac).FirstOrDefault(); h.Boat(At(76, -14), 7); var tail = At(69, -14); var mine = At(81, -14).AddCopy(0, 1, 0);
+            if (up && ah != null)
+            {
+                RopeEnd End(BlockPos p) => RopeEnd.ToWorld(p.ToVec3d().Add(.5, .5, .5), p.Copy()); double span = Math.Sqrt(tail.DistanceSqTo(ah.X, ah.Y, ah.Z)); atlas.AddRope(new RopeSpec { Kind = "ropewerks:coil-flax", Texture = "ropewerks:rope/flax", Breaks = 40000, KgPerBlock = .35 }, End(tail), End(ah), span + 2, span + 2);
+                stranger.Told.Clear(); bool towed = yard.CastOff(stranger.Player, mine, out var thief); news = string.Join(", ", stranger.Told); int came = thief?.Balloons.Count ?? 0; if (towed) atlas.RemoveBody(thief.Body.Id);
+                foreach (var r in atlas.Ropes) atlas.RemoveRope(r.Id); bool alone2 = !towed && yard.CastOff(stranger.Player, mine, out thief);
+                Check("a rope from a stranger's boat does not take a laid-up airship along, and without the rope the boat is theirs", !towed && news.Contains(NotYours) && alone2, $"with the rope {towed} with {came} balloons, told {news}; without it {alone2}");
+            }
+            else Check("the airship is laid up", false, $"cast off {up}, told {string.Join(", ", owner.Told)}, helm {ah}");
+            Clear(); yield return .1; h.Boat(At(30, -8), 7); cap = At(35, -8).AddCopy(0, 1, 0);
+
+            // A new capstan knows no name.
+            yard.CastOff(owner.Player, cap, out s); Run(2); yard.LayUp(owner.Player, s); yield return .1; cap = Ashore("capstan", here).First(); ba.SetBlock(0, cap); ba.SetBlock(winch, cap); bool passed = yard.CastOff(stranger.Player, cap, out s); if (passed) Run(2);
             Check("with a new capstan she belongs to whoever casts her off next", passed && Steers(stranger, s) && !Steers(owner, s), $"cast off {passed}, told {string.Join(", ", stranger.Told)}"); Clear(); yield return .1;
 
             // At a quarter turn, and without a name.
@@ -148,23 +175,29 @@ namespace HullsRobot
             Run(2); yard.LayUp(null, s); yield return .1; var cap = Ashore("capstan", here).First(); bool torn = Breaks(master, cap), off = yard.CastOff(master.Player, cap, out s); if (off) Run(3);
             Check("they cast her off when she is laid up there, and she stays her owner's", !torn && off && !Steers(master, s) && Steers(owner, s), $"break her capstan {torn}, cast off {off}"); if (!off) { Clear(); sapi.World.Claims.Remove(claim); yield break; }
 
-            // The same ship on the bottom, under a load of stone.
-            int deck = Named(s, "capstan").Y - 1; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == deck).ToList()) if (s.Body.GetBlockCode(p.X, p.Y + 1, p.Z) == null) s.Body.SetBlock(p.X, p.Y + 1, p.Z, "game:rock-granite");
+            // Their own boat joined to her with planks, and cast off from their own capstan: the strange name goes before theirs.
+            Run(1); yard.LayUp(null, s); yield return .1; cap = Ashore("capstan", here).First(); var theirs = CastBy(master, 30, -1); yard.LayUp(master.Player, theirs); yield return .1; var two = Ashore("capstan", here).Where(p => !p.Equals(cap)).FirstOrDefault(); int beam = 0;
+            if (two != null) for (int z = cap.Z + 1; z < two.Z; z++) { var p = new BlockPos(cap.X, cap.Y - 1, z, 0); if (ba.GetBlock(p, BlockLayersAccess.Solid).Id == 0) { ba.SetBlock(h.Id("horizonshulls:planking-oak"), p); beam++; } }
+            bool pair = two != null && yard.CastOff(master.Player, two, out s); if (pair) Run(2); Check("cast off from their own boat joined to her, she still belongs to her owner", pair && beam > 0 && s.Body.GetBlockPositions().Count(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan") == 2 && !Steers(master, s) && Steers(owner, s), $"joined with {beam} planks, cast off {pair}, told {string.Join(", ", master.Told)}");
+            Clear(); yield return .1; s = CastBy(owner, 30, -8);
+
+            // The same ship on the bottom, with a keel of iron. Three rows of it weigh twice what she pushes aside when she is under to the rail.
+            int deck = Named(s, "capstan").Y - 1, row = Named(s, "capstan").Z, iron = 0; foreach (var p in s.Body.GetBlockPositions().Where(p => p.Y == deck && Math.Abs(p.Z - row) <= 1).ToList()) { s.Body.SetBlock(p.X, p.Y, p.Z, "game:metalblock-new-plain-iron"); iron++; }
             s.RaiseAnchor(); for (int i = 0; i < 20 && !s.Body.OnGround; i++) { Run(2, () => Keep(s)); yield return .02; } Run(3); double under = h.Surface + 1 - s.Body.LocalToWorld(Named(s, "capstan").ToVec3d().Add(.5, 1, .5)).Y;
             bool strangeUp = Works(stranger, s, "capstan", true), drowned = Steers(master, s), up = Works(master, s, "capstan", true) && atlas.GetBody(s.Body.Id) == null; yield return .1;
-            Check("sunk on the bottom of their harbour they lay her up, and still do not steer her", under > 0 && !strangeUp && !drowned && up, $"her capstan is {under:0.0} under water, lies on the ground {s.Body.OnGround}; a stranger lays her up {strangeUp}, the owner of the harbour steers {drowned}, lays her up {up}");
+            Check("sunk on the bottom of their harbour they lay her up, and still do not steer her", under > 0 && !strangeUp && !drowned && up, $"{iron} blocks of iron, {s.Body.Mass / 1000:0} t, her capstan is {under:0.0} under water, lies on the ground {s.Body.OnGround}; a stranger lays her up {strangeUp}, the owner of the harbour steers {drowned}, lays her up {up}");
             var wreck = s.Body.Position.AsBlockPos; cap = Ashore("capstan", wreck).FirstOrDefault(); var helm = Ashore("helm", wreck).FirstOrDefault(); bool whole = cap != null && Breaks(master, cap); if (helm != null) ba.SetBlock(0, helm); bool rest = cap != null && Breaks(master, cap), foreign = cap != null && Breaks(stranger, cap);
             Check("they clear the wreck away: her capstan comes out once her helm is gone, for them alone", cap != null && helm != null && !whole && rest && !foreign, $"with her helm {whole}, without {rest}, a stranger {foreign}");
             sapi.World.Claims.Remove(claim); Clear(); yield return .1;
         }
 
-        /// <summary>ownv: the owner leaves the game at the helm, and the steersman sails on.</summary>
+        /// <summary>ownv: nobody is at the helm any more, and the steersman sails on. A pretended player is not in the game, so the yard takes them off the helm by itself: what it does when somebody really leaves is seen in a game with two.</summary>
         IEnumerable<double> OwnerLeaves()
         {
             Clear(); Room(); Calm(); var (owner, _, stranger, _) = Company(); Known(owner); Known(stranger); yield return .2;
             var c = new BlockPos(h.O.X + 45, h.Surface, h.O.Z, 0); h.Airship(c, 1, 0, false); yard.CastOff(owner.Player, c.AddCopy(6, 1, 0), out var s); if (s == null) { Check("the owner casts an airship off", false, $"told {string.Join(", ", owner.Told)}"); yield break; }
             s.RaiseAnchor(); Warm(s, .97); Up(s, 22); var go = yard.GoThere(s.Body.Id, s.Body.Position.AddCopy(60, 0, 0), 0); bool has = Works(owner, s, "helm") && s.Helmsman == owner.Player.PlayerUID; yield return 1;
-            Check("the owner leaves at the helm: she is let go, and the steersman sails on", has && s.Helmsman == null && s.Trip.Running && !Works(stranger, s, "helm"), $"set out {string.Join(" ", go)}, had the helm {has}, helmsman now '{s.Helmsman}', on her voyage {s.Trip.Running}"); Clear(); yield return .1;
+            Check("without her owner at the helm the steersman sails on, and a stranger does not get it", has && s.Helmsman == null && s.Trip.Running && !Works(stranger, s, "helm"), $"set out {string.Join(" ", go)}, had the helm {has}, helmsman now '{s.Helmsman}', on her voyage {s.Trip.Running}"); Clear(); yield return .1;
         }
 
         IEnumerable<double> BeforeOwnerRestart()

@@ -673,6 +673,7 @@ namespace HorizonsHulls
                 return false;
             }
             if (by != null && blocks.Any(p => !sapi.World.Claims.TryAccess(by, p, EnumBlockAccessFlags.BuildOrBreak))) return false;
+            if (sapi.ModLoader.GetModSystem<ShipYard>()?.MayTake(by, blocks) == false) return false;          // a ship that lies laid up is not to be had with a seat
             var assembled = atlas.Assemble("vehicle", blocks);
             if (assembled == null) return false;
             assembled.SetTag(DraftTag, "1");
