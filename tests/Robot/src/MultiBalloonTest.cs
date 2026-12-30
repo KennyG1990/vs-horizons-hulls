@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AtlasCore.Api;
 using HorizonsHulls;
@@ -341,6 +342,10 @@ namespace HullsRobot
             Run(11, () => { maxSway = Math.Max(maxSway, Math.Abs((bigBag.Position.Z - s.Body.Position.Z) - relZ0)); });
             Blow(_ => new Vec3d());
             Run(10);
+            double told = s.HeldHeight, off = s.Body.Position.Y - s.Keel - told;          // the air below her also changes with the ground: what counts is the altitude that she is to hold
+            s.Body.SetTag("hullsrobot.told", told.ToString("0.###", CultureInfo.InvariantCulture));
+            Check("three balloons on long ropes hold their altitude through a gust and its reversal", Math.Abs(off) < 4,
+                $"to hold {told - h.Surface - 1:0.0} over the water, is {off:+0.0;-0.0} off it; {hCalm:0.0} of air below her before the gust, {s.Height(ba):0.0} after");
             Check("all three balloons carry one hull and sway in a gust without snapping",
                 s.Flying && hCalm > 5 && s.Balloons.Count == 3 && atlas.Ropes.Count == 12 && maxSway > 0.4 && maxSway < 30,
                 $"flying={s.Flying}, heavy={s.TooHeavy}, mass={s.Mass:0}, lift={s.MostLift:0}, h={hCalm:0.0} b, balloons={s.Balloons.Count}, ropes={atlas.Ropes.Count}, bigSway={maxSway:0.00} b");
@@ -356,6 +361,12 @@ namespace HullsRobot
             var s = body == null ? null : yard.Get(body.Id);
             if (s != null) Run(12, () => Both(s));
             double hAfter = s == null ? 0 : s.Height(sapi.World.BlockAccessor);
+            if (s != null)
+            {
+                bool wrote = s.Body.Tags.TryGetValue("hullsrobot.told", out var text) & double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double told); double off = s.Body.Position.Y - s.Keel - told;
+                Check("three balloons on long ropes come back from a restart at the altitude they were to hold", wrote && Math.Abs(s.HeldHeight - told) < .1 && Math.Abs(off) < 4,
+                    $"{(wrote ? "" : "NOT FOUND, the altitude from before the restart: ")}told {told - h.Surface - 1:0.0} over the water before, {s.HeldHeight - h.Surface - 1:0.0} after, is {off:+0.0;-0.0} off it");
+            }
             double maxLen = atlas.Ropes.Count == 0 ? 0 : atlas.Ropes.Max(r => r.Length);
             Check("three balloons on 70-block and 25-block ropes survive server restart intact",
                 s != null && s.Flying && s.Balloons.Count == 3 && atlas.Ropes.Count == 12 && maxLen > 65 && hAfter > 4,
