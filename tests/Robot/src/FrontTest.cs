@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AtlasCore.Physics;
+using HorizonsHulls;
+using Vintagestory.API.MathTools;
+
+namespace HullsRobot
+{
+    public sealed partial class Robot
+    {
+        /// <summary>
+        /// frt: what the instruments make of the air outside, and three ships in one cold front: 16 degrees warmer within 56 seconds, which is 450 blocks at 8 blocks a second, and back again.
+        /// Worked out before: with three burners the small balloon loses .1 blocks, one three times as large is on the ground at 4.1 a second, and with one burner at 5.0. Into the cold all of them hold their altitude.
+        /// The check is not that they fly on, but that whoever steers reads it in time.
+        /// </summary>
+        IEnumerable<double> Fronts()
+        {
+            string N(double v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            // ---- density altitude: a standard day, a hot damp low, a cold high
+            double Damp(double c, double hPa, double part) { double steam = part * 6.112 * Math.Exp(17.62 * c / (243.12 + c)); return (hPa - steam) * 100 / (287.05 * (c + 273.15)) + steam * 100 / (461.5 * (c + 273.15)); }
+            double at0 = Outlook.DensityAltitude(Air.Density(15, 0)), at60 = Outlook.DensityAltitude(Air.Density(15 - .158 * 60, 60)), hot = Outlook.DensityAltitude(Damp(30, 985, .95)), cold = Outlook.DensityAltitude(Damp(-10, 1035, 0));
+            Check("on a standard day density altitude is the altitude itself, in a hot damp low it is 39 at the sea, in a cold high -46", Math.Abs(at0) < .5 && Math.Abs(at60 - 60) < .5 && Math.Abs(hot - 39) < 2 && Math.Abs(cold + 46) < 2, $"at the sea {N(at0)}, at 60 {N(at60)}, hot damp low {N(hot)}, cold high {N(cold)}");
+            Check("no air, no number", Outlook.DensityAltitude(0) == 0 && Outlook.DensityAltitude(double.NaN) == 0, $"{Outlook.DensityAltitude(0):0}");
+
+            // ---- warmer or colder on the way
+            var look = new Outlook(); for (int t = 0; t < 30; t++) look.Read(t, 15 - .158 * 2 * t, 2 * t); double climbing = look.PerMinute;
+            look.Forget(); for (int t = 0; t < 5; t++) look.Read(t, 10 + t, 50); double few = look.PerMinute; for (int t = 5; t < 30; t++) look.Read(t, 10 + t * 16 / 56.0, 50); look.Forget();
+            for (int t = 0; t < 30; t++) look.Read(t, 10 + t * 16 / 56.0, 50); double front = look.PerMinute; for (int t = 30; t < 60; t++) look.Read(t, 10 + 30 * 16 / 56.0, 50); double past = look.PerMinute;
+            for (int t = 60; t < 90; t++) look.Read(t, 20 - t * 16 / 56.0, 50); double colder = look.PerMinute;
+            Check("climbing through steady weather is no change, a front of 16 degrees in 56 seconds is 17 a minute, and behind it all is quiet", Math.Abs(climbing) < .05 && few == 0 && Math.Abs(front - 17.1) < .3 && Math.Abs(past) < .05 && Math.Abs(colder + 17.1) < .3, $"climbing {N(climbing)}, after five seconds {N(few)}, in the front {N(front)}, behind it {N(past)}, the other way {N(colder)}");
+
+            // ---- three ships in a front
+            var usual = celsius; var ba = sapi.World.BlockAccessor; double sim = 0;
+            foreach (var (burners, grow, holds) in new[] { (3, 1.0, true), (3, 1.5, false), (1, 1.5, false) })
+            {
+                celsius = 14; Clear(); Calm(); yield return .2;
+                var s = Flyer(45, h.Surface, 0, grow); s.Climb = 1; Run(2); Up(s, 60);
+                foreach (var p in s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:burner").Skip(burners).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "horizonshulls:planking-ebony");
+                if (burners == 1) s.Body.SetBlock(3, 1, 1, "horizonshulls:alarmbell-north");
+                string ship = $"{burners} burner{(burners > 1 ? "s" : "")}, {s.Bags.Sum(b => b.Volume):0} blocks of hot air";
+                s.Climb = 0; for (int i = 0; i < 60; i++) { Run(5, () => Keep(s)); if (i % 4 == 0) yield return .02; if (i > 8 && Math.Abs(s.Body.LinearVelocity.Y) < .02) break; }
+
+                double shown = Outlook.DensityAltitude(s.Body.AirDensity), over = s.Body.Position.Y - sapi.World.SeaLevel;
+                Check($"one degree colder than a standard day the instrument shows 1.4 blocks less than her altitude ({ship})", s.Flying && Math.Abs(shown - over + 1.4) < 1.6, $"{N(shown)} at {N(over)}");
+
+                foreach (bool warmer in new[] { false, true })
+                {
+                    double from = celsius.Value, to = warmer ? 14 : -2, y0 = s.Body.Position.Y, low = y0, steep = 0, hit = 0; look.Forget(); double seenAt = -1, seenLoss = 0, saidAt = -1, saidLoss = 0, groundAt = -1; bool rang = false;
+                    for (int t = 0; t < 240; t++)
+                    {
+                        celsius = from + (to - from) * Math.Min(1, t / 56.0); Run(1, () => Keep(s)); sim += 1; yard.StepAlarms(1, sim, emitSound: false); if (t % 10 == 0) yield return .02;
+                        double y = s.Body.Position.Y, v = s.Body.LinearVelocity.Y; look.Read(t, s.Body.OutsideCelsius, y); low = Math.Min(low, y); steep = Math.Min(steep, v);
+                        if (seenAt < 0 && look.PerMinute * (warmer ? 1 : -1) > Outlook.Fast) (seenAt, seenLoss) = (t, y0 - y);
+                        if (saidAt < 0 && s.Overcome) (saidAt, saidLoss) = (t, y0 - y);
+                        rang |= s.Overcome && s.Alarm.Level == AlarmLevel.Danger && s.Alarm.Cause == AlarmCause.Lift;
+                        if (s.Clearance(ba) > .5) hit = v; else { groundAt = t; break; }
+                    }
+                    string log = $"instrument after {seenAt:0} s with {N(seenLoss)} blocks lost, helm {(saidAt < 0 ? "says nothing" : $"after {saidAt:0} s with {N(saidLoss)} lost")}, {(groundAt < 0 ? $"lost {N(y0 - low)} at most, sank {-steep:0.00} at most" : $"on the ground after {groundAt:0} s at {-hit:0.00}")}, {s.Celsius:0} degrees in the balloon, flame {s.Flame:0.00}";
+                    if (!warmer || holds) Check($"into {(warmer ? "warm" : "cold")} air she holds her altitude, and the helm does not cry wolf ({ship})", groundAt < 0 && y0 - low < 1.5 && saidAt < 0 && seenAt >= 0 && seenAt < 25, $"{log}");
+                    else Check($"into warm air she cannot hold it: the instrument shows it before she has lost three blocks, the helm says so with half her altitude left{(burners == 1 ? ", and the bell rings" : "")} ({ship})", groundAt > 0 && seenAt >= 0 && seenLoss < 3 && saidAt > 0 && saidLoss < 30 && groundAt - saidAt > 5 && (burners > 1 || rang), $"{log}");
+                    if (groundAt >= 0) break;
+                    for (int i = 0; i < 24; i++) { Run(5, () => Keep(s)); if (i % 4 == 0) yield return .02; }
+                }
+
+                // Whoever lets go of the key while she sinks comes to rest by herself. That is no emergency.
+                if (!holds) continue;
+                s.Climb = -1; Run(12, () => Keep(s)); double sank = s.Body.LinearVelocity.Y; s.Climb = 0; bool cried = false; for (int i = 0; i < 60; i++) { Run(1, () => Keep(s)); cried |= s.Overcome; }
+                Check($"coming to rest after a descent the helm says nothing ({ship})", sank < -.5 && !cried && Math.Abs(s.Body.LinearVelocity.Y) < .15, $"sank {-sank:0.00} a second, a minute later {-s.Body.LinearVelocity.Y:0.00}");
+            }
+            celsius = usual; Blow(null); Clear();
+        }
+    }
+}

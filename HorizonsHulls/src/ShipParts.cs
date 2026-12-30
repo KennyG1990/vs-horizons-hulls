@@ -185,5 +185,7 @@ namespace HorizonsHulls
         [ProtoMember(76)] public bool Voyaging;
         [ProtoMember(77)] public string VoyageTo;
         [ProtoMember(78)] public float VoyageLeft;
+        /// <summary>Kilograms in a cubic metre of the air around her. Only the server knows pressure and damp.</summary>
+        [ProtoMember(85)] public float AirDensity;
     }
 }

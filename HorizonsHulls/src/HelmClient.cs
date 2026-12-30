@@ -53,7 +53,7 @@ namespace HorizonsHulls
             if (atlas == null) return;
             try { settings = api.LoadModConfig<HelmSettings>(SettingsFile) ?? settings; } catch (Exception e) { api.Logger.Warning("[horizonshulls] could not read " + SettingsFile + ": " + e.Message); }
             net = api.Network.GetChannel("horizonshulls");
-            net.SetMessageHandler<HelmStatus>(m => status = m);
+            net.SetMessageHandler<HelmStatus>(m => { if (m.Ship != status.Ship) Outlook.Forget(); status = m; if (m.CanFly && Body is { } b) Outlook.Read(capi.ElapsedMilliseconds / 1000.0, m.Outside, b.Position.Y); });
             net.SetMessageHandler<DraftStatus>(m => draftStatus = m ?? new DraftStatus());
             net.SetMessageHandler<OpenBeaconUi>(m => beaconDialog?.Show(m));
             net.SetMessageHandler<OpenReceiverUi>(m => receiverDialog?.Show(m));
@@ -300,6 +300,8 @@ namespace HorizonsHulls
 
         public string HudText => hud?.Shown ?? "";
         public HelmStatus Status => status;
+        /// <summary>The weather on her way, from what the helm has read since somebody stands there.</summary>
+        public Outlook Outlook { get; } = new();
         public GaugeBoard Board => board;
         public HelmWindow Window => window;
         public DestinationDialog Destinations => destinations;
