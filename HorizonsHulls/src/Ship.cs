@@ -659,6 +659,9 @@ namespace HorizonsHulls
             return low;
         }
 
+        /// <summary>She stands on something, or water carries half of her, two blocks deep at most: a light ship never sinks in that far.</summary>
+        bool Settled => Body.OnGround || Body.SubmergedBlocks > Math.Min(2, Mass / 2000);
+
         /// <summary>
         /// The burner's governor. Each burner heats the balloon above it. When a ship has several heated balloons, differential heat keeps her level
         /// under off-center loads while total heat still tracks climb, sink, or held altitude.
@@ -743,7 +746,7 @@ namespace HorizonsHulls
                 double small = Math.Min(.02, 3 * up); if (Climb == 0 && Math.Abs(want - vy) < .5) bias = GameMath.Clamp(bias + (want - vy) * dt * .004, -small, small);          // never more than the burners give in three seconds
                 double lift = Mass - Raised - Winged + ((push + bias) * heavy + resist * want * Math.Abs(want) - felt) / G;
                 degrees = (lift - Lift) / per;
-                bool ground = Body.OnGround || Body.SubmergedBlocks > Math.Min(2, Mass / 2000);          // on water when it carries half of her: a light ship never sinks in two blocks deep
+                bool ground = Settled;
                 landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0;
                 if (landing > .6) { SetFlying(false); Trim = 0; }
             }

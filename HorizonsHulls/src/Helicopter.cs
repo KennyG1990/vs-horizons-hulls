@@ -613,7 +613,7 @@ namespace HorizonsHulls
             heliEffPedal = GameMath.Clamp(cmdPedal + yawRateDamp, -1.0, 1.0);
 
             // Collective pitch scheduling (runs once per tick across full combined disc area)
-            bool onGround = Body.OnGround || Body.SubmergedBlocks > 2;
+            bool onGround = Settled;
             var airV = Body.LinearVelocity - Body.Wind;
             double along = airV.X * heliUpW.X + airV.Y * heliUpW.Y + airV.Z * heliUpW.Z, past = Math.Sqrt(Math.Max(0.0, airV.LengthSq() - along * along)), axialIn = Math.Max(0.0, along);
             double stop = double.IsNaN(ManualCollectiveOverride) && (Flying || powerOff) ? CollectiveStop(powerOff ? along : 0.75 * axialIn, past, rho) : MaxCollectiveRad;

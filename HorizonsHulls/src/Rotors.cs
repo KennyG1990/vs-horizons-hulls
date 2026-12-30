@@ -182,7 +182,7 @@ namespace HorizonsHulls
             // Down through its own stream a rotor loses its grip, so near the ground it comes down slowly.
             if (want < -.6 && Height(ba) < 6) want = -.6; double lacks = GameMath.Clamp((want - vy) * .9, -1.5, 1.5); eased = GameMath.Clamp(eased + (want - vy) * dt * .15, -1.5, 1.5); double need = Mass * (1 + (lacks + eased) / G) - Winged;
             double valve = Math.Pow(GameMath.Clamp(need / Math.Max(1, most), 0, 1.3), 1.5) + 1.5 * (need - Raised) / Math.Max(1, most); Raise += GameMath.Clamp(GameMath.Clamp(valve, 0, 1) - Raise, -dt / .6, dt / .6);
-            bool ground = Body.OnGround || Body.SubmergedBlocks > 2; landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0; if (landing > .6) { SetFlying(false); Trim = 0; }
+            bool ground = Settled; landing = (Climb < 0 || rise < 0) && ground ? landing + dt : 0; if (landing > .6) { SetFlying(false); Trim = 0; }
         }
     }
 }
