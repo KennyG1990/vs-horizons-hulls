@@ -220,9 +220,11 @@ namespace HorizonsHulls
             var arms = Arms(Side); var bits = Enumerable.Range(0, 6).Select(i => { double a = i * Math.PI / 3, c = Math.Cos(a) * Ring, s = Math.Sin(a) * Ring; return new Piece { Code = "horizonshulls:plywood-oak", At = new Vec3i((int)Math.Round(arms[0].X * c + arms[1].X * s), (int)Math.Round(arms[0].Y * c + arms[1].Y * s), (int)Math.Round(arms[0].Z * c + arms[1].Z * s)) }; }).ToList(); (Ring, RingHoops) = (0, 0); Changed(); Sound("block/planks"); return bits;
         }
 
-        RotorShape shape; int shaped = -1; MeshData mesh; int meshed = -1;
+        RotorShape shape, behind; int shaped = -1; MeshData mesh; int meshed = -1;
         /// <summary>What the blades do in the air. Worked out once for each set of blades.</summary>
-        public RotorShape Shape { get { if (shaped != Version) { shaped = Version; shape = Work(); } return shape; } }
+        public RotorShape Shape { get { if (shaped != Version) { shaped = Version; shape = Work(Side); behind = null; } return shape; } }
+        /// <summary>The same blades seen from behind the hub: what they do when they are turned in their roots so far that they push the other way.</summary>
+        public RotorShape Behind { get { _ = Shape; return behind ??= Work(Side.Opposite); } }
 
         /// <summary>The four ways a blade can stand out, each a quarter turn further, thumb of the right hand towards the push.</summary>
         public static Vec3i[] Arms(BlockFacing push)
@@ -230,9 +232,9 @@ namespace HorizonsHulls
             var a = push.Normali; var first = push.IsVertical ? new Vec3i(1, 0, 0) : new Vec3i(0, 1, 0); var all = new Vec3i[4]; all[0] = first; for (int i = 1; i < 4; i++) { var b = all[i - 1]; all[i] = new Vec3i(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X); } return all;
         }
 
-        RotorShape Work()
+        RotorShape Work(BlockFacing to)
         {
-            var push = Side.Normali; var arms = Arms(Side); var blades = new List<BladeShape>();
+            var push = to.Normali; var arms = Arms(Side); var blades = new List<BladeShape>();
             foreach (var g in Pieces.GroupBy(p => p.Arm).OrderBy(g => g.Key))
             {
                 var made = new List<BladeShape.Piece>(); foreach (var p in g)

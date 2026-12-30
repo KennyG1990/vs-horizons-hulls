@@ -72,12 +72,24 @@ namespace HorizonsHulls
             public double Hand;
             public string ShaftKey;
             public double LeverArm; // signed distance along Bow from CoM (negative = aft)
+            /// <summary>How much of its push goes to the right of the ship: 1, -1, or nothing for a hub that looks ahead or astern.</summary>
+            public double ToRight;
+            /// <summary>The pitch at which its blades push hardest, towards where the hub looks and the other way, in radians. Beyond it they stall, so the pedals stop there.</summary>
+            public double Most, Least;
+            internal int SpecVersion = -1;
+            /// <summary>The push to the right in newtons, and the pitch of the blades in degrees.</summary>
             public double LastThrust, LastPitch;
         }
 
         readonly List<HeliRotor> heliSwash = new();
         readonly List<HeliTail> heliTails = new();
         static double TailArm(HeliTail t) => Math.Max(1.5, Math.Abs(t.LeverArm));
+        /// <summary>How much of its whole pitch a full pedal turns the tail rotor.</summary>
+        const double PedalTurns = .75;
+        /// <summary>Where the governor stops raising the lever because the tail rotor could not hold the nose any more.</summary>
+        double heliTailStop = MaxCollectiveRad;
+        /// <summary>The tail rotor is near its stop: it has hardly anything left to hold the nose with.</summary>
+        public bool TailAtStop { get; private set; }
         /// <summary>How far the blades of the propellers on a rotor's shaft are turned to push ahead, from -1 to 1.</summary>
         double heliBite;
         readonly List<BlockPos> slingCells = new();
@@ -241,7 +253,7 @@ namespace HorizonsHulls
                         heliTails.Add(new HeliTail
                         {
                             At = at, Side = side, Hand = hand, ShaftKey = shaft.Key,
-                            LeverArm = fore
+                            LeverArm = fore, ToRight = side.Normali.X * rightX + side.Normali.Z * rightZ
                         });
                     }
                 }
@@ -294,6 +306,32 @@ namespace HorizonsHulls
             hr.BestPitch = 0;
         }
 
+        /// <summary>
+        /// What a tail rotor pushes towards where its hub looks, and the torque it takes, with its blades at this pitch. Turned back beyond nothing they push the other way,
+        /// and then they are the blades as they look from behind.
+        /// </summary>
+        static (double Push, double Torque) TailBlades(HubEntity hub, double w, double through, double across, double rho, double pitch)
+        {
+            if (pitch >= 0) return hub.Shape.At(w, through, across, rho, pitch);
+            var (push, torque) = hub.Behind.At(-w, -through, across, rho, -pitch); return (-push, -torque);
+        }
+
+        /// <summary>Where the pedals stop: the pitch, each way, at which these blades push hardest at a standstill. Looked for once for each set of blades.</summary>
+        static void SyncTailSpec(HeliTail tail, HubEntity hub, double w)
+        {
+            if (tail.SpecVersion == hub.Version || Math.Abs(w) * hub.Shape.Radius < 2) return;
+            tail.SpecVersion = hub.Version; tail.Most = Stall(1); tail.Least = Stall(-1);
+            double Stall(int way) { double at = .05, most = 0; for (double p = .05; p < MaxCollectiveRad; p += .05) { double push = way * TailBlades(hub, w, 0, 0, 1.2, way * p).Push; if (push > most) (at, most) = (p, push); } return at; }
+        }
+
+        /// <summary>The pitch at which a tail rotor pushes that hard with the air coming past it like this, or its stop when it cannot.</summary>
+        static double TailPitchFor(HeliTail tail, HubEntity hub, double w, double through, double across, double rho, double push)
+        {
+            double lo = -tail.Least, hi = tail.Most;
+            for (int i = 0; i < 12; i++) { double mid = .5 * (lo + hi); if (TailBlades(hub, w, through, across, rho, mid).Push < push) lo = mid; else hi = mid; }
+            return .5 * (lo + hi);
+        }
+
         static double TipSpeedOf(double radius) => GameMath.Clamp(38.0 + 4.5 * radius, 50.0, 74.0);
 
         /// <summary>
@@ -327,7 +365,7 @@ namespace HorizonsHulls
         /// <summary>The collective at which the first of the rotors would stall, with the air coming past them like this. No hand on the lever goes beyond it.</summary>
         double CollectiveStop(double through, double across, double rho)
         {
-            double most = MaxCollectiveRad;
+            double most = Math.Min(MaxCollectiveRad, HeliManual && !Trip.Running && !Trip.ActiveBerth ? MaxCollectiveRad : heliTailStop);
             for (int i = 0; i < heliSwash.Count; i++) if (heliSwash[i].Shape != null) most = Math.Min(most, FollowBestPitch(heliSwash[i], Turns(heliSwash[i]), through, across, rho));
             return most;
         }
@@ -364,9 +402,26 @@ namespace HorizonsHulls
             }
             if (list.Count == 0 || shaft.Engines.Count == 0) yield break;
             double w = GameMath.Clamp(turns / list.Count, 8.0, Fastest * 0.92), rho = Math.Max(0.15, density);
-            double tailReserve = shaft.TailHubs.Count > 0 ? 0.90 : 1.0;
+            // The tail has to hold against the rotors, and takes power for it. The more of the lift it has to hold, the harder its blades have to push.
+            double midX = list.Average(l => l.At.X), midZ = list.Average(l => l.At.Z); var tails = new List<(HeliTail Tail, HubEntity Hub, double W, double Turns)>();
+            foreach (var r in shaft.Rotors)
+            {
+                if (r.Side.IsVertical || !shaft.TailHubs.Contains(r.At) || hubFn(r.At) is not { Shape.Radius: > 0 } hub) continue;
+                var t = new HeliTail { LeverArm = Math.Sqrt(Math.Pow(r.At.X - midX, 2) + Math.Pow(r.At.Z - midZ, 2)) }; SyncTailSpec(t, hub, w * r.Hand); if (t.SpecVersion >= 0) tails.Add((t, hub, w * r.Hand, hub.Shape.Area * Math.Pow(w * r.Hand * hub.Shape.Radius, 2) * TailArm(t)));
+            }
+            double turned = tails.Sum(t => t.Turns);
+            (double Power, bool Holds) Tail(double yaw)
+            {
+                double power = 0; bool holds = true;
+                foreach (var (t, hub, spin, share) in tails)
+                {
+                    double push = Math.Abs(yaw) / TailArm(t) * share / turned, pitch = TailPitchFor(t, hub, spin, 0, 0, rho, push); var (gives, takes) = TailBlades(hub, spin, 0, 0, rho, pitch);
+                    power += Math.Abs(takes * spin); holds &= gives > push * .92;
+                }
+                return (power, holds);
+            }
             double gearLoss = Math.Max(0.84, 1.0 - 0.015 * shaft.Gears);
-            double pAvail = shaft.Paces.Sum(p => p * Math.Min(EngineTorque, EnginePower / Math.Max(1.0, w * p))) * w * tailReserve * gearLoss;
+            double pAvail = shaft.Paces.Sum(p => p * Math.Min(EngineTorque, EnginePower / Math.Max(1.0, w * p))) * w * gearLoss;
             foreach (var r in shaft.Rotors)
             {
                 if ((r.Side.IsVertical ? shaft.SwashHubs : shaft.TailHubs).Contains(r.At) || hubFn(r.At)?.Shape is not { Radius: > 0 } s) continue;
@@ -377,9 +432,9 @@ namespace HorizonsHulls
             pAvail = Math.Max(0, pAvail);
             (double Thrust, double Power) All(double pitch)
             {
-                double t = 0, p = 0;
-                foreach (var (_, s, hand, up) in list) { var (push, torque) = s.At(w * hand, 0, 0, rho, pitch); t += up * push; p += Math.Abs(torque * w * hand); }
-                return (t, p);
+                double t = 0, p = 0, yaw = 0;
+                foreach (var (_, s, hand, up) in list) { var (push, torque) = s.At(w * hand, 0, 0, rho, pitch); t += up * push; p += Math.Abs(torque * w * hand); yaw += torque * up; }
+                var (tail, holds) = Tail(yaw); return (t, holds ? p + tail : double.MaxValue / 4);
             }
             double best = 0, most = 0, last = 0;
             var was = All(0);
@@ -913,33 +968,42 @@ namespace HorizonsHulls
             for (int ti = 0; ti < heliTails.Count; ti++)
                 if (heliTails[ti] is var t && t.ShaftKey == shaft.Key && Hub(t.At).Hub?.Shape is { Radius: > 0 } own) canTurn += own.Area * Math.Pow(w * t.Hand * own.Radius, 2) * TailArm(t);
 
-            // Step anti-torque variable-pitch tail rotor(s) on this shaft
+            // The tail rotors. The pedals only turn their blades, and what these push comes out of the same sums as for the main rotor: how they were carved, how fast they turn, and the air that comes past them.
+            // Stick and lever are coupled to the pedals, so that in calm air the nose stays where it is when the lever is moved. In a side wind and at speed the tail pushes more or less at the same pitch, and that takes another foot.
+            // The governor feels the air past the ship and sets it by itself. By hand, the pilot does.
+            bool helped = !HeliManual || Trip.Running || Trip.ActiveBerth || Man.On != Holds.None, atStop = false, free = true;
+            var past = helped ? Body.LinearVelocity - Body.Wind : new Vec3d();
             for (int ti = 0; ti < heliTails.Count; ti++)
             {
                 var tail = heliTails[ti];
                 if (tail.ShaftKey != shaft.Key) continue;
                 var m = Hub(tail.At);
-                if (m.Hub?.Shape is not { Radius: > 0 } ts) { tail.LastThrust = 0; tail.LastPitch = 0; continue; }
+                if (m.Hub?.Shape is not { Radius: > 0 } ts) { tail.LastThrust = 0; tail.LastPitch = 0; tail.SpecVersion = -1; continue; }
                 double wrT = w * tail.Hand;
                 double vTipT = Math.Abs(wrT) * ts.Radius;
                 swung += Math.Max(8.0, ts.Inertia) * tail.Hand * tail.Hand;
                 var tailW = Body.LocalToWorld(Middle(tail.At));
                 if (vTipT < 2.0) { tail.LastThrust = 0; continue; }
 
-                double maxTailT = 0.095 * rho * ts.Area * vTipT * vTipT;
+                SyncTailSpec(tail, m.Hub, wrT);
                 // Preserve sign of tail lever arm even when mounted close to CoM (never invert sign!).
                 double arm = tail.LeverArm >= 0 ? TailArm(tail) : -TailArm(tail);
                 double fFeedForward = mainReactionTorqueY / arm * (ts.Area * vTipT * vTipT * TailArm(tail) / Math.Max(1e-6, canTurn));
-                double fPedal = Math.Sign(-arm) * effPedal * maxTailT * 0.55;
-                double fTailRight = GameMath.Clamp(fFeedForward + fPedal, -maxTailT, maxTailT);
-
-                Body.AddForce(rightW * fTailRight, tailW);
-                double tailVi = Math.Sqrt(Math.Abs(fTailRight) / Math.Max(0.5, 2.0 * rho * ts.Area));
-                double tailPower = 1.15 * Math.Abs(fTailRight) * tailVi + 0.008 * rho * ts.Area * vTipT * vTipT * vTipT * 0.05;
-                double tailTorque = tailPower / Math.Max(1.0, Math.Abs(wrT)) * Math.Sign(wrT);
+                var axisW = Body.DirectionToWorld(new Vec3d(tail.Side.Normali.X, 0, tail.Side.Normali.Z));
+                double pastThrough = past.Dot(axisW), pastAcross = Math.Sqrt(Math.Max(0, past.LengthSq() - pastThrough * pastThrough)), want = fFeedForward * tail.ToRight;
+                double still = Math.Abs(tail.ToRight) < .5 ? 0 : TailPitchFor(tail, m.Hub, wrT, pastThrough, pastAcross, rho, want);
+                if (Math.Abs(tail.ToRight) > .5)
+                {
+                    double can = Math.Abs(TailBlades(m.Hub, wrT, pastThrough, pastAcross, rho, want > 0 ? tail.Most : -tail.Least).Push), share = Math.Abs(want) / Math.Max(1, can);
+                    atStop |= share > .92; free &= share < .85;
+                }
+                double pitch = GameMath.Clamp(still + Math.Sign(-arm) * effPedal * tail.ToRight * PedalTurns * tail.Most, -tail.Least, tail.Most);
+                var air = Body.VelocityAt(tailW) - Body.Wind; double through = air.Dot(axisW), across = Math.Sqrt(Math.Max(0, air.LengthSq() - through * through));
+                var (tailPush, tailTorque) = TailBlades(m.Hub, wrT, through, across, rho, pitch);
+                Body.AddForce(axisW * tailPush, tailW); Body.AddTorque(axisW * -tailTorque);
                 load += tailTorque * tail.Hand;
-                tail.LastThrust = fTailRight;
-                tail.LastPitch = GameMath.Clamp(fTailRight / Math.Max(1.0, maxTailT), -1.0, 1.0) * 30.0;
+                tail.LastThrust = tailPush * tail.ToRight;
+                tail.LastPitch = pitch * GameMath.RAD2DEG;
 
                 if (m.Room < ts.Radius - 0.3)
                 {
@@ -951,6 +1015,10 @@ namespace HorizonsHulls
                     m.Next = 0;
                 }
             }
+
+            // A tail that has nothing left would let her spin. The governor then takes no more from the rotor than the tail can hold against. By hand nobody keeps the pilot from it.
+            if (canTurn > 0) TailAtStop = atStop;
+            if (canTurn <= 0) { } else if (atStop) heliTailStop = Math.Max(.02, Math.Min(heliTailStop, HeliCollective) - .06 * dt); else if (free) heliTailStop = Math.Min(MaxCollectiveRad, heliTailStop + .03 * dt);
 
             // 4. Per-Shaft RPM Governor + Freewheel Overrunning Clutch + Shaft Integration
             heliGovInts.TryGetValue(shaft.Key, out double govInt);
