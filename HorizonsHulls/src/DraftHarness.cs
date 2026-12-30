@@ -496,7 +496,7 @@ namespace HorizonsHulls
         /// <summary>
         /// A harness is handled by whoever put it on, by their group, by the owner of the animal, and by anybody in creative mode. By everybody when nobody's name is on it, or when the animal has no owner and whoever put it on has not been here for a month.
         /// </summary>
-        bool Handles(IServerPlayer by, Entity animal)
+        bool Handles(IServerPlayer by, Entity animal, string refusal = "harness-not-yours")
         {
             string owner = animal.WatchedAttributes.GetString(AttrOwner);
             if (by == null || string.IsNullOrEmpty(owner) || by.WorldData.CurrentGameMode == EnumGameMode.Creative || Master(animal) == by.PlayerUID) return true;
@@ -504,7 +504,7 @@ namespace HorizonsHulls
             // a harness from before the groups were written down goes by the groups its owner is in now
             if (owner == by.PlayerUID || (noted == null ? Friends(by, owner) : groups.Count > 0 && noted.Split(',').Any(g => int.TryParse(g, out int id) && groups.Contains(id)))) return true;
             if (string.IsNullOrEmpty(Master(animal)) && LongAway(owner)) return true;
-            Tell(by, "harness-not-yours", NameOf(owner));
+            Tell(by, refusal, NameOf(owner));
             return false;
         }
 
@@ -519,7 +519,7 @@ namespace HorizonsHulls
             {
                 var (tied, other) = AnimalAndBody(r);
                 if (tied == null || other.BodyId != bodyId || sapi.World.GetEntityById(tied.EntityId) is not { Alive: true } ent || !ent.WatchedAttributes.GetBool(AttrHarnessed)) continue;
-                if (!Handles(by, ent)) return false;
+                if (!Handles(by, ent, "team-not-yours")) return false;
             }
             return true;
         }
