@@ -36,7 +36,7 @@ When blocked closing speed exceeds the struck hull block's material threshold, H
 
 1. **Dual-Role Ballast & Bilge Pump (`horizonshulls:ballastpump-*`):**
    - Works on **any** ship (no ballast tanks required): right-clicking pumps `600 L` (`0.60 m³`) of floodwater out per hand crank.
-   - When coupled to a running steam engine shaft (including a dedicated `PumpsOnly` shaft), automatically pumps bilge out at `~3–5 m³/s` whenever non-tank floodwater exceeds `20 L`, easily outpacing reef breaches while crew patches the hole.
+   - When coupled to a running steam engine shaft (including a dedicated `PumpsOnly` shaft), automatically pumps bilge out at about `3 m³/s` whenever non-tank floodwater exceeds `20 L`, easily outpacing reef breaches while crew patches the hole.
 2. **Hull Pitch Patch (`horizonshulls:pitchpatch`):**
    - Survival-craftable from early Copper-age materials (`3` planks + `2` flax twine + `1` resin or `2` rendered fat -> `2` patches).
    - Right-clicking aboard seals the nearest active breach orifice, reduces hull wear by `50%`, and consumes 1 patch (never wasted on an intact, clean hull).
