@@ -7,7 +7,7 @@ Nobody drives off with somebody else's. A ship answers as a harness does. Card: 
 - **Who may handle her:** the owner, their groups, creative mode. Everybody, when there is no name, when the owner opened her, or when the owner has been away for 30 days. Opening and closing is never for "everybody".
 - **Asked** at the helm, capstan, sails, belts, reversing gears, ballast pumps, sling hook, wing roots, rotor hubs and driver's seat, and when an animal is hitched to her. Once for each click, never in between. Another mod that calls without a player is not asked.
 
-- **Groups count as they are now.** Whoever joins later is a friend, whoever has left is none. The groups written down only speak for an owner this server knows nothing about. Harnesses, SledWerks and RopeWerks go by the same rule.
+- **Groups count as they are now.** Whoever joins later is a friend, whoever has left is none. The groups written down only speak for an owner this server knows nothing about. A group that anybody can join by themselves does not count, as in Atlas Core from the version after 0.3.0-rc.12 on. Harnesses, SledWerks and RopeWerks go by the same rule.
 
 ## For other mods
 

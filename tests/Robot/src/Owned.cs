@@ -102,6 +102,8 @@ namespace HullsRobot
 
             // Groups count as they are now, without anybody taking the helm: joined later, left since. What was written down only speaks for an owner whom the game knows nothing about.
             owner.Group = 9; Known(owner); bool joined9 = Steers(stranger, s), left7 = Steers(friend, s); owner.Group = 0; Known(owner); bool none = Steers(stranger, s) || Steers(friend, s); owner.Group = 7; Known(owner); bool again7 = Steers(friend, s) && !Steers(stranger, s);
+            var groups = sapi.Groups.PlayerGroupsById; groups.TryGetValue(7, out var was7); groups[7] = new PlayerGroup { Uid = 7, Name = "market", JoinPolicy = "everyone" }; bool market = Steers(friend, s); groups[7].JoinPolicy = "inviteonly"; bool crew = Steers(friend, s); if (was7 == null) groups.Remove(7); else groups[7] = was7;
+            Check("a group that anybody can join makes no friends, the same group by invitation does", !market && crew, $"open to all {market}, by invitation {crew}");
             Steers(owner, s); records.Remove(owner.Player.PlayerUID); bool written = Steers(friend, s), notWritten = Steers(stranger, s); Known(owner);
             Check("a group counts as it is now, and the one written on the ship only for an owner nobody knows any more", joined9 && !left7 && !none && again7 && written && !notWritten, $"joined later {joined9}, left since {left7}, no group {none}, back {again7}; owner unknown: written group {written}, another {notWritten}");
 
