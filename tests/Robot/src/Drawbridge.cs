@@ -385,6 +385,9 @@ namespace HullsRobot
             return (P(0, 0, 1), wPos, foot);
         }
 
+        /// <summary>From RopeWerks 0.1.0-rc.10 on a winch without a shaft waits for somebody at its crank. This villager stays where they are put, on the wall beside the winch.</summary>
+        EntityAgent Keeper(BlockPos winch) => ComeWorld("villager", winch.ToVec3d().Add(.5, 0, 1.5));
+
         /// <summary>dr10: drawbridge 20 blocks up in the air — level stop, API-only open/shut/state from hinge and winch, 5 walkers cross, ship bump does not move or push.</summary>
         IEnumerable<double> AirBridge()
         {
@@ -423,7 +426,8 @@ namespace HullsRobot
             Check("level stop syncs across hinge row and initial state is down from both hinge and winch", stopErr == null && allStopped && st0[0] == "down" && stW0[0] == "down",
                 $"stopErr='{stopErr}', allStopped={allStopped}, hinge={st0[0]}, winch={stW0[0]}");
 
-            // Shut (raise) via API ONLY using the hinge position (no windmill -> automated hand crank).
+            // Shut (raise) via API ONLY using the hinge position. No windmill, but somebody at the crank.
+            var keeper = Keeper(winchPos); yield return .5;
             string shutErr = shutFn(hinge);
             yield return .6;
             var stRaising = stateFn(hinge);
@@ -433,9 +437,9 @@ namespace HullsRobot
             var stUpW = stateFn(winchPos);
             var bodyUp = atlas.GetAllBodies().FirstOrDefault(b => b.Name == "bridge");
             double degUp = bodyUp == null ? 0 : Math.Atan2(bodyUp.DirectionToWorld(new Vec3d(1, 0, 0)).Y, bodyUp.DirectionToWorld(new Vec3d(1, 0, 0)).X) * GameMath.RAD2DEG;
-            Check("API shut raises air bridge without a player and reports moving -> up from hinge & winch",
+            Check("API shut raises air bridge with a villager at the crank and reports moving -> up from hinge & winch",
                 shutErr == null && stRaising[0] == "moving" && stUp[0] == "up" && stUpW[0] == "up" && degUp >= 72,
-                $"shutErr='{shutErr}', raising={stRaising[0]}/{stRaising[1]}, up={stUp[0]}/{stUpW[0]}, angle={degUp:0.0} deg in {t:0.0} s");
+                $"shutErr='{shutErr}', raising={stRaising[0]}/{stRaising[1]}, up={stUp[0]}/{stUp[1]}/{stUpW[0]}, villager {keeper.Pos.DistanceTo(winchPos.ToVec3d().Add(.5, .5, .5)):0.0} from the winch, angle={degUp:0.0} deg in {t:0.0} s");
 
             // Negative: changing stop while raised (via world hinge pos OR berth pos OR empty-hand click on berth) is rejected cleanly.
             var berthHinge = bodyUp != null ? atlas.LivePos(bodyUp.Id, 0, 0, 0) : null;
@@ -585,7 +589,8 @@ namespace HullsRobot
                 stHeavy[0] == "stuck" && stHeavy[1] == "too heavy" && clearErr == null && stCleared[0] == "down",
                 $"heavy={stHeavy[0]}/{stHeavy[1]}, afterOpen={stCleared[0]}/{stCleared[1]}");
 
-            // Windmill-driven bridge API check: attach a windmill rotor + shaft to the winch, verify API shut/open work with mechanical power.
+            // Windmill-driven bridge API check: attach a windmill rotor + shaft to the winch, verify API shut/open work with mechanical power, and nobody at the crank.
+            keeper.Die(EnumDespawnReason.Removed);
             Gale(.6);
             string whyW = "";
             ba.SetBlock(h.Id("game:windmillrotor-wood-north"), winchPos.AddCopy(0, 0, -6));
@@ -628,6 +633,7 @@ namespace HullsRobot
             var (hinge, winchPos, foot) = BuildAirBridge(40, 0, 22);
             yield return .3;
             stopFn(hinge, true);
+            Keeper(winchPos); yield return .5;
             shutFn(hinge);
             // Second sleeping level-stopped Axle bridge in open sky to verify Axle.Held limit-stop restoration across restart.
             var foot2 = new BlockPos(h.O.X + 40, h.Surface + 22, h.O.Z + 18, 0);
@@ -664,7 +670,9 @@ namespace HullsRobot
             var sleptId = Guid.Parse(p[7]);
             var openFn = sapi.ObjectCache["ropewerks.bridge.open"] as System.Func<BlockPos, string>;
             var stateFn = sapi.ObjectCache["ropewerks.bridge.state"] as System.Func<BlockPos, string[]>;
-            yield return 2.5;
+            // After the start the villager has a mind of their own again and may walk away. Another one takes over the crank.
+            foreach (var e in sapi.World.GetEntitiesAround(winchPos.ToVec3d(), 12, 12, e => e.Code.Path.StartsWith("villager"))) e.Die(EnumDespawnReason.Removed);
+            var keeper = Keeper(winchPos); yield return 2.5;
             var sleptBody = atlas.GetBody(sleptId);
             var sleptAxle = sleptBody == null ? null : atlas.GetAllJoints().FirstOrDefault(j => j.BodyAId == sleptId && j.Type == JointType.Axle);
             double sleptDeg = sleptAxle?.CurrentAngleRad * GameMath.RAD2DEG ?? -99;
@@ -689,6 +697,7 @@ namespace HullsRobot
             Check("after restart, API open lowers it to level stop and restores solid blocks", stDown[0] == "down" && back,
                 $"state={stDown[0]}/{stDown[1]}, blocksRestored={back} in {t:0.0} s");
 
+            keeper.Die(EnumDespawnReason.Removed);
             sapi.World.BlockAccessor.SetBlock(0, winchPos);
             Clear();
             yield return .1;
