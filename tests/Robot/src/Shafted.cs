@@ -90,7 +90,7 @@ namespace HullsRobot
         static double MillTurns(double blow) => Math.Min(.6, blow / 15) * MillTurning * 60 / GameMath.TWOPI;
 
         /// <summary>Until the shaft turns no faster any more. How long that takes hangs on how quickly the server ticks, since the game speeds its shafts up tick by tick.</summary>
-        static IEnumerable<double> Steady(System.Func<double> turns, System.Func<double, IEnumerable<double>> spin) { double was = -9; for (int i = 0; i < 25 && Math.Abs(turns() - was) > .1; i++) { was = turns(); foreach (var t in spin(1.5)) yield return t; } }
+        static IEnumerable<double> Steady(System.Func<double> turns, System.Func<double, IEnumerable<double>> spin) { double was = -9; for (int i = 0, calm = 0; i < 40 && calm < 3; i++) { was = turns(); foreach (var t in spin(1.5)) yield return t; calm = Math.Abs(turns() - was) <= .1 ? calm + 1 : 0; } }
 
         /// <summary>A stone on a chain from the winch on a ship, over the side. Then the lever, and how fast it comes up.</summary>
         IEnumerable<double> MillHauls(ISubGridBody b, int wx, int wy, int wz, Somebody who, System.Func<double, IEnumerable<double>> spin, System.Func<double> units, string what)

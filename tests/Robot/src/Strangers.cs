@@ -152,11 +152,11 @@ namespace HullsRobot
             Check("its owner can", atlas.Ropes.Count == 0 && owner.Coil == 8, $"{atlas.Ropes.Count} ropes left, owner has {owner.Coil:0.0} blocks");
             sapi.World.Claims.Remove(claim); Clear(); Empty(owner, other);
 
-            // one ties an end and walks on with the coil; before the next look at their hands somebody else has coiled it all up
+            // one ties an end and walks on with the coil: from RopeWerks 0.1.0-rc.10 on nobody else coils up what somebody holds
             var second = Stone(44, 3, 0); owner.Slot.Itemstack = coil.Roll(10); Ties(owner, post); var held = atlas.Ropes.FirstOrDefault();
             Check("one end tied, the rest of the coil stays in the hand", held?.B.Tie == RopeTie.Hand && held.B.EntityId == 990001 && ItemCoil.RopeOf(owner.Slot.Itemstack) == held.Id, $"{atlas.Ropes.Count} ropes, end {held?.B.Tie}"); if (held == null) yield break;
-            Does(other, held, RopeAct.CoilUp, false); Ties(owner, second);
-            Check("a coil whose rope somebody else has coiled up cannot be tied any more", atlas.Ropes.Count == 0 && owner.Slot.Empty && other.Coil == 10, $"{atlas.Ropes.Count} ropes, {other.Coil:0.0} blocks with the other, {(owner.Slot.Empty ? "nothing" : "still a coil")} in the hand");
+            Does(other, held, RopeAct.CoilUp, false); bool stays = atlas.GetRope(held.Id)?.B.Tie == RopeTie.Hand && other.Coil == 0; Ties(owner, second); var tied = atlas.GetRope(held.Id);
+            Check("nobody else coils up a rope that somebody holds, and the one who holds it can still tie it", stays && other.Told.Contains("ropewerks-held") && tied?.B.Tie == RopeTie.World && owner.Slot.Empty, $"held after the attempt {stays}, the other was told {string.Join(", ", other.Told)}, ends {tied?.A.Tie} and {tied?.B.Tie}, {(owner.Slot.Empty ? "nothing" : "still a coil")} in the hand");
             Clear(); Empty(owner, other);
 
             // or it was torn away and the other one caught it
