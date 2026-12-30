@@ -46,9 +46,6 @@ def say(*a):
     """What counts as a failure is counted here, wherever it is said."""
     global good, bad
     text = " ".join(str(x) for x in a); good += text.startswith("PASS"); bad += text.startswith(("FAIL", "TIMEOUT")); print(f"[{time.time() - t0:4.0f}s]", text, flush=True)
-if "keeps" in sys.argv[1:]:
-    # Heavy World takes a ship that lies in the water for a house without ground as soon as somebody puts a block on her. That is its own finding; here the ship is played.
-    (run / "data/ModConfig").mkdir(exist_ok=True); (run / "data/ModConfig/heavyworld.json").write_text(json.dumps(dict(Buildings=False))); say("Heavy World's rule for buildings is off in this world")
 if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLAYSTYLE="surviveandbuild")          # a survival world; the robot mod sets its seed
 ed = None
 try:
