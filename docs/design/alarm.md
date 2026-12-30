@@ -1,6 +1,6 @@
 # Alarm: the ship warns its crew
 
-Planned: when another ship comes close, it goes beep, beep, beep. Nothing here is built yet. All numbers are first guesses.
+When another ship comes close, it goes beep, beep, beep. The bell is in the mod since 0.1.0-rc.8. This is the plan it was built from, so its numbers are first guesses.
 
 In real aircraft a crew alerting system (CAS) collects every warning, and a separate one watches for other aircraft (TCAS). Here one *alarm bell* block does both.
 
