@@ -76,7 +76,7 @@ def voyage(wx, wz, quay, start=(-190, -20), bow=0.0, most=.18, limit=480, tell=F
         near, speed = hypot(s.x, s.z), hypot(s.vx, s.vz); about = 0 if near >= 40 else about + dt if speed > .15 else about
         if quay and near < 22 and speed < 3.2 and (s.z > 1 or s.z > -4 and abs(s.x) > 10): return n * dt
         if not quay and near < 4.5 + clamp(about / 15 - 2, 0, 8) and speed < 2.2: return n * dt
-        # in calm air the hovering takes over at an open place, see tools/hover.py
+        # in calm air the plan takes over at an open place, see tools/foresight.py
         if not quay and hypot(wx, wz) < .8 and speed < 2.2 and near < 65: return n * dt + 20 + near / 1.4
         if tell and n % 50 == 0: print(f"{n * dt:4.0f} s  x {s.x:7.1f}  z {s.z:6.1f}  speed {s.vx:5.1f} {s.vz:5.1f}  bearing {s.bow:5.2f}  thrust {s.thrust:5.2f}")
         c.fly(s, -s.x, (0 if not quay else 15 if near > 30 else 6) - s.z, wx, wz, dt, quay)

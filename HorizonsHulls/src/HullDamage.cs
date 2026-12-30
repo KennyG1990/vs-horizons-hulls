@@ -243,9 +243,10 @@ namespace HorizonsHulls
                     if (target == null) continue;
                     double area = Math.Clamp(0.015 + 0.018 * (st.Speed - vThresh), 0.015, 0.09);
                     // Seat keel and bottom-strake breaches along the outer underwater chine seam so shallow-draught wooden hulls flood naturally.
-                    double ly = st.Cell.Y <= target.Floor
+                    // Where the side stands outside the bottom there is nothing below that plank, and the hole stays in the plank that was struck. Otherwise no new plank would ever mend it.
+                    double ly = st.Cell.Y <= target.Floor && (st.Cell.Y < target.Floor || Body.GetBlockCode(st.Cell.X, st.Cell.Y - 1, st.Cell.Z) != null)
                         ? Math.Clamp(Math.Min(st.Cell.Y + 0.05, target.Floor - 0.95), Low + 0.05, target.Ceiling - 0.15)
-                        : Math.Min(st.Cell.Y + 0.35, target.Ceiling - 0.15);
+                        : Math.Min(st.Cell.Y + (st.Cell.Y <= target.Floor ? .05 : .35), target.Ceiling - 0.15);
                     if (target.AddLeak(new Vec3d(st.Cell.X + 0.5, ly, st.Cell.Z + 0.5), area))
                     {
                         LastBreachWorld = st.WorldPos.Clone();

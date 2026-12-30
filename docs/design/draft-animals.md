@@ -1,6 +1,6 @@
 # Harness: animals that pull
 
-For later: carriages behind horses, sleds behind wolves or dogs. This is the part both need. A plan, nothing here is built yet. All numbers are first guesses.
+For later: carriages behind horses, sleds behind wolves or dogs. This is the part both need. The harness is in the mod since 0.1.0-rc.9. This is the plan it was built from, so most numbers are first guesses.
 
 **Goal:** an animal in harness pulls with a real force through a real rope, and feels the load.
 
@@ -18,6 +18,7 @@ What an animal can pull is a few lines of data, so an animal from another mod ca
 ## How it works
 
 - **Harness:** leather, made like the game's own tack, worn like a saddle.
+- **Whose harness:** whoever put it on takes it off and hitches it, and so does their group. The owner of the animal always may, and nobody else puts one on it. Nobody puts one on an animal of a village. On an animal without an owner anybody may take a harness off when whoever put it on has not been on the server for 30 real days.
 - **Traces** are ropes from [RopeWerks](https://github.com/KennyG1990/vs-atlas-core/issues/46), tied from the harness to the vehicle. They pull and never push, go slack, and break when overloaded.
 - **A pole** between two animals pushes back, so that a carriage doesn't run into them downhill.
 - **Strength:** an animal pulls about a tenth of its weight all day and about half of it for a few seconds. A tired one slows down.

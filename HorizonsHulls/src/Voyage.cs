@@ -56,6 +56,8 @@ namespace HorizonsHulls
         /// <summary>How high her keel has been on this voyage while she could not get on, so that climbing counts as getting on.</summary>
         double highest = double.NegativeInfinity; bool anew;
         double bestDist = double.MaxValue;
+        /// <summary>How far down she has come since she last got nearer. Every block of it counts as getting on: with few burners under a large balloon she needs minutes to come down to her place.</summary>
+        double sunk = double.MaxValue;
         /// <summary>The place the helmsman chose. Nothing when another mod sent her.</summary>
         public Goal Goal { get; private set; }
         /// <summary>So close is close enough. At a beacon she need not stop over the very spot.</summary>
@@ -327,7 +329,7 @@ namespace HorizonsHulls
             Goal = null; room = 0;
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
             ship.Body.SetTag(Ship.VoyageTag, null);
             ship.Body.SetTag(KeepChunksTag, null);
         }
@@ -376,7 +378,7 @@ namespace HorizonsHulls
             LastError = null;
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
             about = 0;
             highest = double.NegativeInfinity; anew = false;
             ForgetLand();
@@ -559,7 +561,7 @@ namespace HorizonsHulls
                 if (keelY > highest + 1) { highest = keelY; noProgressTimer = 0; }
                 else if ((noProgressTimer += dt) >= StallTimeoutSec * 2.0) { Stall(); return; }
                 // Beside a quay she rises above it first, or she would catch on it when she turns. Only when something above keeps her down she tries all the same.
-                if (clear >= 2.2 && (keelY >= stands || noProgressTimer > 15))
+                if (clear >= 2.2 && (keelY >= stands || noProgressTimer > 15 && vel.Y < .02))
                 {
                     State = dist <= ApproachDist ? VoyageState.Approach : VoyageState.Cruise;
                     if (State == VoyageState.Approach) ship.Man.ResetDrive();
@@ -620,7 +622,8 @@ namespace HorizonsHulls
             // (including blocked within CaptureDist or orbiting an obstacle) must eventually trip "stalled" and clear atlas.keepChunks.
             double closing = dist > 1e-4 ? (vel.X * dx + vel.Z * dz) / dist : 0;
             if (ship.Man.Anew && !anew) { anew = true; stallTimer = noProgressTimer = 0; }          // she went round and round, and has stopped to try once more
-            if (dist < bestDist - 1.5 || Gains(keelY))          // climbing over a mountain is getting on too
+            bool nearer = dist < bestDist - 1.5, down = keelY < sunk - 1 && keelY > Keel(); if (nearer || down) sunk = keelY;
+            if (nearer || down || Gains(keelY))          // climbing over a mountain is getting on too
             {
                 bestDist = Math.Min(bestDist, dist);
                 stallTimer = Math.Min(0, stallTimer);
@@ -641,14 +644,23 @@ namespace HorizonsHulls
             }
 
             var prevState = State;
-            // In calm air within 65 blocks of an open place, Steersman.DriveTo pivots on the spot and glides straight to exact arrival. At a quay the lines do the rest from far off.
-            bool useStation = n == null && windSpeed < 0.8 && dist <= 65.0 && speed < 2.2;
+            // In still air the last 120 blocks to an open place are flown by a plan, see Foresight. At a quay the lines do the rest from far off.
+            bool useStation = n == null && windSpeed < 0.8 && dist <= 120.0 && speed < 4;
             if (useStation) State = VoyageState.Approach;
-            else if ((dist > 80.0 || (n != null || windSpeed > 1.2) && !ship.IsHelicopter) && State == VoyageState.Approach) State = VoyageState.Cruise;          // the wind may get up on the way in
+            else if ((dist > 150.0 || (n != null || windSpeed > 1.2) && !ship.IsHelicopter) && State == VoyageState.Approach) State = VoyageState.Cruise;          // the wind may get up on the way in
             if (State != prevState)
             {
                 // How she is steered changes, not how she is getting on: the wind may change it over and over.
-                if (State == VoyageState.Approach) ship.Man.ResetDrive();
+                if (State == VoyageState.Approach)
+                {
+                    ship.Man.ResetDrive();
+                    if (wait != null)
+                    {
+                        // Where she comes to a stand, not where she began to wait.
+                        var v = ship.Body.LinearVelocity; double fast = Math.Sqrt(v.X * v.X + v.Z * v.Z), on = fast < .1 ? 0 : Math.Min(Stops(fast), Math.Max(0, Math.Min(tooHigh, sight) - 6)) / fast;
+                        wait = pos.AddCopy(v.X * on, 0, v.Z * on);
+                    }
+                }
                 stallTimer = Math.Min(0, stallTimer);
                 SaveVoyageTag();
             }
@@ -680,7 +692,7 @@ namespace HorizonsHulls
             if (!Running) return;
             if (ActiveBerth) Undock();
             CancelVoyage();
-            ship.HoldHeight = ship.Body.Position.Y - ship.Keel;
+            StayUp();
         }
 
         /// <summary>She is let go from the quay, or the quay is gone. When the lines were still drawing her in she stays where she is, or she would drift off with nobody at the helm.</summary>
@@ -692,11 +704,14 @@ namespace HorizonsHulls
             if (drawnIn) StayHere(quay);
         }
 
+        /// <summary>She keeps the altitude she has. A helicopter that climbs or sinks gets a moment to stop that.</summary>
+        void StayUp() => ship.HoldHeight = ship.Body.Position.Y - ship.Keel + (ship.IsHelicopter ? Math.Clamp(ship.Body.LinearVelocity.Y, -2, 3) * .6 : 0);
+
         /// <summary>The quay she was let go from does not take her again until she has been away.</summary>
         void StayHere(BlockPos quay)
         {
             if (quay != null && !refused.Contains(quay)) refused.Add(quay);
-            ship.HoldHeight = ship.Body.Position.Y - ship.Keel;
+            StayUp();
             ship.Throttle = 0; ship.Steer = 0;
             if (ship.HasSteersman && ship.Flying) ship.Man.Hold(Holds.Place);
         }
@@ -808,7 +823,7 @@ namespace HorizonsHulls
             if (!ActiveBerth && Running) ship.Body.SetTag(KeepChunksTag, "1");
             stallTimer = 0;
             noProgressTimer = 0;
-            bestDist = double.MaxValue;
+            bestDist = sunk = double.MaxValue;
         }
 
         static double FlatDist(Vec3d a, Vec3d b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));

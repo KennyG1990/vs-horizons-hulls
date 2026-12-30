@@ -61,7 +61,7 @@ namespace HorizonsHulls.Overview
             (Hull, Bow, Frame, this.tackle) = (hull, bow, Frame.Of(hull), tackle); int burners = Frame.Burners; var balloons = tackle.Parts.Take(tackle.Balloons).ToList();
             Cargo = Paper.Cargo(hull) + balloons.Sum(b => Paper.Cargo(b.Body));
             Empty = hull.Mass;
-            LiftNow = hull.Bags.Sum(g => g.LiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.LiftKg)); MostLift = hull.Bags.Sum(g => g.MostLiftKg) + balloons.Sum(b => b.Body.Bags.Sum(g => g.MostLiftKg));
+            LiftNow = HotAir.Of(hull).Sum(g => g.LiftKg) + balloons.Sum(b => HotAir.Of(b.Body).Sum(g => g.LiftKg)); MostLift = HotAir.Of(hull).Sum(g => g.MostLiftKg) + balloons.Sum(b => HotAir.Of(b.Body).Sum(g => g.MostLiftKg));
             foreach (var b in balloons) { Empty += b.Weighs; burners += Frame.Of(b.Body).Burners; } Empty = Math.Max(0, Empty - Cargo); foreach (var p in tackle.Parts.Skip(tackle.Balloons)) Load += p.Weighs; foreach (var (kg, _) in tackle.Loads) Load += kg;
             var bilge = Paper.Bilge(hull).ToList(); foreach (var (kg, _) in bilge) Load += kg; double bags = MostLift; MostRotors = Math.Max(0, rotors?.Sum(r => r.Kg) ?? 0); CanFly = bags > 0 && burners > 0 || MostRotors > 0;
 
@@ -69,8 +69,8 @@ namespace HorizonsHulls.Overview
             bool warm = flying && LiftNow > .5 * Weighs; double lifts = warm ? LiftNow : bags;
             // The rotors carry what they can, next to a balloon up to four fifths, and the balloon the rest.
             double turned = Math.Min(MostRotors, bags > 0 ? .8 * Weighs : Weighs); share = lifts > 0 ? (Weighs - turned) / lifts : 0; if (turned > 0) { foreach (var (kg, at) in rotors) hung.Add((-kg / MostRotors * turned, at)); LiftNow += flying ? turned : 0; MostLift += MostRotors; } double Of(IGasBag g) => warm ? g.LiftKg : g.MostLiftKg;
-            hung.Add((hull.Mass, hull.WeightAt)); hung.AddRange(tackle.Loads); hung.AddRange(bilge); foreach (var g in hull.Bags) hung.Add((-Of(g) * share, g.LocalCentre));
-            foreach (var b in balloons) { b.Lifts = b.Body.Bags.Sum(Of); b.LiftAt = Middle(b.Body.Bags); }
+            hung.Add((hull.Mass, hull.WeightAt)); hung.AddRange(tackle.Loads); hung.AddRange(bilge); foreach (var g in HotAir.Of(hull)) hung.Add((-Of(g) * share, g.LocalCentre));
+            foreach (var b in balloons) { b.Lifts = HotAir.Of(b.Body).Sum(Of); b.LiftAt = Middle(HotAir.Of(b.Body)); }
             if (CanFly) (Aloft, Hangs) = Rig.Rest(hung, tackle.Parts, tackle.Ropes, share);
             var down = new Vec3d(); var up = new Vec3d(); foreach (var (kg, at) in hung) if (kg > 0) down += at * kg; else up -= at * kg; foreach (var p in tackle.Parts) { down += p.Into(p.WeightAt) * p.Weighs; up += p.Into(p.LiftAt) * (p.Lifts * share); }
             Weight = down * (1 / Weighs); if (lifts > 0 || turned > 0) Lift = up * (1 / Weighs); (Held, HeldZ) = (Lift, Lift.Y);
@@ -82,11 +82,11 @@ namespace HorizonsHulls.Overview
             }
 
             // On the water. What a balloon on ropes has to spare, and what hangs below, pulls at the knots in the rail.
-            afloat.AddRange(tackle.Loads); if (!flying) foreach (var g in hull.Bags) if (g.LiftKg > 0) afloat.Add((-g.LiftKg, g.LocalCentre));
+            afloat.AddRange(tackle.Loads); if (!flying) foreach (var g in HotAir.Of(hull)) if (g.LiftKg > 0) afloat.Add((-g.LiftKg, g.LocalCentre));
             for (int i = 0; i < tackle.Parts.Count; i++)
             {
                 var p = tackle.Parts[i]; var knots = tackle.Ropes.Where(r => r.A == i && r.B == -1 || r.B == i && r.A == -1).Select(r => r.A == -1 ? r.AtA : r.AtB).ToList(); var at = p.Into(p.WeightAt); if (knots.Count > 0) { at = new Vec3d(); foreach (var k in knots) at += k * (1.0 / knots.Count); }
-                afloat.Add((p.Weighs - (flying || i >= tackle.Balloons ? 0 : p.Body.Bags.Sum(g => g.LiftKg)), at));
+                afloat.Add((p.Weighs - (flying || i >= tackle.Balloons ? 0 : HotAir.Of(p.Body).Sum(g => g.LiftKg)), at));
             }
             Water = Hydrostatics.Settle(hull, afloat, hull.DirectionToLocal(new Vec3d(0, 1, 0)));
             var deck = Frame.Places(hull).Select(p => p.Y).OrderBy(y => y).ToList(); WaterRoom = Hydrostatics.Carries(hull, Water, deck.Count == 0 ? Frame.HullLow.Y + 1.5 : deck[deck.Count / 10] + .5);          // the hold is filled before the deck above it

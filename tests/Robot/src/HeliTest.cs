@@ -692,7 +692,8 @@ namespace HullsRobot
 
                 // Stopped on the way up she stays at the altitude she has, and does not climb on to where she was going.
                 yard.GoThere(heli.Body.Id, new Vec3d(heli.Body.Position.X, heli.Body.Position.Y - heli.Keel + 45, heli.Body.Position.Z + 60), 0.0);
-                Run(6); double stoppedAt = heli.Body.Position.Y; heli.Trip.StopHere(); Run(25); double wentOn = heli.Body.Position.Y - stoppedAt;
+                Run(6); double stoppedAt = heli.Body.Position.Y; heli.Trip.StopHere(); int stopTick = 0;
+                Run(25, () => { if (tell && stopTick++ % 20 == 0) Log($"S {stopTick / 20} s: {heli.Body.Position.Y - stoppedAt:0.0} from where she stopped, moves {heli.Body.LinearVelocity.X:0.0} {heli.Body.LinearVelocity.Y:0.0} {heli.Body.LinearVelocity.Z:0.0}, rotor {heli.HeliRpmFrac * 100:0}%, tilt {Tilt(heli.Body):0}, lift {heli.Lift + heli.Raised:0} of {heli.Mass:0} kg, on {heli.Man.On}"); }); double wentOn = heli.Body.Position.Y - stoppedAt;
                 Check("a helicopter that is stopped while she climbs stays at that altitude", !heli.Trip.Running && Math.Abs(wentOn) < 4, $"{wentOn:0.0} blocks higher 25 s later, holds {heli.Man.On}");
 
                 // Full Manual mode ground shutoff (Minor #1): hold Climb=-1 on ground in Manual -> shuts off cleanly!
@@ -869,7 +870,7 @@ namespace HullsRobot
             ch.SetHeliManual(true);
             LaunchAirborne(ch);
             Run(6.5);
-            string saved = FormattableString.Invariant($"{ch.Body.Id:N};{(int)ch.HelicopterLayout};{(ch.HeliManual ? 1 : 0)};{rgCell.X};{rgCell.Y};{rgCell.Z}");
+            string saved = FormattableString.Invariant($"{ch.Body.Id:N};{(int)ch.HelicopterLayout};{(ch.HeliManual ? 1 : 0)};{rgCell.X};{rgCell.Y};{rgCell.Z};{ch.Body.Position.Y:0.00}");
             sapi.WorldManager.SaveGame.StoreData("hulls.hlr", System.Text.Encoding.UTF8.GetBytes(saved));
             Log($"BEFORE HELI RESTART layout={ch.HelicopterLayout} manual={ch.HeliManual} rpm={ch.HeliRpmFrac * 100:0}%");
             yield return 0.2;
@@ -891,7 +892,8 @@ namespace HullsRobot
             var b = atlas.GetBody(id);
             var s = b == null ? null : yard.Get(b.Id);
             if (s == null) { Check("helicopter restored after restart", false, $"missing {id:N}"); yield break; }
-            Run(6.5);
+            double was = double.Parse(p[6], CultureInfo.InvariantCulture), least = b.Position.Y, slowest = 9; Run(6.5, () => { least = Math.Min(least, b.Position.Y); slowest = Math.Min(slowest, s.HeliRpmFrac); });
+            Check("her rotor turns on over a restart, so she does not drop", slowest > .6 && least > was - 1.5, $"never slower than {slowest * 100:0}%, at most {was - least:0.0} blocks lower than before");
             BlockEntityRevGear.ReadConfig(b.GetBlockEntityData(rx, ry, rz), out var modeAfter, out int ratioAfter);
             Check("helicopter layout, Manual mode, revgear config, and stable flight survive server restart",
                 s.HelicopterLayout == expectLayout && s.HeliManual == expectManual && s.Flying

@@ -1,5 +1,6 @@
 {
  "code": "capstan",
+ "entityClass": "HorizonsHulls.Capstan",
  "sidesolid": {
   "all": false
  },

@@ -132,10 +132,15 @@ namespace HorizonsHulls
 
         void ForgetLand() { over = stands = double.NegativeInfinity; tooHigh = sight = under = lowest = double.MaxValue; lookIn = 0; wait = null; sinks = false; still = caught = 0; land.Clear(); roofed.Clear(); }
 
+        /// <summary>She stands before land that is too high or not known yet.</summary>
+        public bool Waits => wait != null;
         /// <summary>How much of her speed the engines take off, in blocks a second every second.</summary>
         double Slows => ship.IsHelicopter ? .8 : Math.Min(Steersman.Brakes, .3 * ship.MostThrust / Math.Max(1, ship.Moves));
         /// <summary>As fast as she may go when she has to stand still after so many blocks.</summary>
-        double Within(double blocks) => blocks > 1e6 ? double.MaxValue : Math.Sqrt(2 * Slows * Math.Max(0, blocks - 6));
+        double Within(double blocks) { if (blocks > 1e6) return double.MaxValue; double a = Slows, t = Turnabout; return a * (Math.Sqrt(t * t + 2 * Math.Max(0, blocks - 6) / a) - t); }
+        /// <summary>How far she still goes before she stands. The propellers need a while until they pull back, and until then she goes on as fast.</summary>
+        double Stops(double v) => v * Turnabout + v * v / (2 * Math.Max(.02, Slows));
+        double Turnabout => ship.IsHelicopter ? 0 : 5;
 
         /// <summary>How high the land, the trees and the buildings are in a chunk. Null where that is not known. Then it is asked for.</summary>
         ushort[] Land(IBlockAccessor ba, int cx, int cz)
@@ -171,7 +176,7 @@ namespace HorizonsHulls
 
         /// <summary>
         /// Looks along the way for land, trees and buildings that reach up to the keel, as far as she needs to stop. Land that is not loaded yet is loaded, and she goes no faster than she can stop within what she knows.
-        /// At the place she goes to, what lies below her keel there only has to be below it: whoever chose the place knows what is there. Where she casts off a block of room is enough. A quay counts until she is off it on the side where she will lie.
+        /// At the place she goes to, what lies below her keel there only has to be below it: whoever chose the place knows what is there. Where she casts off a block of room is enough. A quay counts until she is off it on the side where she will lie, and she keeps her distance above it wherever she comes from.
         /// Under a roof she keeps below it. A roof over her place she comes to from the side, low enough to fit in.
         /// </summary>
         void LookAhead(double dt, IBlockAccessor ba, Vec3d pos, double dx, double dz, double dist, double keelY)
@@ -181,10 +186,10 @@ namespace HorizonsHulls
             caught = still > StillFor ? RiseFor : caught - dt;
             if ((lookIn -= dt) > 0) { Judge(pos); return; }
             double room = under; lookIn = .3; over = stands = double.NegativeInfinity; tooHigh = sight = under = double.MaxValue; sinks = false; if (dist < 1e-3) { wait = null; return; }
-            var v = ship.Body.LinearVelocity; double far = Math.Min(LookMost, LookNear + (v.X * v.X + v.Z * v.Z) / (2 * Math.Max(.02, Slows)));
+            var v = ship.Body.LinearVelocity; double far = Math.Min(LookMost, LookNear + Stops(Math.Sqrt(v.X * v.X + v.Z * v.Z)));
             var n = WayOut(TargetBerth, TargetCenter, TargetHeading); bool outside = n != null && OffQuay(pos, n) > 1.5, fits = ship.Balloons.Count == 0; double reach = 0;
             foreach (var r in ship.SwashRotors) reach = Math.Max(reach, Math.Sqrt(r.ForeOffset * r.ForeOffset + r.SideOffset * r.SideOffset) + r.Radius + 1);
-            double wide = Math.Min(14, Math.Max(reach, ship.Body.BoundingRadius)), askew = ship.Bearing - Math.Atan2(-dz, dx), beam = Math.Min(14, Math.Max(reach, ship.HullHalfLength * Math.Abs(Math.Sin(askew)) + ship.HullHalfWidth * Math.Abs(Math.Cos(askew)) + 1)), end = Math.Min(far, n == null ? dist - wide - 3 : caught > 0 && !outside ? Math.Max(dist - wide, wide) : dist - wide), ux = dx / dist, uz = dz / dist, close = 2 * wide + 4, nearby = wide + 24;
+            double wide = Math.Min(14, Math.Max(reach, ship.Body.BoundingRadius)), askew = ship.Bearing - Math.Atan2(-dz, dx), beam = Math.Min(14, Math.Max(reach, ship.HullHalfLength * Math.Abs(Math.Sin(askew)) + ship.HullHalfWidth * Math.Abs(Math.Cos(askew)) + 1)), end = Math.Min(far, n == null ? dist - wide - 3 : outside ? dist - wide : Math.Max(dist, caught > 0 ? wide : 0)), ux = dx / dist, uz = dz / dist, close = 2 * wide + 4, nearby = wide + 24;
             double edge = n == null ? 0 : (TargetBerth.X + .5) * n.X + (TargetBerth.Z + .5) * n.Z + 1, low = double.MaxValue, fit = double.MaxValue, roofs = double.NegativeInfinity, pass = double.MaxValue, passAt = double.MaxValue, passTop = double.NegativeInfinity; int lanes = (int)Math.Ceiling(beam);
             for (int k = -lanes; k <= lanes; k++)
             {
@@ -207,12 +212,24 @@ namespace HorizonsHulls
                         }
                         else if (there && s > wide) { low = Math.Min(low, s - wide); fit = Math.Min(fit, tops - .5); roofs = Math.Max(roofs, top + LandClear); continue; }
                     }
-                    double clear = there && off && top <= TargetKeelY + (n == null ? 1.5 : CaptureVert - 1) ? .5 : home != null && Math.Abs(x - home.X) < close && Math.Abs(z - home.Z) < close ? 1 : LandClear;
+                    double clear = there && off && top <= TargetKeelY + (n == null ? 1.5 : CaptureVert - 1) ? .5 : (n == null || off) && home != null && Math.Abs(x - home.X) < close && Math.Abs(z - home.Z) < close ? 1 : LandClear;
                     clear = Math.Max(.3, Math.Min(clear, room - top)); double least = top + GameMath.Clamp(clear - .5, 0, 1);
                     if (top + clear > over) over = top + clear;
                     if (s < wide && least > stands) stands = least;
                     if (s > 0 && least > keelY && s - wide < tooHigh) tooHigh = Math.Max(0, s - wide);
                 }
+            }
+            // Where she drifts, when that is another way than the one she looks along. In still air she comes in by a wide bow, and braking hardly makes it shorter. So she rises above what lies in it.
+            double fast = Math.Sqrt(v.X * v.X + v.Z * v.Z);
+            if (n == null && !ship.IsHelicopter && fast > 1 && Math.Abs(ux * v.Z - uz * v.X) > .3 * fast)
+            {
+                double vx = v.X / fast, vz = v.Z / fast, until = Math.Min(LookMost, Stops(fast) + 16);
+                for (double side = -wide; side <= wide; side += 3)
+                    for (double s = wide; s <= until; s++)
+                    {
+                        int x = (int)Math.Floor(pos.X + vx * s - vz * side), z = (int)Math.Floor(pos.Z + vz * s + vx * side), high = Land(ba, x >> 5, z >> 5)?[(z & 31) * 32 + (x & 31)] ?? 0; if (high <= 0) break;
+                        over = Math.Max(over, high + 1 + LandClear);
+                    }
             }
             if (under < double.MaxValue) under = Math.Min(under, pass);
             else if (Math.Max(TargetKeelY, over) > pass)
@@ -252,7 +269,7 @@ namespace HorizonsHulls
         void Judge(Vec3d pos)
         {
             var v = ship.Body.LinearVelocity; double known = ship.IsHelicopter ? Math.Min(tooHigh, sight) : tooHigh;
-            if (known < 1e6 && known < (v.X * v.X + v.Z * v.Z) / (2 * Math.Max(.02, Slows)) + 6) { if (wait == null) { wait = pos.Clone(); ship.Man.ResetDrive(); } }
+            if (known < 1e6 && known < Stops(Math.Sqrt(v.X * v.X + v.Z * v.Z)) + 6) { if (wait == null) { wait = pos.Clone(); ship.Man.ResetDrive(); } }
             else if (wait != null) { wait = null; ship.Man.ResetDrive(); }
         }
     }

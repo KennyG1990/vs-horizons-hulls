@@ -242,14 +242,14 @@ namespace HullsRobot
                     bs.Fill();
                     Warm(bs, 1.04);
                     bs.Climb = 1;
-                    for (int k = 0; k < 40 && baseBody.Position.Y < h.Surface + 15; k++)
+                    for (int k = 0; k < 400 && bs.Height(ba) < 8; k++)
                     {
                         Run(1);
                         if (k % 10 == 0) yield return .02;
                     }
                     bs.Climb = 0;
                     Run(4);
-                    bool baseDrop = bs.DropAnchor(ba, 40);
+                    double aloft = bs.Height(ba), least = aloft; bool baseDrop = bs.DropAnchor(ba, 40);
                     var bPos0 = baseBody.Position.Clone();
                     double baseDrift = 0;
                     bool baseDrag = false;
@@ -258,17 +258,20 @@ namespace HullsRobot
                         Run(.5);
                         baseDrift = Math.Max(baseDrift, baseBody.Position.DistanceTo(bPos0));
                         if (bs.AnchorDragging) baseDrag = true;
+                        least = Math.Min(least, bs.Height(ba));
                         if (i % 10 == 0) yield return .02;
                     }
                     Check("floating base (>= 50 t) capstan anchor holds aloft in 4 m/s wind",
-                        baseBody.Mass >= 50000 && baseDrop && bs.Anchored && !baseDrag && baseDrift < 12.0,
-                        $"mass={bs.Mass / 1000:0.0} t (iron={ironPlaced}), moves={bs.Moves / 1000:0.0} t, drop={baseDrop}, drift={baseDrift:0.00}, dragged={baseDrag}");
+                        baseBody.Mass >= 50000 && aloft > 4 && least > .5 && baseDrop && bs.Anchored && !baseDrag && baseDrift < 12.0,
+                        $"mass={bs.Mass / 1000:0.0} t (iron={ironPlaced}), moves={bs.Moves / 1000:0.0} t, {aloft:0.0} blocks up, {least:0.0} at least at anchor, drop={baseDrop}, drift={baseDrift:0.00}, dragged={baseDrag}");
 
                     // Verify NotifyAnchorDrag reaches a player on a large base > 36 blocks from center and rate-limits to 8 s.
-                    Blow(_ => new Vec3d(45, 0, 0));
+                    // At 45 blocks a second the capstan still holds her, as it should. This storm is more than it can hold, and it blows her towards the middle of the loaded land.
+                    Blow(_ => new Vec3d(-80, 0, 0));
                     for (int i = 0; i < 200 && !bs.AnchorDragging; i++)
                     {
                         Run(.1);
+                        if (tell && i % 20 == 0) Log($"A {i * .1:0} s: {baseBody.Position.DistanceTo(bPos0):0.0} from where she lay, moves {baseBody.LinearVelocity.X:0.0} {baseBody.LinearVelocity.Y:0.0} {baseBody.LinearVelocity.Z:0.0}, drag {baseBody.Drag.X / 1000:0} kN, {bs.Moves / 1000:0} t to be moved, keel {bs.Height(ba):0.0} over the ground");
                         if (i % 40 == 39) yield return .02;
                     }
                     var watcher = Person("base-watcher", 990311);

@@ -19,6 +19,6 @@ Airships you build from blocks, walk around on and fly yourself.
 - [Floating bases](design/floating-bases.md): measured server cost for 3k–30k block vessels and production limits (12,000 blocks, 64-block reach)
 - [Tonnage, reef breaches & upkeep](design/tonnage-and-breaches.md): displacement freeboard calibration, localized reef breach leaks, copper–steel sheathing toughness, dual-role bilge pumping, and hull pitch patches
 - [Real helicopters: single-rotor and tandem Chinook](design/helicopters.md): O(1) Tip-Path-Plane blade flapping with 90° gyroscopic phase lag, articulated gyroscopic precession, ETL/IGE/VRS + Vuichard recovery, freewheel autorotation, modular reversing drivetrain, belly sling-hook airlift, and strict airship-vs-helicopter role balance
-- For after the ships: [harness for animals that pull](design/draft-animals.md), [carriages](design/carriages.md) (wolf and dog sleds moved to standalone [vs-sledwerks](https://github.com/KennyG1990/vs-sledwerks))
+- [Harness for animals that pull](design/draft-animals.md), in the mod since 0.1.0-rc.9. Sleds, carts and [carriages](design/carriages.md) belong to [SledWerks](https://github.com/KennyG1990/vs-sledwerks)
 
 The work is on the project board, one issue per build card. This file came from [Notion](https://app.notion.com/p/4404618ed15b817f8183dd64f40c1afc) on 2026-12-24.

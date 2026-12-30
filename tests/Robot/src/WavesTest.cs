@@ -255,7 +255,13 @@ namespace HullsRobot
 
                 atlas.SetWaveOverride(new Vec3d(15.0, 0, 0), 1.35);
                 var openSkiff = MakeLadenSkiff("wv_low_open");
-                Run(14.0);
+                double openTilt = 0, lowest = 9;
+                for (int i = 0; i < 140; i++)
+                {
+                    Run(0.1); openTilt = Math.Max(openTilt, Tilt(openSkiff));
+                    foreach (var (cx, cz) in new[] { (-4, -2), (-4, 3), (5, -2), (5, 3) }) { var rim = openSkiff.LocalToWorld(new Vec3d(cx, 2, cz)); lowest = Math.Min(lowest, rim.Y - openSkiff.WaterSurfaceY); }
+                }
+                Log($"open skiff: {openSkiff.Mass / 1000:0.0} t, {openSkiff.SubmergedBlocks:0.0} blocks under water, middle {openSkiff.Position.Y - seaTop:0.00} over the sea's top block, water at {openSkiff.WaterSurfaceY - seaTop:0.00}, lowest corner of the rim {lowest:0.00} over it, tilt {openTilt:0.0}, cavities {string.Join(" ", openSkiff.Cavities.Select(c => $"{c.Volume:0.0}/{c.Water:0.00}"))}");
                 double floodedOpen = Inside(openSkiff);
                 Clear();
 

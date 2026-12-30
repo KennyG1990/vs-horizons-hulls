@@ -29,7 +29,9 @@ if os.environ.get("FILM_SEED"): env.update(FILM_TO=str(run / "film"), VSLIVE_PLA
 if os.environ.get("SIZE"):
     # a larger window, for pictures and film
     wide, high = os.environ["SIZE"].split("x"); start = subprocess.STARTUPINFO(); start.dwFlags |= subprocess.STARTF_USESHOWWINDOW; start.wShowWindow = 4
-    ed = subprocess.Popen([str(ROOT / "bin/VsLive.Editor.exe"), "--headless", "--play", "--width", wide, "--height", high, "--api-port", str(h.G), "--world", world, "--mod", str(blank)], cwd=ROOT, env=env, startupinfo=start); h.wait(lambda: h.editor("state").get("pid") == ed.pid, 45)
+    ed = subprocess.Popen([str(ROOT / "bin/VsLive.Editor.exe"), "--headless", "--play", "--width", wide, "--height", high, "--api-port", str(h.G), "--world", world, "--mod", str(blank)], cwd=ROOT, env=env, startupinfo=start)
+    try: h.wait(lambda: h.editor("state").get("pid") == ed.pid, 300)          # a busy computer needs its time
+    except BaseException: print("the editor did not answer, its exit code:", ed.poll()); ed.kill(); raise
 else: ed = cb1.launch_editor(world, blank, env, play=True)
 try:
     h.ready(world); say("in world")
@@ -43,7 +45,7 @@ try:
         if part in ("ropes", "rappel", "crew"): h.api("command", {"text": "/robot " + dict(ropes="tower", rappel="park", crew="crew")[part]})
         if part == "show": h.api("command", {"text": "/robot show"})
         if part == "tour": h.api("command", {"text": "/robot tour"})
-        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide", "dest") else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
+        h.api("command", {"text": ".hands " + part}); say("----", part); end = time.time() + (3000 if part == "film" else 1300 if part in ("gauges", "sizes", "smooth", "guide", "dest") else 900 if part == "keeps" else 420 if part in ("ropes", "rappel", "fill") else 230); done = False
         while time.time() < end and not done:
             lines = [l for l in log.read_text("utf-8", "replace").splitlines() if "[hands]" in l]
             for l in lines[seen:]:

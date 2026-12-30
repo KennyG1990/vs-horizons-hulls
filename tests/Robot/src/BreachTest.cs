@@ -345,6 +345,55 @@ namespace HullsRobot
                 yield return .1;
             }
 
+            // 4b. Laying her up is no repair: wear and holes are there again when she is cast off, wherever she was turned to, until the plank is broken and put in anew. Turned round and with two capstans, whichever is used.
+            {
+                var old = BuildCompartmentHull(24, -10, "horizonshulls:planking-pine"); Run(1.5); old.AdvanceMarineWear(10800.0);
+                var plank = old.Body.GetBlockPositions().First(p => old.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:planking-pine" && old.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z) && c.Floor - 1 == p.Y));
+                var hole = new Vec3d(plank.X + .5, plank.Y + .05, plank.Z + .5); old.Body.Cavities.First(c => !c.IsTank && c.Borders(plank.X, plank.Y, plank.Z)).AddLeak(hole, .031);
+                double wear0 = old.HullWear, area0 = old.TotalLeakArea; var where = old.Body.LocalToWorld(hole); Run(2);
+                BlockPos Winch(Vec3d near) { BlockPos best = null; ba.WalkBlocks(near.AsBlockPos.AddCopy(-12, -4, -12), near.AsBlockPos.AddCopy(12, 6, 12), (b, x, y, z) => { if (b.Code?.Path == "capstan") best = new BlockPos(x, y, z, 0); }); return best; }
+                bool laid = yard.LayUp(null, old); yield return .1; var winch = Winch(where); bool again = winch != null && yard.CastOff(null, winch, out old); yield return .1; Run(1.5);
+                double wear1 = again ? old.HullWear : -1, area1 = again ? old.TotalLeakArea : -1; double moved = again && old.Body.Cavities.SelectMany(c => c.Leaks).Any() ? old.Body.LocalToWorld(old.Body.Cavities.SelectMany(c => c.Leaks).First().LocalPos).DistanceTo(where) : 99;
+                Check("laid up and cast off again she still has her wear and her hole", laid && again && Math.Abs(wear1 - wear0) < .01 && wear0 > .4 && Math.Abs(area1 - area0) < 1e-4 && area0 > .03 && moved < 3, $"wear {wear0:0.00} then {wear1:0.00}, holes {area0:0.000} then {area1:0.000} m2, {moved:0.0} blocks from where it was");
+                laid = again && yard.LayUp(null, old); yield return .1; winch = Winch(where);
+                if (laid && winch != null && ba.GetBlockEntity(winch) is CapstanEntity keeps)
+                {
+                    var holes = Holes(keeps); int before = holes.Count;
+                    if (before > 0) foreach (var side in new[] { BlockFacing.UP, BlockFacing.NORTH, BlockFacing.SOUTH, BlockFacing.EAST, BlockFacing.WEST, BlockFacing.DOWN }) BlockBroken(new Vec3d(winch.X + holes[0].X, winch.Y + holes[0].Y, winch.Z + holes[0].Z).AsBlockPos.AddCopy(side));
+                    Check("breaking the blocks around the plank does not mend it", before == 1 && Holes(keeps).Count == 1, $"{before} holes, then {Holes(keeps).Count}");
+                    if (holes.Count > 0) BlockBroken(new Vec3d(winch.X + holes[0].X, winch.Y + holes[0].Y, winch.Z + holes[0].Z).AsBlockPos);
+                    again = yard.CastOff(null, winch, out old); yield return .1; Run(1.5);
+                    Check("a plank broken and put in anew has no hole any more, the wear stays", again && old.TotalLeakArea == 0 && Math.Abs(old.HullWear - wear0) < .01, $"holes {old?.TotalLeakArea:0.000} m2, wear {old?.HullWear:0.00}");
+                }
+                else Check("a plank broken and put in anew has no hole any more, the wear stays", false, $"the capstan kept nothing");
+
+                // Two capstans: cast off with one, laid up a quarter turn round, cast off with the other, and back.
+                List<BlockPos> Winches(Vec3d near) { var all = new List<BlockPos>(); ba.WalkBlocks(near.AsBlockPos.AddCopy(-14, -4, -14), near.AsBlockPos.AddCopy(14, 7, 14), (b, x, y, z) => { if (b.Code?.Path == "capstan") all.Add(new BlockPos(x, y, z, 0)); }); return all.OrderBy(p => p.Y).ToList(); }
+                Clear(); yield return .1; var two = BuildCompartmentHull(24, -10, "horizonshulls:planking-pine"); Run(1.5);
+                var first = two.Body.GetBlockPositions().First(p => two.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:capstan"); two.Body.SetBlock(first.X, first.Y + 1, first.Z, "horizonshulls:capstan"); Run(.5);
+                var strake = two.Body.GetBlockPositions().Where(p => two.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:planking-pine" && two.Body.Cavities.Any(c => !c.IsTank && c.Borders(p.X, p.Y, p.Z) && c.Floor - 1 == p.Y)).OrderByDescending(p => (p.X - first.X) * 3 + p.Z - first.Z).First();
+                var gash = new Vec3d(strake.X + .5, strake.Y + .05, strake.Z + .5); two.Body.Cavities.First(c => !c.IsTank && c.Borders(strake.X, strake.Y, strake.Z)).AddLeak(gash, .031); double most = 0; string story = "";
+                for (int round = 0; round < 3 && two != null; round++)
+                {
+                    var was = two.Body.Cavities.SelectMany(c => c.Leaks).ToList(); if (was.Count != 1) { story += $" {was.Count} holes before round {round + 1}"; most = 99; break; }
+                    two.Body.SetPose(two.Body.Position, new AtlasQuatD(0, Math.Sin(Math.PI / 4), 0, Math.Cos(Math.PI / 4))); Run(.2); var here = two.Body.LocalToWorld(was[0].LocalPos);
+                    if (!yard.LayUp(null, two)) { story += " not laid up"; most = 99; break; } yield return .1;
+                    var both = Winches(here); if (both.Count != 2 || !yard.CastOff(null, both[round % 2], out two)) { story += $" {both.Count} capstans, not cast off"; most = 99; break; } yield return .1; Run(.2);
+                    var now = two.Body.Cavities.SelectMany(c => c.Leaks).ToList(); double off = now.Count == 1 ? two.Body.LocalToWorld(now[0].LocalPos).DistanceTo(here) : 99; most = Math.Max(most, off); story += $" {off:0.0}";
+                }
+                Check("with two capstans, and turned round, the one hole stays in its plank", most < 1.2, $"blocks from where it was, round by round:{story}");
+                Clear(); yield return .1;
+                void BlockBroken(BlockPos at)
+                {
+                    // Tells every mod what the game tells them when a player has broken a block.
+                    const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic; bool told = false;
+                    foreach (var f in sapi.World.GetType().GetFields(all))
+                        if (!told && f.FieldType.Name.EndsWith("ServerEventManager") && f.GetValue(sapi.World) is { } events && events.GetType().GetMethod("TriggerDidBreakBlock", all) is { } tell) { tell.Invoke(events, new object[] { null, 0, new BlockSelection { Position = at } }); told = true; }
+                    if (!told) Log($"no way found to tell of a broken block");
+                }
+                static List<Vec3d> Holes(CapstanEntity c) { var t = new Vintagestory.API.Datastructures.TreeAttribute(); c.ToTreeAttributes(t); return (t.GetString("holes") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(q => q.Split(',').Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).Select(n => new Vec3d(n[0], n[1], n[2])).ToList(); }
+            }
+
             // 5. Saltwater woodworm wear vs copper sheathing immunity + patch wear reset.
             {
                 var pine = BuildCompartmentHull(24, -10, "horizonshulls:planking-pine");

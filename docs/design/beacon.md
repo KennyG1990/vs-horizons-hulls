@@ -1,6 +1,6 @@
 # Beacon: find your way home
 
-Planned: a block at the base, a block on the ship, like a VOR. Nothing here is built yet. All numbers are first guesses.
+A block at the base, a block on the ship, like a VOR. Both are in the mod since 0.1.0-rc.9. This is the plan they were built from, so its numbers are first guesses.
 
 **Goal:** fly far, in fog or at night, and still find home without opening the map.
 

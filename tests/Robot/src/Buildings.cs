@@ -557,7 +557,9 @@ namespace HullsRobot
             Clear(); yield return .1;
 
             // --- #37: LayUp moves villagers and animals aboard, even after turning 90 degrees ---
-            var boat = Launch(50, -6, 7, out _);
+            // Amidships she has a roof on two posts, so somebody can also stand below.
+            h.Boat(At(50, -6), 7); void Plank(int y, int z) => sapi.World.BlockAccessor.SetBlock(h.Id("horizonshulls:planking-oak"), At(50, -6).AddCopy(1, y, z)); Plank(2, -2); Plank(2, 2); for (int z = -2; z <= 2; z++) Plank(3, z);
+            yard.CastOff(null, At(50, -6).AddCopy(5, 1, 0), out var boat); boat?.RaiseAnchor();
             Run(5);
             // Turn the boat ~90 degrees so LayUp must rotate and shift blocks!
             double t = 0;
@@ -567,14 +569,14 @@ namespace HullsRobot
             var spot1 = deck[0]; var spot2 = deck[deck.Count - 1];
             var (villager, _) = Standing("villager", boat.Body.LocalToWorld(new Vec3d(spot1.X + .5, spot1.Y + .05, spot1.Z + .5)));
             var (wolf, _) = Standing("wolf", boat.Body.LocalToWorld(new Vec3d(spot2.X + .5, spot2.Y + .05, spot2.Z + .5)));
+            var winch = boat.Body.GetBlockPositions().First(p => boat.Body.GetBlockCode(p.X, p.Y, p.Z).EndsWith("capstan")); var spot3 = winch.AddCopy(-4, 0, 0);
+            var (sheltered, _) = Standing("villager", boat.Body.LocalToWorld(new Vec3d(spot3.X + .5, spot3.Y + .05, spot3.Z + .5)));
+            (EntityAgent Who, BlockPos Spot)[] those = { (villager, spot1), (wolf, spot2), (sheltered, spot3) };
             yield return .2;
             // Pin them aboard for one carry tick so AtlasCore tracks them as aboard.
             Run(.2, () =>
             {
-                var w1 = boat.Body.LocalToWorld(new Vec3d(spot1.X + .5, spot1.Y + .05, spot1.Z + .5));
-                var w2 = boat.Body.LocalToWorld(new Vec3d(spot2.X + .5, spot2.Y + .05, spot2.Z + .5));
-                villager.Pos.SetPos(w1.X, w1.Y, w1.Z); villager.ServerPos.SetPos(w1.X, w1.Y, w1.Z);
-                wolf.Pos.SetPos(w2.X, w2.Y, w2.Z); wolf.ServerPos.SetPos(w2.X, w2.Y, w2.Z);
+                foreach (var (who, spot) in those) { var w = boat.Body.LocalToWorld(new Vec3d(spot.X + .5, spot.Y + .05, spot.Z + .5)); who.Pos.SetPos(w.X, w.Y, w.Z); who.ServerPos.SetPos(w.X, w.Y, w.Z); }
             });
             bool laidUp = yard.LayUp(null, boat);
             yield return .2;
@@ -592,8 +594,12 @@ namespace HullsRobot
             Check("laying up a rotated ship moves villagers and animals onto the deck cleanly",
                 laidUp && vOk && wOk,
                 $"laidUp={laidUp}, villager on deck={vOk} at ({villager.Pos.X:0.0},{villager.Pos.Y:0.0},{villager.Pos.Z:0.0}), wolf on deck={wOk} at ({wolf.Pos.X:0.0},{wolf.Pos.Y:0.0},{wolf.Pos.Z:0.0})");
-            villager.Die(EnumDespawnReason.Removed);
-            wolf.Die(EnumDespawnReason.Removed);
+            // Seen from the capstan everybody is as far off and as high as before, and whoever stood below still has the roof overhead.
+            BlockPos ashore = null; ba.WalkBlocks(At(50, -6).AddCopy(-14, -4, -14), At(50, -6).AddCopy(14, 6, 14), (q, x, y, z) => { if (q.Code?.Path == "capstan") ashore = new BlockPos(x, y, z, 0); });
+            double Moved(EntityAgent who, BlockPos spot) { if (ashore == null) return 99; double was = Math.Sqrt(Math.Pow(spot.X - winch.X, 2) + Math.Pow(spot.Z - winch.Z, 2)), now = Math.Sqrt(Math.Pow(who.Pos.X - ashore.X - .5, 2) + Math.Pow(who.Pos.Z - ashore.Z - .5, 2)); return Math.Max(Math.Abs(now - was), Math.Abs(who.Pos.Y - ashore.Y - (spot.Y - winch.Y))); }
+            double most = those.Max(c => Moved(c.Who, c.Spot)); var roof = ba.GetBlock(new BlockPos((int)Math.Floor(sheltered.Pos.X), (int)Math.Floor(sheltered.Pos.Y + .01) + 2, (int)Math.Floor(sheltered.Pos.Z), 0));
+            Check("everybody stands where they stood when she is laid up, also below a roof", laidUp && most < .4 && roof.Code.Path.StartsWith("planking"), $"moved {most:0.00} blocks at most, {roof.Code} over the one below");
+            foreach (var (who, _) in those) who.Die(EnumDespawnReason.Removed);
             Clear(); yield return .1;
 
             // --- Review CRITICAL-4 & MODERATE-12 regressions: sleeping ship wakes on off-center rider, and LayUp ignores swimmer under keel ---

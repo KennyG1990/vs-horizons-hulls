@@ -128,6 +128,8 @@ namespace HorizonsHulls
 
         double heliPitchTrimInt, heliRollTrimInt, heliColTrimInt;
         double heliAltHold = double.NaN;
+        /// <summary>The most the governor lowers the lever at once in the air. Taken down hard at little speed she would sink into her own downwash, and in that ring the rotor does not catch her any more.</summary>
+        const double Unload = .05;
         double heliWashLevel;
         double heliSignalA0, heliSignalA1, heliSignalB1;
 
@@ -616,7 +618,7 @@ namespace HorizonsHulls
                 // At the stop there is nothing more to learn: what it added there it would only have to unlearn afterwards.
                 if (!Body.OnGround) { if (wantVy < vy || HeliCollective < stop - 0.004) heliColTrimInt = GameMath.Clamp(heliColTrimInt + (wantVy - vy) * dt * 0.06, -0.06, 0.16); }
                 else heliColTrimInt *= Math.Max(0, 1.0 - 2.0 * dt);
-                double colCmd = GameMath.Clamp(baseCol + heliColTrimInt + (wantVy - vy) * 0.085, MinCollectiveRad, stop);
+                double colCmd = GameMath.Clamp(baseCol + heliColTrimInt + Math.Max((wantVy - vy) * 0.085, onGround ? -1 : -Unload), MinCollectiveRad, stop);
                 HeliCollective += GameMath.Clamp(colCmd - HeliCollective, -0.65 * dt, 0.65 * dt);
 
                 landing = (Climb < 0 || rise < 0) && onGround ? landing + dt : 0;

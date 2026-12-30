@@ -1,6 +1,6 @@
 # Making and placing cloth
 
-A plan, nothing of it is built yet. The physics is in [Atlas Core](https://github.com/KennyG1990/vs-atlas-core/blob/hull-physics/docs/design/cloth.md).
+Cloth that is hung and draped by hand is in the mod since 0.1.0-rc.4. This is the plan it was built from. The physics is in [Atlas Core](https://github.com/KennyG1990/vs-atlas-core/blob/hull-physics/docs/design/cloth.md).
 
 **The trouble today:** a balloon for the practice ship takes about 2,200 blocks of cloth, set one by one. Nobody has fun with number 1,400.
 
