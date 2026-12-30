@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "horizonshulls",
   "name": "Horizons & Hulls",
-  "version": "0.1.0-rc.9",
+  "version": "0.1.0-rc.10",
   "description": "Build an airship out of blocks, walk around on it and fly it: hot air, steam, shafts, gears and propellers, all driven by real forces. With a whole flight course in the handbook.",
   "authors": ["Moshine"],
   "side": "Universal",

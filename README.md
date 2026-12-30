@@ -97,8 +97,8 @@ With [RopeWerks](https://github.com/KennyG1990/vs-ropewerks) installed there is 
 | File | What it is |
 |---|---|
 | [Atlas Core 0.3.0-rc.10](https://github.com/KennyG1990/vs-atlas-core/releases/tag/v0.3.0-rc.10) | The physics. **Required.** |
-| [Horizons & Hulls 0.1.0-rc.9](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.9) | This mod |
-| [Harbour 0.1.0-rc.9](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.9) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
+| [Horizons & Hulls 0.1.0-rc.10](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.10) | This mod |
+| [Harbour 0.1.0-rc.10](https://github.com/KennyG1990/vs-horizons-hulls/releases/tag/v0.1.0-rc.10) | The practice harbour with a finished ship. Same page, second file. Only works in worlds named Harbour, and leaves every other world alone. |
 | [RopeWerks 0.1.0-rc.9](https://github.com/KennyG1990/vs-ropewerks/releases/tag/v0.1.0-rc.9) | Ropes, winches, anchors and drawbridges. Not required, but you want it. |
 
 On a server all of them go into the server's `Mods` folder, and every player needs them too.
@@ -230,13 +230,13 @@ Everything can be made by hand. Press `H` in the game for its handbook, type the
 
 ## What comes next
 
-**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/design/blades-you-shape.md)
+**Rotors that tilt,** and blades whose angle you change from the helm. [How blades and wings work](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/design/blades-you-shape.md)
 
 ---
 
 ## For the curious
 
-[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.10/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.9/docs/NORTH-STAR.md)
+[How an airship works](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/design/ship-parts.md) · [What things weigh, and where the numbers come from](https://github.com/KennyG1990/vs-atlas-core/blob/v0.3.0-rc.10/docs/weights.md) · [How to build and test the mod](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/tests/README.md) · [Where it is going](https://github.com/KennyG1990/vs-horizons-hulls/blob/v0.1.0-rc.10/docs/NORTH-STAR.md)
 
 An airship of 2,255 blocks costs the server about 1.5 of the 33 milliseconds it has for each step. A ship at rest costs next to nothing.
 

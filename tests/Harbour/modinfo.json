@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "hullsharbour",
   "name": "Harbour",
-  "version": "0.1.0-rc.9",
+  "version": "0.1.0-rc.10",
   "description": "A place to practise. In a new flat creative world whose name begins with Harbour it builds a quay with an airship, a boat, chests full of parts and, with RopeWerks, a drawbridge with a windmill. Every other world stays as it is.",
   "authors": [
     "Moshine"
@@ -10,6 +10,6 @@
   "side": "Server",
   "dependencies": {
     "game": "1.22.8",
-    "horizonshulls": "0.1.0-rc.9"
+    "horizonshulls": "0.1.0-rc.10"
   }
 }
