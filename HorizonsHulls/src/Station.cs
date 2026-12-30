@@ -51,10 +51,11 @@ namespace HorizonsHulls
             {
                 double heavy = Math.Max(1, ship.Moves), most = ship.MostThrust / heavy, push = ship.Thrust / heavy, flow = Math.Abs(ship.RudderFlow), side = ship.RudderShove;
                 if (Math.Abs(push) > .1 * most && flow > 1) streams += (GameMath.Clamp(flow / Math.Sqrt(Math.Abs(push)), 15, 200) - streams) * .2;
+                var (swings, leans) = ship.Rocking;
                 return new Foresight.Copy
                 {
                     X = dx, Z = dz, VX = v.X, VZ = v.Z, Bow = ship.Bearing, Turning = ship.Turning, WindX = wind.X, WindZ = wind.Z, Valve = ship.Throttle, Spin = Math.Sign(push) * Math.Sqrt(Math.Min(1, Math.Abs(push) / most)),
-                    Pitch = Math.Asin(GameMath.Clamp(ship.Forward.Y, -1, 1)) * GameMath.RAD2DEG, Swing = ship.Nodding * GameMath.RAD2DEG, Leans = GameMath.RAD2DEG / 9.81 * heavy / Math.Max(1, ship.Mass),
+                    Pitch = Math.Asin(GameMath.Clamp(ship.Forward.Y, -1, 1)) * GameMath.RAD2DEG, Swing = ship.Nodding * GameMath.RAD2DEG, Leans = leans, Swings = swings,
                     Most = most, Bite = .8 * ship.RudderBite, Aside = side, Stream = streams, Sleek = sleek
                 };
             }, dt);

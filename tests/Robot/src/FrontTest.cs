@@ -75,7 +75,7 @@ namespace HullsRobot
                     for (int i = 0; i < 24; i++) { Run(5, () => Keep(s)); if (i % 4 == 0) yield return .02; }
                 }
             }
-            // ---- two engines on one burner, at full steam. By the sum they lift her by 9 blocks, run at half after that, and when they stop she sinks by less than one. If nothing eases them she is 50 blocks higher after three minutes.
+            // ---- two engines on one burner, at full steam. By the sum they lift her by 13 to 15 blocks, run at four tenths after that, and when they stop she sinks by less than one. Before the engines were eased ten seconds ahead it was 22.
             {
                 celsius = 14; Clear(); Calm(); yield return .2; var s = Flyer(45, h.Surface, 0, 1.5); s.Climb = 1; Run(2); Up(s, 40);
                 foreach (var p in s.Body.GetBlockPositions().Where(p => s.Body.GetBlockCode(p.X, p.Y, p.Z) == "horizonshulls:burner").Skip(1).ToList()) s.Body.SetBlock(p.X, p.Y, p.Z, "horizonshulls:planking-ebony");
@@ -86,7 +86,7 @@ namespace HullsRobot
                 s.Body.LinearVelocity = new Vec3d(); s.Climb = 0; double still = 0; for (int i = 0; i < 160 && still < 30; i++) { Run(5, () => Keep(s)); still = Math.Abs(s.Body.LinearVelocity.Y) < .02 && Math.Abs(s.Body.Position.Y - s.Keel - s.HeldHeight) < .5 ? still + 5 : 0; if (i % 4 == 0) yield return .02; }
                 int engines = s.Drive.All.Sum(d => d.Engines.Count); double two = s.MostThrust, y0 = s.Body.Position.Y, high = 0, eased = 1; s.SetSteam(1); for (int i = 0; i < 360; i++) { Run(1, () => Keep(s)); high = Math.Max(high, s.Body.Position.Y - y0); eased = Math.Min(eased, s.Eased); if (i % 10 == 0) yield return .02; }
                 double held = s.Body.Position.Y - y0, low = held; s.SetSteam(0); for (int i = 0; i < 150; i++) { Run(1, () => Keep(s)); low = Math.Min(low, s.Body.Position.Y - y0); if (i % 10 == 0) yield return .02; }
-                Check("two engines on one burner do not carry her off, and when they stop she does not fall", engines == 2 && two > 1.5 * one && high is > 1.5 and < 20 && eased < .9 && still >= 30 && Math.Abs(held) < 4 && low > -4, $"{(still < 30 ? "she never lay still before that, " : "")}{engines} engines on {s.Drive.All.Count(d => d.Engines.Count > 0)} shaft with {s.Drive.All.Sum(d => d.Propellers.Count)} propellers, built onto {gears}, with {two / 1000:0.0} kN, one had {one / 1000:0.0}; {N(high)} blocks up at most, eased to {eased:0.00}, after six minutes {N(held)}, engines off {N(low)} at the lowest");
+                Check("two engines on one burner do not carry her off, and when they stop she does not fall", engines == 2 && two > 1.5 * one && high is > 1.5 and < 16 && eased < .9 && still >= 30 && Math.Abs(held) < 4 && low > -4, $"{(still < 30 ? "she never lay still before that, " : "")}{engines} engines on {s.Drive.All.Count(d => d.Engines.Count > 0)} shaft with {s.Drive.All.Sum(d => d.Propellers.Count)} propellers, built onto {gears}, with {two / 1000:0.0} kN, one had {one / 1000:0.0}; {N(high)} blocks up at most, eased to {eased:0.00}, after six minutes {N(held)}, engines off {N(low)} at the lowest");
             }
             celsius = usual; Blow(null); Clear();
         }

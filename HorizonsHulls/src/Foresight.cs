@@ -18,14 +18,14 @@ namespace HorizonsHulls
             public double Valve, Spin;
             /// <summary>What the propellers give at most; what a stream of one block a second gives the rudder to turn her with; how much she is pushed aside with it; the stream behind the propellers at a push of one.</summary>
             public double Most, Bite, Aside, Stream;
-            /// <summary>What the air takes, and how far a push of one leans her back.</summary>
-            public double Sleek, Leans;
+            /// <summary>What the air takes, how far a push of one leans her back, and how she swings: the square of the turns in a second, in radians.</summary>
+            public double Sleek, Leans, Swings;
         }
 
         const int Knots = 8, Tries = 40, First = 200;          // a second long two tries a tick, and ten a tick when he starts without a plan
         const double Apart = 8, Look = (Knots - 1) * Apart;          // the plan has a knot every 8 seconds, and in between it changes evenly
         const double Close = 6, AtTheEnd = 2, Moving = 40, Costs = 2, Rocks = .11;
-        const double Follows = .25, Swings = .0824, Settles = .007;          // how fast the propellers follow the valve, and how she swings: once in 22 seconds, for minutes. Measured on the robot's ship
+        const double Follows = .25, Settles = .007;          // how fast the propellers follow the valve, and how slowly she stops swinging: it goes on for minutes. Measured on the robot's ship
         readonly double[] steam = new double[Knots + 1], rudder = new double[Knots + 1], otherSteam = new double[Knots + 1], otherRudder = new double[Knots + 1];
         readonly Random chance = new(5);
         Copy now; double best, into, lasts; int tried = First, looks;
@@ -77,7 +77,7 @@ namespace HorizonsHulls
                 double ahead = .78 * push - c.Sleek * fore * (Math.Abs(fore) + 4.5), aside = c.Aside * bites - c.Sleek * right * (5.75 * Math.Abs(right) + 8.1);
                 c.VX += ahead * fx - aside * fz; c.VZ += ahead * fz + aside * fx; c.X += c.VX; c.Z += c.VZ;
                 c.Turning += bites - c.Turning * (.0077 + .0085 * Math.Abs(fore)); c.Bow += c.Turning;
-                c.Swing -= Swings * (c.Pitch - c.Leans * push) + Settles * c.Swing; c.Pitch += c.Swing;
+                c.Swing -= c.Swings * (c.Pitch - c.Leans * push) + Settles * c.Swing; c.Pitch += c.Swing;
                 sum += Far(c) + Costs * want * want + Rocks * c.Pitch * c.Pitch;
             }
             return sum / Look + AtTheEnd * Far(c) + Moving * (c.VX * c.VX + c.VZ * c.VZ);

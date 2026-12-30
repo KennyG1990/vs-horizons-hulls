@@ -479,11 +479,14 @@ namespace HullsRobot
                 var seat = new List<(string Uid, Guid Body, BlockPos Cell)>();
                 sapi.ObjectCache[Other + ".reins"] = (System.Func<IServerPlayer, Guid, BlockPos, bool>)((p, b, c) => { seat.Add((p.PlayerUID, b, c)); return true; });
                 string both = $"{Who(elk.EntityId, cart.Id)}/{Who(0, cart.Id)}", brake = Brake();
-                foreach (var w in StepLiveWorld(2.5)) yield return w;          // the question is asked again within a second, then she rolls out
+                // The question is asked again within a second, then she rolls out. Whoever looks after the elk now keeps it from wandering off with the cart, as the harness system here does with its own.
+                var tasks = elk.GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>()?.TaskManager; if (tasks != null) { tasks.StopTasks(); foreach (var t in tasks.AllTasks.ToArray()) tasks.RemoveTask(t); }
+                foreach (var w in StepLiveWorld(2.5)) yield return w;
+                double elkX = elk.ServerPos.X;
                 x0 = cart.Position.X; foreach (var w in StepLiveWorld(2.0)) yield return w; double asleep = cart.Position.X - x0;
                 bool noTeam = draft.GetTeam(cart.Id) == null && draft.CommandTeam(cart.Id, pace: 2, headingRad: 0.0) == null;
                 Check("when another mod says that it looks after the teams, nothing pulls from here", half == Us && both == Other + "/" + Other && noTeam && asleep < .3 && Brake() == brake && elk.WatchedAttributes.GetBool(DraftSystem.AttrHarnessed),
-                    $"its name alone: {half}, with its reins: {both}, no team here {noTeam}, {asleep:0.00} blocks in 2 s, brake {brake} then {Brake()}");
+                    $"its name alone: {half}, with its reins: {both}, no team here {noTeam}, {asleep:0.00} blocks in 2 s, the elk {elk.ServerPos.X - elkX:0.00}, brake {brake} then {Brake()}");
 
                 var seatCell = new BlockPos(2, 1, 1, 0); owner.Player.Entity.ServerPos.SetPos(cart.Position.X, cart.Position.Y + 1.5, cart.Position.Z); owner.Player.Entity.Pos.SetPos(owner.Player.Entity.ServerPos);
                 draft.UseSeatAboard(owner.Player, cart, seatCell, sneak: false);
