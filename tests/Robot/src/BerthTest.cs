@@ -372,8 +372,8 @@ namespace HullsRobot
             sapi.WorldManager.SaveGame.StoreData("hulls.berthy", BitConverter.GetBytes(orig.Y));
             sapi.WorldManager.SaveGame.StoreData("hulls.berthz", BitConverter.GetBytes(orig.Z));
 
-            // Ship 2: launched and in-flight toward Berth B when server saves!
-            var s2 = Flyer(45, h.Surface, 26);
+            // Ship 2: launched inside the harbour pool (clear of the z = 24 south rim and Ship 1's balloon) and in-flight toward Berth B when server saves!
+            var s2 = Flyer(45, h.Surface, 20);
             yield return .5; Up(s2, 16);
             var res2 = goBerthApi(s2.Body.Id, berthB);
             Run(8);
