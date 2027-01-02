@@ -544,6 +544,18 @@
   "part-gearbox": "Gear box (copper UP, 9x)",
   "part-hub": "Rotor hub (UP)",
   "part-ring": "Ring shroud",
-  "stack-note": "Repeat on all 4 outer corners; put forward propellers on a separate steam engine."
+  "stack-note": "Repeat on all 4 outer corners; put forward propellers on a separate steam engine.",
+  "heli-tab-single": "Single-rotor + tail",
+  "heli-tab-chinook": "Twin-rotor Chinook",
+  "heli-single-title": "Single main swashhub + anti-torque tail rotor on one shaft",
+  "heli-chinook-title": "Two counter-rotating swashhubs synced through a reversing gearbox",
+  "part-engine": "Engine",
+  "part-clutch": "Clutch",
+  "part-swash": "Swashplate hub",
+  "part-tail": "Tailbox + Tailhub (2:1)",
+  "part-revgear": "RevGear (CW↔CCW)",
+  "heli-twin-eng": "Twin engines + freewheel clutches (1-engine-out redundancy)",
+  "heli-cap-single": "One engine drives both main & tail rotors; clutch enables power-off autorotation.",
+  "heli-cap-chinook": "Zero tail rotor needed: differential collective pitches, differential lateral cyclic yaws."
  }
 }

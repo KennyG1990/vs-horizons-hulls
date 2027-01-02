@@ -26,7 +26,7 @@ def proj(name, src, refs, root):
     return O / name / f"{name}.dll"
 atlas = proj("AtlasCore", ATLAS / "src", GAME[:2] + [GAME[3], G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", HARMONY] + [G / f"Lib/{n}.dll" for n in ("Newtonsoft.Json", "OpenTK.Mathematics", "OpenTK.Graphics")], ATLAS)
 ROPES = Path(os.environ.get("ROPEWERKS", REPO.parent / "vs-ropewerks")) / "RopeWerks"          # goes along when it is there
-ropes = proj("RopeWerks", ROPES / "src", GAME + [atlas], ROPES) if ROPES.exists() else None
+ropes = proj("RopeWerks", ROPES / "src", GAME + [G / "Mods/VSEssentials.dll", atlas], ROPES) if ROPES.exists() else None
 WORLD = next((p for p in (Path(os.environ["HEAVY_WORLD"]) if "HEAVY_WORLD" in os.environ else None, ATLAS.parent / "HeavyWorld", REPO.parent / "vs-heavy-world") if p and p.exists()), None)          # so does this one (in-tree or extracted repo)
 world = proj("HeavyWorld", WORLD / "src", GAME + [atlas, HARMONY, G / "VintagestoryLib.dll", G / "Mods/VSEssentials.dll", G / "Lib/Newtonsoft.Json.dll"], WORLD) if WORLD else None
 hulls = proj("HorizonsHulls", REPO / "HorizonsHulls/src", GAME + [atlas], REPO / "HorizonsHulls")
